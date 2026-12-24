@@ -67,7 +67,7 @@ const visibleEntries = computed<MenuEntry[]>(() => {
       }));
     if (section === 'file' && props.target.recentFiles) {
       const openIndex = group.findIndex(
-        ({ id }) => id === 'file.open' || id === 'file.document-open' || id === 'file.books-open',
+        ({ id }) => id === 'file.open' || id === 'file.document-open',
       );
       group.splice(openIndex === -1 ? group.length : openIndex + 1, 0, {
         ...recent.entry.value,

@@ -33,7 +33,6 @@ export type PreviewInfoReason =
 export type PreviewInspection =
   | ({ kind: 'image'; mime: string; photo?: PhotoInfo } & ImageHeader)
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
-  | { kind: 'book' }
   | { kind: 'archive' }
   | { kind: 'text'; encoding: PreviewEncoding }
   | { kind: 'info'; reason: PreviewInfoReason };
@@ -136,10 +135,7 @@ const documentTypes: Record<string, string[]> = {
     'application/zip',
   ],
   xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
-  pdf: ['application/pdf'],
   zip: ['application/zip', 'application/x-zip-compressed'],
-  epub: ['application/epub+zip', 'application/zip'],
-  cbz: ['application/vnd.comicbook+zip', 'application/zip', 'application/x-cbz'],
 };
 
 const officeExtensions = new Set([
@@ -318,11 +314,9 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       return info('read-failed');
     }
     signal?.throwIfAborted();
-    if (ext === 'pdf')
-      return ascii(head, 0, 5) === '%PDF-' ? { kind: 'book' } : info('unrecognized');
     if (!prefix(head, [80, 75, 3, 4]) && !(ext === 'zip' && prefix(head, [80, 75, 5, 6])))
       return info('unrecognized');
-    return ext === 'epub' || ext === 'cbz' ? { kind: 'book' } : { kind: 'archive' };
+    return { kind: 'archive' };
   }
 
   if (officeExtensions.has(ext) || officeMime.test(mime)) return info('office');

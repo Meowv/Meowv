@@ -246,12 +246,12 @@ describe('createPreviewTextReader', () => {
 });
 
 it.each([
-  ['a.pdf', '%PDF-1.7', 'book'],
+  ['a.pdf', '%PDF-1.7', 'info'],
   ['a.docx', 'PK\x03\x04', 'archive'],
   ['a.pptx', 'PK\x03\x04', 'archive'],
   ['a.xlsx', 'PK\x03\x04', 'archive'],
-  ['a.epub', 'PK\x03\x04', 'book'],
-  ['a.cbz', 'PK\x03\x04', 'book'],
+  ['a.epub', 'PK\x03\x04', 'info'],
+  ['a.cbz', 'PK\x03\x04', 'info'],
   ['a.zip', 'PK\x05\x06', 'archive'],
   ['a.js', 'const x=1', 'text'],
   ['a.py', '#!/usr/bin/python', 'text'],

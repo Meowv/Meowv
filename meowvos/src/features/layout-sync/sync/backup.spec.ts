@@ -229,36 +229,6 @@ it('accepts old media sizes and current variants in backups, but rejects invalid
   ).toHaveProperty('errorPath', 'layout.pages[0][0].widgetConfig.variant');
 });
 
-it('round-trips P1 apps and only a medium continuation card with no private fields', () => {
-  const apps = ['books', 'preview', 'camera'].map((name) => ({
-    id: 'app-' + name,
-    title: name,
-    type: 'app',
-    icon: name,
-  }));
-  const tile = {
-    id: 'continue',
-    title: '继续阅读',
-    type: 'widget',
-    widgetSize: 'medium',
-    widgetType: 'booksContinue',
-    widgetConfig: { widgetType: 'booksContinue' },
-  };
-  const layout = { pages: [[...apps, tile]] };
-  expect(readLayoutBackup({ layout })).toMatchObject({ layout });
-  for (const widgetSize of ['mini', 'small', 'large', 'tall', 'xlarge']) {
-    expect(readLayoutBackup({ layout: { pages: [[{ ...tile, widgetSize }]] } })).toEqual({
-      errorPath: 'layout.pages[0][0].widgetSize',
-    });
-  }
-  for (const key of ['bookId', 'title', 'handle', 'locator', 'cover']) {
-    const widgetConfig = { ...tile.widgetConfig, [key]: 'private' };
-    expect(readLayoutBackup({ layout: { pages: [[{ ...tile, widgetConfig }]] } })).toEqual({
-      errorPath: 'layout.pages[0][0].widgetConfig',
-    });
-  }
-});
-
 it('strips the legacy widget config type field from older backups', () => {
   const weather = {
     id: 'weather',

@@ -617,7 +617,7 @@ it('treats a partial 200 response as the baseline without confirming a rejected 
   const { settings, target } = setupStorage('account');
   let cloud = {
     revision: 5,
-    preferences: { appOrder: ['app-books'], stageManager: true, futureField: true } as Record<
+    preferences: { appOrder: ['app-chat'], stageManager: true, futureField: true } as Record<
       string,
       unknown
     >,

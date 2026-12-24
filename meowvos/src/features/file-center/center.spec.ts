@@ -628,15 +628,9 @@ it('orders previews by drop time while still delivering delayed dedicated files'
   expect(seen.map((entry) => entry.file.name)).toEqual(['one.txt']);
 });
 
-it('defaults PDF and TXT to Preview, keeps explicit Books handoff and opens EPUB in Books', async () => {
+it('opens PDF and TXT in Preview when no dedicated app is registered', async () => {
   const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const books = {
-    ...reader,
-    appId: 'app-books',
-    previewByDefault: ['pdf', 'txt'],
-    extensions: ['pdf', 'txt', 'epub', 'cbz', 'mobi', 'azw3', 'fb2'],
-  };
-  const { center, previewed, seen, port } = setup([books, fallback]);
+  const { center, previewed, seen } = setup([fallback]);
   for (const ext of ['PDF', 'txt']) {
     const input = { ...source, file: new File(['x'], 'sample.' + ext) };
     await desktopDrop(center, input.file);
@@ -648,14 +642,6 @@ it('defaults PDF and TXT to Preview, keeps explicit Books handoff and opens EPUB
       'app-preview',
       undefined,
     );
-    await item.dedicated!.open();
-    expect(seen.at(-1)?.file).toBe(input.file);
   }
-  for (const ext of ['epub', 'cbz', 'mobi', 'azw3', 'fb2']) {
-    const input = { ...source, file: new File(['x'], 'sample.' + ext) };
-    await desktopDrop(center, input.file);
-    expect(seen.at(-1)?.file).toBe(input.file);
-  }
-  await port.open(source);
-  expect(seen.at(-1)?.file).toBe(source.file);
+  expect(seen).toHaveLength(0);
 });

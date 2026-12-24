@@ -1,5 +1,4 @@
 import { chat } from './chat';
-import { books } from './books';
 import { camera } from './camera';
 import { mermaid } from './mermaid';
 import { files } from './files';
@@ -28,7 +27,6 @@ const zh: MessageMap = {
   ...common,
   ...files,
   ...chat,
-  ...books,
   ...camera,
   ...mermaid,
   ...about,

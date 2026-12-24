@@ -37,12 +37,6 @@ it('translates with the default dictionary and falls back visibly for missing ke
 });
 
 it('resolves application names and preview controls in Chinese', () => {
-  for (const key of [
-    'books.title',
-    'camera.title',
-    'preview.title',
-    'preview.render',
-    'preview.nextPage',
-  ])
+  for (const key of ['camera.title', 'preview.title', 'preview.render', 'preview.fileInfo'])
     expect(translate('zh', key), key).toMatch(/[\p{Script=Han}]/u);
 });

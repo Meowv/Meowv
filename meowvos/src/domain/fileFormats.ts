@@ -63,6 +63,4 @@ export const IMAGE_EXTENSIONS = [
 export const AUDIO_EXTENSIONS = ['aac', 'flac', 'm4a', 'mp3', 'ogg', 'wav'] as const;
 export const VIDEO_EXTENSIONS = ['m4v', 'mov', 'mp4', 'ogv', 'webm'] as const;
 export const OFFICE_EXTENSIONS = ['csv', 'docx', 'pptx', 'xlsx'] as const;
-export const PDF_EXTENSIONS = ['pdf'] as const;
-export const BOOK_EXTENSIONS = ['azw3', 'cbz', 'epub', 'fb2', 'mobi'] as const;
 export const SQLITE_EXTENSIONS = ['db', 'sqlite', 'sqlite3', 'db3'] as const;

@@ -75,7 +75,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     await previousWrite;
     const target = new ScopedStorage(storage, { serverOrigin, userId: id });
     await Promise.all([settings.readStorage(target), wallpaper.read(target)]);
-    // 删除账号时同步清除独立 IndexedDB 中的便笺、阅读记录和本地文件句柄。
+    // 删除账号时同步清除独立 IndexedDB 中的便笺和本地文件句柄。
     await Promise.all([
       notes.eraseScope(target.keyOf('meowv-os-desktop-notes')),
       eraseLocalFileData(target),

@@ -1,5 +1,4 @@
 import { chatFeature } from '@/features/chat';
-import { booksFeature } from '@/features/books';
 import { cameraFeature } from '@/features/camera';
 import { previewFeature } from '@/features/preview';
 import { appsFeature } from '@/features/app-launcher';
@@ -33,7 +32,6 @@ const featureApps: FeatureApp[] = [
   musicFeature,
   menuBarFeature,
   widgetAppFeature,
-  booksFeature,
   previewFeature,
   cameraFeature,
   chatFeature,
