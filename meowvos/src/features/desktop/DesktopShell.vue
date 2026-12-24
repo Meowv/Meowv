@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { routerKey } from 'vue-router';
 import { cancelCameraTransfer } from '@/features/camera';
 import { useDesktopChat } from '@/features/chat';
 import { UiIcon } from '@/shared/icons';
@@ -132,6 +133,7 @@ import { dockMetrics } from '@/domain/dock';
  */
 
 const props = defineProps<{ deepLinkApp?: string }>();
+const router = inject(routerKey, null);
 
 const store = useDesktopStore();
 const centerStore = useWidgetCenterStore();
@@ -1228,7 +1230,9 @@ function openWidget(item: DesktopItem): void {
 /** 地址栏直达：与点击应用入口一样按窗口注册表打开，已打开时激活现有窗口。 */
 function openDeepLinkApp(windowId?: string): void {
   if (!windowId || locked.value) return;
-  windowGateway.openFeature?.(windowId);
+  if (!windowGateway.openFeature?.(windowId)) return;
+  // 打开后把地址还原为桌面根路径，不刷新也不追加历史记录。
+  if (router && router.currentRoute.value.path !== '/') void router.replace('/');
 }
 
 watch(
