@@ -54,6 +54,8 @@ const props = defineProps<{
   contentSized?: boolean;
   headerStyle?: CSSProperties;
   titleStyle?: CSSProperties;
+  /** 标题旁的状态标记，不随动态标题变化。 */
+  titleBadge?: string;
   /** 外框样式，用于传入窗口级 CSS 变量。 */
   frameStyle?: CSSProperties;
   /** 关闭动画进行中：用退场动画替换入场动画。 */
@@ -395,15 +397,22 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <span
+      <div
         v-if="!customTitle"
-        class="desktop-app-title col-start-2 min-w-0 truncate px-3 text-center text-(length:--text-control-size) font-semibold"
-        :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
-        :style="titleStyle"
-        :title="displayedTitle"
+        class="col-start-2 flex min-w-0 items-center justify-center gap-2 px-3"
       >
-        <slot name="title">{{ displayedTitle }}</slot>
-      </span>
+        <span
+          class="desktop-app-title min-w-0 truncate text-center text-(length:--text-control-size) font-semibold"
+          :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
+          :style="titleStyle"
+          :title="displayedTitle"
+        >
+          <slot name="title">{{ displayedTitle }}</slot>
+        </span>
+        <span v-if="titleBadge" class="desktop-app-title-badge" data-window-title-badge>{{
+          titleBadge
+        }}</span>
+      </div>
 
       <div
         v-else
@@ -483,6 +492,18 @@ onBeforeUnmount(() => {
 .has-command-title > .col-start-1,
 .has-command-title > .col-start-3 {
   gap: 4px;
+}
+.desktop-app-title-badge {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--meowv-os-hover);
+  color: var(--text-secondary);
+  font-size: var(--text-caption-size);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .stage-window-arranged {

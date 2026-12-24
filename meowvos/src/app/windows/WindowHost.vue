@@ -787,6 +787,9 @@ function groupFromKeyboard(id: string): void {
   commitStageDrop({ kind: 'group', id, title: '' }, { group: stage.activeGroup.value.id });
 }
 
+/** 预览阶段的 App，在标题栏显示统一标记。 */
+const PREVIEW_STAGE_APPS = new Set(['preview', 'chat']);
+
 function featureView(instance: WindowInstance): WindowView | undefined {
   const { id, payloadId } = instance;
   const entry = featureWindow(instance.featureId ?? id);
@@ -814,6 +817,7 @@ function featureView(instance: WindowInstance): WindowView | undefined {
   });
   return {
     title,
+    titleBadge: PREVIEW_STAGE_APPS.has(id) ? props.t('window.previewBadge') : undefined,
     component: entry.component,
     customTitle: entry.customTitle,
     desktopApp: entry.desktopApp,
@@ -1190,6 +1194,7 @@ defineExpose({
       :key="instance.id"
       :id="instance.id"
       :title="view?.title ?? instance.title"
+      :title-badge="view?.titleBadge"
       :close-label="t('window.close')"
       :fullscreen-label="fullscreenLabel(instance, presentation?.filled)"
       :minimize-label="view?.dock ? t('window.minimize') : undefined"

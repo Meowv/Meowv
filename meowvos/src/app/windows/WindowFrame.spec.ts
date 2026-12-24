@@ -128,3 +128,21 @@ it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
     expect(frame.emitted('resize')).toHaveLength(1);
   },
 );
+
+it('renders a title badge beside the title without replacing it', () => {
+  wrapper = mount(WindowFrame, {
+    props: {
+      title: '预览',
+      titleBadge: '预览版',
+      closeLabel: 'Close',
+      fullscreenLabel: 'Fullscreen',
+      rect: { x: 448, y: 225, width: 384, height: 400 },
+      fullscreen: false,
+      z: 101,
+      viewport: { width: 1280, height: 850 },
+    },
+    slots: { default: '<main>Content</main>' },
+  });
+  expect(wrapper.get('.desktop-app-title').text()).toBe('预览');
+  expect(wrapper.get('[data-window-title-badge]').text()).toBe('预览版');
+});
