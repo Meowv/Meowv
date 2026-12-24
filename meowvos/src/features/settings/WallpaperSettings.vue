@@ -8,10 +8,13 @@ const emit = defineEmits<{ openWallpaper: [] }>();
 const wallpaper = useWallpaperStore();
 
 function reset(): void {
-  void wallpaper.resetToDaily().then(saved => {
-    if (saved) showToast(t('wallpaper.applied'), { kind: 'success', key: 'wallpaper' });
-    else showToast(t('wallpaper.resetFailed'), { kind: 'error', key: 'wallpaper' });
-  }).catch(error => showToast(wallpaperError(error), { kind: 'error', key: 'wallpaper' }));
+  void wallpaper
+    .resetToDaily()
+    .then((saved) => {
+      if (saved) showToast(t('wallpaper.applied'), { kind: 'success', key: 'wallpaper' });
+      else showToast(t('wallpaper.resetFailed'), { kind: 'error', key: 'wallpaper' });
+    })
+    .catch((error) => showToast(wallpaperError(error), { kind: 'error', key: 'wallpaper' }));
 }
 </script>
 
@@ -25,12 +28,7 @@ function reset(): void {
       />
     </div>
     <div class="flex flex-wrap items-center justify-end gap-2">
-      <button
-        v-if="wallpaper.state.config.desktop.manager === 'app'"
-        type="button"
-        class="desktop-app-button"
-        @click="reset"
-      >
+      <button type="button" class="desktop-app-button" @click="reset">
         {{ t('wallpaper.resetToDaily') }}
       </button>
       <button type="button" class="desktop-app-button" @click="emit('openWallpaper')">

@@ -5,17 +5,17 @@ import { meowvOSApi } from '@/core/api';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { defaultWallpaperConfig } from '@/domain/wallpaper';
-import { useWallpaperStore, useWallpaperScheduler } from './store';
+import { useWallpaperStore, useWallpaperScheduler, catalogSource } from './store';
 import { prepareWallpaper } from './media';
 import { wallpaperRepository } from '../catalog/repository';
-import type { WallpaperItem } from '../catalog/types';
+import type { WallpaperCategory, WallpaperItem } from '../catalog/types';
 
 vi.mock('./media', () => ({
   prepareWallpaper: vi.fn(async () => ({ kind: 'color', color: '#111111', release: vi.fn() })),
 }));
 vi.mock('../catalog/repository', () => ({
   resetWallpaperRepository: vi.fn(),
-  wallpaperRepository: { random: vi.fn() },
+  wallpaperRepository: { categories: vi.fn(), query: vi.fn(), random: vi.fn() },
 }));
 
 beforeEach(() => {
@@ -29,7 +29,10 @@ afterEach(() => {
 
 async function setup() {
   const adapter = new MemoryStorageAdapter();
-  const storage = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.test', userId: 'a' });
+  const storage = new ScopedStorage(adapter, {
+    serverOrigin: 'https://meowv-os.test',
+    userId: 'a',
+  });
   const wallpaper = useWallpaperStore();
   wallpaper.restore(storage, null);
   await wallpaper.read(storage);
@@ -42,54 +45,166 @@ function localDate(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-it('applies the Bing daily image when no wallpaper was chosen and keeps it for the same day', async () => {
+const beautyCategory: WallpaperCategory = {
+  id: 4001,
+  name: '美女',
+  level: 1,
+  parentId: null,
+  deviceType: 'desktop',
+  contentType: 'dynamic',
+  sortOrder: 0,
+};
+
+function mockDefaultCatalog(item: WallpaperItem): void {
+  vi.mocked(wallpaperRepository.categories).mockResolvedValue([beautyCategory]);
+  vi.mocked(wallpaperRepository.query).mockResolvedValue({
+    items: [item],
+    nextCursor: null,
+    hasMore: false,
+  });
+}
+
+it('uses the first wallpaper of the 电脑-动态 美女 category when no wallpaper was chosen', async () => {
+  const first = {
+    ...catalogItem(83047),
+    contentType: 'dynamic' as const,
+    previewVideoUrl: 'https://example.test/83047.mp4',
+  };
+  mockDefaultCatalog(first);
+  const { wallpaper, storage } = await setup();
+  const fallback = vi.fn(async () => ({
+    date: localDate(),
+    url: 'https://www.bing.com/th?id=today',
+  }));
+
+  expect(await wallpaper.refreshDefaultWallpaper(fallback)).toBe(true);
+  expect(wallpaperRepository.categories).toHaveBeenCalledWith(
+    'desktop',
+    'dynamic',
+    expect.anything(),
+  );
+  expect(wallpaperRepository.query).toHaveBeenCalledWith(
+    {
+      device: 'desktop',
+      content: 'dynamic',
+      categoryId: 4001,
+      keyword: null,
+      cursor: null,
+      pageSize: 1,
+    },
+    expect.anything(),
+  );
+  expect(wallpaper.active.source).toEqual(catalogSource(first));
+  expect(fallback).not.toHaveBeenCalled();
+  expect(await wallpaper.read(storage)).toMatchObject({
+    daily: { date: localDate(), source: catalogSource(first) },
+  });
+  expect(await wallpaper.refreshDefaultWallpaper(fallback)).toBe(false);
+  expect(wallpaperRepository.query).toHaveBeenCalledOnce();
+});
+
+it('falls back to the Bing daily image when the default category is unavailable', async () => {
+  vi.mocked(wallpaperRepository.categories).mockRejectedValue(new Error('catalog unavailable'));
   const { wallpaper, storage } = await setup();
   const get = vi.fn(async () => ({ date: localDate(), url: 'https://www.bing.com/th?id=today' }));
 
-  expect(await wallpaper.refreshDailyDefault(get)).toBe(true);
-  expect(wallpaper.active.source).toEqual({ kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=today' });
-  expect(await wallpaper.read(storage)).toMatchObject({ daily: { date: localDate(), url: 'https://www.bing.com/th?id=today' } });
-  expect(await wallpaper.refreshDailyDefault(get)).toBe(false);
+  expect(await wallpaper.refreshDefaultWallpaper(get)).toBe(true);
+  expect(get).toHaveBeenCalledOnce();
+  expect(wallpaper.active.source).toEqual({
+    kind: 'remote',
+    mediaType: 'image',
+    url: 'https://www.bing.com/th?id=today',
+  });
+  expect(await wallpaper.read(storage)).toMatchObject({
+    daily: {
+      date: localDate(),
+      source: { kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=today' },
+    },
+  });
+  expect(await wallpaper.refreshDefaultWallpaper(get)).toBe(false);
   expect(get).toHaveBeenCalledOnce();
 });
 
-it('stops applying the daily image once the user chose a wallpaper', async () => {
+it('ignores the legacy Bing daily cache and loads the new default wallpaper', async () => {
+  const first = {
+    ...catalogItem(83047),
+    contentType: 'dynamic' as const,
+    previewVideoUrl: 'https://example.test/83047.mp4',
+  };
+  mockDefaultCatalog(first);
+  const adapter = new MemoryStorageAdapter();
+  const storage = new ScopedStorage(adapter, {
+    serverOrigin: 'https://meowv-os.test',
+    userId: 'a',
+  });
+  await storage.setJson('wallpaper-config:v1', {
+    history: [],
+    historyIndex: -1,
+    daily: { date: localDate(), url: 'https://www.bing.com/th?id=legacy' },
+  });
+  const wallpaper = useWallpaperStore();
+  wallpaper.restore(storage, await wallpaper.read(storage));
+
+  expect(await wallpaper.refreshDefaultWallpaper()).toBe(true);
+  expect(wallpaper.active.source).toEqual(catalogSource(first));
+});
+
+it('stops applying the default wallpaper once the user chose a wallpaper', async () => {
+  mockDefaultCatalog({
+    ...catalogItem(1),
+    contentType: 'dynamic',
+    previewVideoUrl: 'https://example.test/1.mp4',
+  });
   const { wallpaper } = await setup();
-  const get = vi.fn(async () => ({ date: localDate(), url: 'https://www.bing.com/th?id=today' }));
   await wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' });
 
-  expect(await wallpaper.refreshDailyDefault(get)).toBe(false);
-  expect(get).not.toHaveBeenCalled();
+  expect(await wallpaper.refreshDefaultWallpaper()).toBe(false);
+  expect(wallpaperRepository.categories).not.toHaveBeenCalled();
   expect(wallpaper.active.source).toEqual({ kind: 'color', color: '#334455' });
 });
 
-it('restores the Bing daily wallpaper after the user chose another source', async () => {
+it('restores the default category wallpaper after the user chose another source', async () => {
+  const first = {
+    ...catalogItem(83047),
+    contentType: 'dynamic' as const,
+    previewVideoUrl: 'https://example.test/83047.mp4',
+  };
+  mockDefaultCatalog(first);
   const { wallpaper } = await setup();
   await wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' });
   await wallpaper.applyCatalog(catalogItem(7));
-  const fetchDaily = vi.spyOn(meowvOSApi.wallpaper, 'bingDaily').mockResolvedValue({
-    date: localDate(), url: 'https://www.bing.com/th?id=reset', fetchedAt: 1,
-  });
+  const fetchDaily = vi.spyOn(meowvOSApi.wallpaper, 'bingDaily');
 
   expect(await wallpaper.resetToDaily()).toBe(true);
-  expect(fetchDaily).toHaveBeenCalledOnce();
+  expect(fetchDaily).not.toHaveBeenCalled();
   expect(wallpaper.state.config.desktop.manager).toBe('manual');
   expect(wallpaper.state.config.desktop.app.current).toBeNull();
   expect(wallpaper.state.config.lockScreen.followDesktop).toBe(true);
-  expect(wallpaper.active.source).toEqual({ kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=reset' });
+  expect(wallpaper.active.source).toEqual(catalogSource(first));
 });
 
-it('refreshes the daily image after the local date changes', async () => {
+it('refreshes the default wallpaper after the local date changes', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-05T10:00:00'));
+  const first = {
+    ...catalogItem(1),
+    contentType: 'dynamic' as const,
+    previewVideoUrl: 'https://example.test/1.mp4',
+  };
+  const nextItem = {
+    ...catalogItem(2),
+    contentType: 'dynamic' as const,
+    previewVideoUrl: 'https://example.test/2.mp4',
+  };
+  mockDefaultCatalog(first);
   const { wallpaper } = await setup();
-  await wallpaper.refreshDailyDefault(async () => ({ date: '2026-12-05', url: 'https://www.bing.com/th?id=a' }));
+  await wallpaper.refreshDefaultWallpaper();
 
   vi.setSystemTime(new Date('2026-12-06T10:00:00'));
-  const next = vi.fn(async () => ({ date: '2026-12-06', url: 'https://www.bing.com/th?id=b' }));
-  expect(await wallpaper.refreshDailyDefault(next)).toBe(true);
-  expect(next).toHaveBeenCalledOnce();
-  expect(wallpaper.active.source).toEqual({ kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=b' });
+  mockDefaultCatalog(nextItem);
+  expect(await wallpaper.refreshDefaultWallpaper()).toBe(true);
+  expect(wallpaperRepository.query).toHaveBeenCalledTimes(2);
+  expect(wallpaper.active.source).toEqual(catalogSource(nextItem));
 });
 
 function catalogItem(id: number): WallpaperItem {
@@ -168,7 +283,7 @@ it('restores manual wallpaper after releasing app management and traverses wallp
 
 it('keeps an active random schedule when applying a wallpaper unless fixed was chosen', async () => {
   const { wallpaper } = await setup();
-  await wallpaper.updateAppPreferences(options => {
+  await wallpaper.updateAppPreferences((options) => {
     options.mode = 'random';
     options.schedule.enabled = true;
   });
@@ -184,17 +299,21 @@ it('keeps an active random schedule when applying a wallpaper unless fixed was c
 
 it('identifies empty and filtered-out random wallpaper sources', async () => {
   const { wallpaper } = await setup();
-  await wallpaper.updateAppPreferences(options => { options.random.scope = 'categories'; });
+  await wallpaper.updateAppPreferences((options) => {
+    options.random.scope = 'categories';
+  });
   expect(wallpaper.randomSelectionIssue).toBe('categories');
-  await wallpaper.updateAppPreferences(options => { options.random.categoryIds = [5]; });
+  await wallpaper.updateAppPreferences((options) => {
+    options.random.categoryIds = [5];
+  });
   expect(wallpaper.randomSelectionIssue).toBeNull();
   await wallpaper.toggleFavorite(catalogItem(1));
-  await wallpaper.updateAppPreferences(options => {
+  await wallpaper.updateAppPreferences((options) => {
     options.random.scope = 'favorites';
     options.random.devices = ['mobile'];
   });
   expect(wallpaper.randomSelectionIssue).toBe('favorites');
-  await wallpaper.updateAppPreferences(options => {
+  await wallpaper.updateAppPreferences((options) => {
     options.random.devices = ['desktop'];
     options.random.content = 'all';
   });
@@ -211,7 +330,9 @@ it('copies a config restored from a reactive proxy', async () => {
     daily: null,
   });
 
-  await expect(wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' })).resolves.toBe(true);
+  await expect(wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' })).resolves.toBe(
+    true,
+  );
 });
 
 it('keeps scheduling alive beyond the app window and catches up only once after a hidden interval', async () => {
