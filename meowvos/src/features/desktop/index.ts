@@ -30,6 +30,8 @@ export const desktopFeature: FeatureApp = {
       initialRect: viewport => centredRect(1200, 720, viewport),
       minimum: { width: 640, height: 420 },
       aboveDock: true,
+      maximizable: true,
+      maximizeToFullscreen: true,
     },
   }],
 }
