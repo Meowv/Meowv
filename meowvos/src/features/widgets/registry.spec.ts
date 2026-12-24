@@ -97,9 +97,9 @@ describe('WIDGET_REGISTRY', () => {
       'countdown',
       'stickyNote',
       'calculator',
-      'woodenFish',
       'music',
       'radio',
+      'woodenFish',
       'camera',
       'weiboHot',
     ]);

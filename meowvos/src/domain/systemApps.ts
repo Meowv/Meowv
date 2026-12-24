@@ -59,13 +59,9 @@ const apps = app(
   false,
 );
 
+/** 启动器默认顺序：日常高频在前，内容与系统管理在后。 */
 export const APP_REGISTRY = [
   apps,
-  settings,
-  explore,
-  wallpaper,
-  widgets,
-  notes,
   app('app-clock', 'clock', 'Clock', 'widget.clock', 'clock', ['shizhong', 'sz', '时间', '时区']),
   app('app-weather', 'weather', 'Weather', 'widget.weather', 'weather', [
     'tianqi',
@@ -79,12 +75,12 @@ export const APP_REGISTRY = [
     '日期',
     '月历',
   ]),
+  notes,
   app('app-calculator', 'calculator', 'Calculator', 'widget.calculator', 'calculator', [
     'jisuanqi',
     'jsq',
     '计算',
   ]),
-  app('app-radio', 'radio', 'Radio', 'radio.title', 'radio', ['dianta', 'dt', 'radio', '广播']),
   app('app-music', 'music', 'Music', 'music.title', 'music', ['yinyue', 'yy', 'music', '歌曲']),
   app('app-preview', 'preview', 'Preview', 'preview.title', 'preview', [
     'yulan',
@@ -100,6 +96,7 @@ export const APP_REGISTRY = [
     '压缩包',
     '文件信息',
   ]),
+  app('app-radio', 'radio', 'Radio', 'radio.title', 'radio', ['dianta', 'dt', 'radio', '广播']),
   app('app-camera', 'camera', 'Camera', 'camera.title', 'camera', [
     'shexiangtou',
     'sxt',
@@ -107,6 +104,10 @@ export const APP_REGISTRY = [
     '监控',
   ]),
   app('app-chat', 'chat', 'Chat', 'chat.title', 'chat', ['liaotian', 'lt', '聊天室', '消息']),
+  widgets,
+  explore,
+  wallpaper,
+  settings,
 ] as const;
 
 export type SystemApp = (typeof APP_REGISTRY)[number];

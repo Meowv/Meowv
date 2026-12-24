@@ -19,7 +19,7 @@ export const woodenFishDefinition: WidgetDefinition<'woodenFish'> = {
   type: 'woodenFish',
   meta: {
     icon: 'woodenFish',
-    order: 65,
+    order: 81,
     labelKey: 'widget.woodenFish',
     keywords: ['木鱼', '功德', 'muyu', 'wooden fish'],
     source: 'local',
