@@ -35,7 +35,7 @@ internal static class ApiLogging
                     outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} {RequestId} {Message:lj}{NewLine}{Exception}")
                 .CreateLogger();
 
-            builder.Logging.AddSerilog(logger, dispose: true);
+            builder.Logging.AddSerilog(logger, true);
         }
         catch (Exception exception)
         {

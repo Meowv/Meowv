@@ -15,14 +15,15 @@ internal static class FaviconImage
         if (data.Length >= 13 && (data.StartsWith("GIF87a"u8) || data.StartsWith("GIF89a"u8)))
             return Image(bytes, "image/gif", BinaryPrimitives.ReadUInt16LittleEndian(data[6..]), BinaryPrimitives.ReadUInt16LittleEndian(data[8..]));
 
-        if (data.Length >= 22 && data[0] == 0 && data[1] == 0 && data[2] == 1 && data[3] == 0)
-            return ReadIcon(bytes);
-
-        if (data.Length >= 12 && data[0] == 0xff && data[1] == 0xd8)
-            return ReadJpeg(bytes);
-
-        if (data.Length >= 30 && data.StartsWith("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8))
-            return ReadWebP(bytes);
+        switch (data.Length)
+        {
+            case >= 22 when data[0] == 0 && data[1] == 0 && data[2] == 1 && data[3] == 0:
+                return ReadIcon(bytes);
+            case >= 12 when data[0] == 0xff && data[1] == 0xd8:
+                return ReadJpeg(bytes);
+            case >= 30 when data.StartsWith("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8):
+                return ReadWebP(bytes);
+        }
 
         if (data.StartsWith("\uFEFF"u8)) data = data[3..];
         return data.TrimStart(" \t\r\n"u8).StartsWith("<"u8) ? ReadSvg(bytes) : null;
@@ -105,7 +106,7 @@ internal static class FaviconImage
         if (bytes.AsSpan().IndexOf("<!ENTITY"u8) >= 0) return null;
         try
         {
-            using var stream = new MemoryStream(bytes, writable: false);
+            using var stream = new MemoryStream(bytes, false);
             using var reader = XmlReader.Create(stream, new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Ignore,
@@ -121,15 +122,14 @@ internal static class FaviconImage
                 if (reader.LocalName.Equals("script", StringComparison.OrdinalIgnoreCase) ||
                     reader.LocalName.Equals("foreignObject", StringComparison.OrdinalIgnoreCase)) return null;
                 while (reader.MoveToNextAttribute())
-                {
                     if (reader.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase) ||
-                        reader.Value.Contains("javascript:", StringComparison.OrdinalIgnoreCase)) return null;
-                }
+                        reader.Value.Contains("javascript:", StringComparison.OrdinalIgnoreCase))
+                        return null;
 
                 reader.MoveToElement();
             }
 
-            return new FaviconAsset(bytes, "image/svg+xml", 0, Vector: true);
+            return new FaviconAsset(bytes, "image/svg+xml", 0, true);
         }
         catch (XmlException)
         {

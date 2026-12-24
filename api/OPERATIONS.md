@@ -57,14 +57,9 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 `/api/v1/os` 只承载桌面数据与外部内容：布局、偏好、收藏夹、天气、壁纸与趋势。布局及偏好按平台用户身份隔离，写入使用 `If-Match` 版本，冲突返回 `409 revision_conflict`。账户与会话由 Identity 负责，`/api/v1/os/setup/stats` 只返回桌面数据统计。
 
-收藏夹内置种子为 [`preset-catalog.json`](src/Modules/Meowv.Api.MeowvOS/Catalog/preset-catalog.json)。运行目录为内容根下 `data/meowvos/preset-catalog.json`；首次访问会初始化，已有运行文件保留。日常修改运行目录文件即可，不必重新发包：
+预设收藏夹保存在共享 SQLite 的 MeowvOS 表中。升级前备份数据库和已有的 `data/meowvos/preset-catalog.json`。首次初始化优先导入该运行文件，仅在文件不存在时使用[内置种子](src/Modules/Meowv.Api.MeowvOS/Catalog/preset-catalog.json)。导入失败时事务回滚，修复运行文件后重启。成功后保留原文件，后续不再重读，删除全部分类也不会重新导入。
 
-1. 备份运行文件，在同一目录编辑临时 JSON。
-2. 保持分类 UUID、站点 ID 唯一，站点 URL 使用 HTTP(S)；修改标题和排序时保留 ID。分类图标使用前端内置名称，站点图标为空时按网址取 favicon。
-3. 校验 JSON 后原子替换。服务按内容哈希检查并切换快照，错误时保留上一份有效目录；新进程首次读到无效文件时使用内置种子。
-4. 刷新窗口，检查分类、搜索及添加；有问题原子恢复备份。
-
-查询及重载规则见 [`CatalogService.cs`](src/Modules/Meowv.Api.MeowvOS/Catalog/CatalogService.cs) 和 [`CatalogSource.cs`](src/Modules/Meowv.Api.MeowvOS/Catalog/CatalogSource.cs)。
+使用平台管理密钥登录 `/setup#panel-catalog`，在「预设收藏夹」中维护分类和网站。选择分类后可编辑名称、内置图标名称和排序值。网站图标留空时自动获取，编辑所属分类即可移动网站。删除操作不可撤销，仅空分类可删除。变更不会改写用户已添加的桌面项目。若其他管理员已保存更改，刷新目录后再编辑。
 
 天气、Bing 每日壁纸、微博趋势等匿名接口由 OS 模块负责。天气定位可选内容根下的 `data/meowvos/ip2region.xdb`，文件由环境提供；替换后重启。使用可信代理后的连接地址，不依赖用户提供的任意转发头。上游不可用时按当前缓存/回退规则处理，不能将旧数据当作实时数据。天气数据来源及许可参见 [Open-Meteo](https://open-meteo.com/en/license)。
 

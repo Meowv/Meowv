@@ -2,5 +2,11 @@ namespace Meowv.Api.MeowvOS.Catalog;
 
 internal interface ICatalogSource
 {
-    PresetCategory[] GetCategories();
+    CatalogSnapshot Read(bool refresh = false);
+    void Invalidate();
+
+    PresetCategory[] GetCategories()
+    {
+        return Read().Categories;
+    }
 }

@@ -6,9 +6,9 @@ internal sealed class FaviconDownloader : IDisposable
     public const string DiscoveryClientName = "os-favicon-discovery";
 
     private const int MaxBytes = 512 * 1024;
+    private readonly Func<Uri, bool> allows;
 
     private readonly HttpClient client;
-    private readonly Func<Uri, bool> allows;
 
     private FaviconDownloader(HttpClient client, Func<Uri, bool> allows)
     {
@@ -16,19 +16,30 @@ internal sealed class FaviconDownloader : IDisposable
         this.allows = allows;
     }
 
-    public static FaviconDownloader ForSite(IHttpClientFactory clients) =>
-        new(clients.CreateClient(DiscoveryClientName), FaviconNetwork.AllowsSite);
+    public void Dispose()
+    {
+        client.Dispose();
+    }
 
-    public static FaviconDownloader ForProviders(IHttpClientFactory clients) =>
-        new(clients.CreateClient(ProviderClientName), FaviconNetwork.AllowsProvider);
+    public static FaviconDownloader ForSite(IHttpClientFactory clients)
+    {
+        return new FaviconDownloader(clients.CreateClient(DiscoveryClientName), FaviconNetwork.AllowsSite);
+    }
 
-    public void Dispose() => client.Dispose();
+    public static FaviconDownloader ForProviders(IHttpClientFactory clients)
+    {
+        return new FaviconDownloader(clients.CreateClient(ProviderClientName), FaviconNetwork.AllowsProvider);
+    }
 
-    public Task<(Uri Uri, byte[] Bytes)?> GetPageAsync(Uri source, CancellationToken token) =>
-        DownloadAsync(source, FaviconDiscovery.MaxDocumentBytes, true, "text/html", token);
+    public Task<(Uri Uri, byte[] Bytes)?> GetPageAsync(Uri source, CancellationToken token)
+    {
+        return DownloadAsync(source, FaviconDiscovery.MaxDocumentBytes, true, "text/html", token);
+    }
 
-    public Task<(Uri Uri, byte[] Bytes)?> GetManifestAsync(Uri source, CancellationToken token) =>
-        DownloadAsync(source, FaviconDiscovery.MaxDocumentBytes, false, "application/manifest+json, application/json", token);
+    public Task<(Uri Uri, byte[] Bytes)?> GetManifestAsync(Uri source, CancellationToken token)
+    {
+        return DownloadAsync(source, FaviconDiscovery.MaxDocumentBytes, false, "application/manifest+json, application/json", token);
+    }
 
     public async Task<FaviconAsset?> GetIconAsync(Uri source, CancellationToken token)
     {

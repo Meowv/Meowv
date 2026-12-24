@@ -36,6 +36,7 @@ internal static class MeowvOSRegistration
             AddIpPolicy(limits, "os-favicon", 240, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "os-write", 60, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "os-setup", 6, TimeSpan.FromMinutes(1));
+            AddIpPolicy(limits, "os-catalog-management", 60, TimeSpan.FromMinutes(1));
         });
 
         return services;

@@ -7,6 +7,7 @@ internal static class CatalogRegistration
     public static IServiceCollection AddCatalog(this IServiceCollection services)
     {
         services.AddSingleton<ICatalogSource, CatalogSource>();
+        services.AddSingleton<CatalogStore>();
         services.AddSingleton<CatalogService>();
         services.AddSingleton<FaviconService>();
         services.AddHttpClient(FaviconDownloader.ProviderClientName, client =>
