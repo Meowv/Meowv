@@ -159,3 +159,9 @@ it('bounds sparse grids and rejects invalid references or duplicate members', as
     readOffice([part(data.filename, '<row><c r="XFE2"><v>0</v></c></row>')], 'xlsx', signal),
   ).rejects.toThrow();
 });
+
+it.each([-1, 1, NaN])('rejects inconsistent Office part lengths (%s)', async (delta) => {
+  const file = part('word/document.xml', '<p><t>ok</t></p>');
+  Object.defineProperty(file, 'uncompressedSize', { value: file.uncompressedSize + delta });
+  await expect(readOffice([file], 'docx', signal)).rejects.toThrow();
+});

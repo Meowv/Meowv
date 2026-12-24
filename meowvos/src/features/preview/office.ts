@@ -141,20 +141,26 @@ export async function readOffice(files: FileEntry[], extension: string, signal: 
   async function load(entry: FileEntry) {
     signal.throwIfAborted();
     if (entry.encrypted) throw new Error();
-    if (entry.uncompressedSize > remaining) throw new RangeError();
+    const expected = entry.uncompressedSize;
+    if (!Number.isSafeInteger(expected) || expected <= 0) throw new Error();
+    if (expected > remaining) throw new RangeError();
+    remaining -= expected;
+    let bytes = 0;
     const decoder = new TextDecoder('utf-8', { fatal: true });
     let xml = '';
     await entry.getData(
       new WritableStream<Uint8Array>({
         write(chunk) {
-          remaining -= chunk.byteLength;
-          if (remaining < 0) throw new RangeError();
+          signal.throwIfAborted();
+          bytes += chunk.byteLength;
+          if (bytes > expected) throw new RangeError();
           xml += decoder.decode(chunk, { stream: true });
         },
       }),
-      { signal, checkSignature: true },
+      { signal, checkSignature: true, checkOverlappingEntry: true },
     );
     signal.throwIfAborted();
+    if (bytes !== expected) throw new Error();
     xml += decoder.decode();
     if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(xml)) throw new Error();
     // 限制元素数量及嵌套深度，避免体积很小的 XML 构造庞大的节点树。
