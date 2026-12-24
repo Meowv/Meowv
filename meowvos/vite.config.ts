@@ -6,15 +6,28 @@ import { defineConfig } from 'vitest/config';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
+  worker: { format: 'es' },
   plugins: [
     vue(),
     tailwindcss(),
     wallpaperCatalog(),
     {
+      name: 'preview-decoder-notices',
+      apply: 'build',
+      generateBundle() {
+        for (const path of ['libheif-js/libheif-wasm', 'tiff']) {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'assets/licenses/' + path.split('/')[0] + '.txt',
+            source: readFileSync(new URL('./node_modules/' + path + '/LICENSE', import.meta.url)),
+          });
+        }
+      },
+    },
+    {
       name: 'pdf-local-assets',
       apply: 'build',
       generateBundle() {
-        // PDF.js 在 Worker 中按固定文件名按需读取字库和解码器。
         for (const folder of ['cmaps', 'standard_fonts', 'wasm']) {
           const dir = new URL('./node_modules/pdfjs-dist/' + folder + '/', import.meta.url);
           for (const name of readdirSync(dir)) {
@@ -29,7 +42,6 @@ export default defineConfig({
       },
     },
   ],
-  // 预先发现按需加载的解析依赖，避免开发中首次使用时触发整页重载。
   optimizeDeps: {
     include: [
       '@microsoft/signalr',

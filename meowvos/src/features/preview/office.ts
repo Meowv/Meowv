@@ -7,7 +7,7 @@ export type Paragraph = OfficeText & { tag: 'p' | 'h2' | 'h3' | 'h4' | 'li' };
 export type OfficeRow = { index: number; cells: Map<number, OfficeText> };
 export type OfficeTable = { tag: 'table'; rows: OfficeRow[]; columns: number[]; sparse: boolean };
 export type OfficePart = {
-  kind: 'docx' | 'xlsx' | 'pptx';
+  kind: 'docx' | 'xlsx' | 'pptx' | 'epub';
   name: string;
   images?: Blob[];
   blocks: (Paragraph | OfficeTable)[];
@@ -81,7 +81,7 @@ function paragraphTag(node: Element): Paragraph['tag'] {
 type PartFile = { entry: FileEntry; name: string };
 async function orderedParts(
   entries: Map<string, FileEntry>,
-  kind: OfficePart['kind'],
+  kind: 'docx' | 'xlsx' | 'pptx',
   load: (entry: FileEntry) => Promise<Document>,
 ): Promise<PartFile[]> {
   const sheets = kind === 'xlsx';

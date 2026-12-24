@@ -10,7 +10,7 @@ const props = defineProps<{
   lastModified?: number;
   width?: number;
   height?: number;
-  animated?: boolean;
+  imageLimit?: string;
   encoding?: string;
   photo?: PhotoInfo;
 }>();
@@ -54,9 +54,9 @@ const declaredMime = computed(() =>
       <dt>{{ t('preview.dimensions') }}</dt>
       <dd>{{ t('preview.pixels', { width, height }) }}</dd>
     </template>
-    <template v-if="animated">
+    <template v-if="imageLimit">
       <dt>{{ t('preview.imageMode') }}</dt>
-      <dd>{{ t('preview.firstFrame') }}</dd>
+      <dd>{{ imageLimit }}</dd>
     </template>
     <template v-if="photo">
       <template v-for="(value, key) in photo" :key="key">

@@ -108,3 +108,24 @@ export async function extractFile(entry: FileEntry, signal: AbortSignal) {
   if (bytes !== expected) throw new Error();
   return new File(chunks, name, { lastModified: entry.lastModDate?.getTime() || 0 });
 }
+
+export function comicPages(entries: Entry[]) {
+  const { nodes } = archiveTree(entries);
+  const pages: FileEntry[] = [];
+  let total = 0;
+  for (const node of nodes.values()) {
+    const file = node.entry;
+    if (
+      !file ||
+      blockedReason(file) ||
+      !/[.](?:png|jpe?g|webp|avif)$/i.test(node.name) ||
+      file.filename.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
+    )
+      continue;
+    total += file.uncompressedSize;
+    if (total > 512 * 1024 ** 2) throw new RangeError();
+    pages.push(file);
+  }
+  const collator = new Intl.Collator(undefined, { numeric: true });
+  return pages.sort((a, b) => collator.compare(a.filename, b.filename));
+}

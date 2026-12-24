@@ -1,3 +1,4 @@
+import { tiffHeader } from './tiff';
 import { bitmapHeader, iconFrame } from './windowsImages';
 import {
   RASTER_LIMITS,
@@ -38,7 +39,6 @@ export type PreviewInfoReason =
   | 'office'
   | 'officeLegacy'
   | 'officeMacro'
-  | 'odf'
   | 'unrecognized'
   | 'limit'
   | 'read-failed';
@@ -292,7 +292,6 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   if (['doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps'].includes(ext)) return info('officeLegacy');
   if (['docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'xlsb'].includes(ext))
     return info('officeMacro');
-  if (['odt', 'ods', 'odp'].includes(ext)) return info('odf');
   if (ownKey(fontTypes, ext)) return inspectFont(file, ext, mime, signal);
   if (ext === 'pdf') {
     if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
@@ -345,7 +344,10 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       .replace('audio/mp3', 'audio/mpeg')
       .replace('application/ogg', 'audio/ogg');
     if (image || media) {
-      if (declared !== (image ?? media?.mime)) return info('unrecognized');
+      const heifAlias =
+        (image === 'image/heic' || image === 'image/heif') &&
+        ['image/heic', 'image/heif'].includes(declared);
+      if (!heifAlias && declared !== (image ?? media?.mime)) return info('unrecognized');
     } else if (
       !/^(?:text\/|application\/(?:javascript|ecmascript|x-sh|typescript|json|xml|yaml|x-yaml|x-ndjson|sql|markdown|jsonc)$)/.test(
         mime,
@@ -377,6 +379,17 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
           animated: false,
           frame,
         };
+      } catch {
+        signal?.throwIfAborted();
+        return info('read-failed');
+      }
+    }
+    if (image === 'image/tiff') {
+      try {
+        const header = await tiffHeader(file, data, signal);
+        if (!header) return info('unrecognized');
+        if (!withinImageBudget(header.width, header.height)) return info('limit');
+        return { kind: 'image', mime: image, ...header };
       } catch {
         signal?.throwIfAborted();
         return info('read-failed');

@@ -89,6 +89,15 @@ describe('inspectPreview', () => {
     });
   });
 
+  it('requires matching HEIF brands and primary dimensions before decoding', async () => {
+    expect(await inspectPreview(new File([avif], 'fake.heic'))).toMatchObject({ kind: 'info' });
+    const data = avif.slice();
+    for (const pos of [8, 16]) data.set(new TextEncoder().encode('heic'), pos);
+    expect(
+      await inspectPreview(new File([data], 'header.heif', { type: 'image/heic' })),
+    ).toMatchObject({ kind: 'image', width: 16, height: 16 });
+  });
+
   it('recognizes the format but rejects oversized source dimensions before browser decode', async () => {
     const large = png.slice();
     new DataView(large.buffer).setUint32(16, PREVIEW_LIMITS.imageMaxSide + 1);
@@ -112,8 +121,6 @@ describe('inspectPreview', () => {
     ['example.dotx', 'office'],
     ['example.xlsm', 'officeMacro'],
     ['old.doc', 'officeLegacy'],
-    ['sheet.ods', 'odf'],
-    ['example.tiff', 'unsupported'],
   ] as const)('leaves %s as metadata without reading its content', async (name, reason) => {
     const file = new File(['placeholder'], name);
     const slice = vi.spyOn(file, 'slice');
@@ -250,8 +257,8 @@ it.each([
   ['a.docx', 'PK\x03\x04', 'archive'],
   ['a.pptx', 'PK\x03\x04', 'archive'],
   ['a.xlsx', 'PK\x03\x04', 'archive'],
-  ['a.epub', 'PK\x03\x04', 'info'],
-  ['a.cbz', 'PK\x03\x04', 'info'],
+  ['a.epub', 'PK\x03\x04', 'archive'],
+  ['a.cbz', 'PK\x03\x04', 'archive'],
   ['a.zip', 'PK\x05\x06', 'archive'],
   ['a.js', 'const x=1', 'text'],
   ['a.py', '#!/usr/bin/python', 'text'],

@@ -9,18 +9,14 @@ export const imageMime = {
   bmp: 'image/bmp',
   ico: 'image/x-icon',
   avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
 } as const;
 
 export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mkd', 'mdown'] as const;
-export const IMAGE_EXTENSIONS = [
-  ...Object.keys(imageMime),
-  'heic',
-  'heif',
-  'psd',
-  'svg',
-  'tif',
-  'tiff',
-] as const;
+export const IMAGE_EXTENSIONS = [...Object.keys(imageMime), 'psd', 'svg'] as const;
 export const OFFICE_EXTENSIONS = ['csv', 'docx', 'pptx', 'xlsx'] as const;
 export const SQLITE_EXTENSIONS = ['db', 'sqlite', 'sqlite3', 'db3'] as const;
 
@@ -134,7 +130,23 @@ export const textExtensions = new Set([
   'adoc',
 ]);
 
+export const publicationMime = {
+  epub: 'application/epub+zip',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+} as const;
 export const documentTypes = {
+  epub: [publicationMime.epub, 'application/zip'],
+  odt: [publicationMime.odt, 'application/zip'],
+  ods: [publicationMime.ods, 'application/zip'],
+  odp: [publicationMime.odp, 'application/zip'],
+  cbz: [
+    'application/vnd.comicbook+zip',
+    'application/x-cbz',
+    'application/zip',
+    'application/x-zip-compressed',
+  ],
   docx: [
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/zip',

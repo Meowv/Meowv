@@ -7,32 +7,54 @@ import ZipBrowser from './ZipBrowser.vue';
 import { readOffice, type OfficePart } from './office';
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { defaultT as t } from '@/i18n';
-import { archiveTree, listEntries } from './archive';
-const props = defineProps<{ file: File; formatId: ArchiveFormat; active?: boolean }>();
+import ComicPreview from './ComicPreview.vue';
+import { readPublication } from './publication';
+import { archiveTree, listEntries, comicPages } from './archive';
+const props = defineProps<{
+  file: File;
+  formatId: ArchiveFormat;
+  active?: boolean;
+  foreground?: boolean;
+}>();
 const emit = defineEmits<{ ready: []; member: [file: File] }>();
+const pages = shallowRef<ReturnType<typeof comicPages>>();
 const parts = shallowRef<OfficePart[]>();
 const error = shallowRef<string>();
 const tree = shallowRef<ReturnType<typeof archiveTree>>();
 const controller = new AbortController();
 const extension = props.formatId;
+function isPublication(kind: ArchiveFormat): kind is 'epub' | 'odt' | 'ods' | 'odp' {
+  return kind === 'epub' || kind === 'ods' || kind === 'odt' || kind === 'odp';
+}
 const reader = new ZipReader(
   new BlobReader(props.file),
-  extension === 'zip' ? { strictness: 'strict' } : {},
+  extension === 'zip' || extension === 'cbz' ? { strictness: 'strict' } : {},
 );
 onBeforeUnmount(() => {
   controller.abort();
   void reader.close().catch(() => {});
 });
 onMounted(async () => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (isPublication(extension)) {
+    timer = setTimeout(() => {
+      error.value = t('preview.limit');
+      controller.abort();
+    }, 15000);
+  }
   try {
     const entries = await listEntries(reader, controller.signal);
+    const files = entries.filter((entry) => !entry.directory);
+    if (extension === 'cbz') {
+      const list = comicPages(entries);
+      if (!list.length) error.value = t('preview.comicEmpty');
+      else pages.value = list;
+      return;
+    }
     if (extension === 'zip') tree.value = archiveTree(entries);
-    else
-      parts.value = await readOffice(
-        entries.filter((entry) => !entry.directory),
-        extension,
-        controller.signal,
-      );
+    else if (isPublication(extension))
+      parts.value = await readPublication(files, extension, controller.signal);
+    else parts.value = await readOffice(files, extension, controller.signal);
     await nextTick();
     if (!controller.signal.aborted && (!parts.value || parts.value.some((p) => p.blocks.length)))
       emit('ready');
@@ -41,15 +63,25 @@ onMounted(async () => {
     error.value = t(
       reason instanceof RangeError
         ? 'preview.limit'
-        : extension === 'zip'
+        : extension === 'zip' || extension === 'cbz'
           ? 'preview.archiveFailed'
-          : 'preview.officeFailed',
+          : isPublication(extension)
+            ? 'preview.bookFailed'
+            : 'preview.officeFailed',
     );
+  } finally {
+    clearTimeout(timer);
   }
 });
 </script>
 <template>
-  <OfficePreview v-if="parts" :parts="parts" @image-ready="emit('ready')" />
+  <ComicPreview v-if="pages" :pages="pages" :foreground="!!foreground" @ready="emit('ready')" />
+  <OfficePreview
+    v-else-if="parts"
+    :odf="extension.startsWith('od')"
+    :parts="parts"
+    @image-ready="emit('ready')"
+  />
   <ZipBrowser
     v-else-if="tree"
     :tree="tree"

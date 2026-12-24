@@ -183,6 +183,18 @@ export function brands(data: Uint8Array) {
 function avif(data: Uint8Array): ImageHeader | undefined {
   const types = brands(data);
   if (!types.includes('avif') || types.includes('avis')) return;
+  return primaryImage(data);
+}
+function heif(data: Uint8Array) {
+  const types = brands(data);
+  if (
+    !types.some((t) => ['heic', 'heix', 'hevc', 'hevx', 'mif1'].includes(t)) ||
+    types.some((t) => ['avis', 'avif', 'msf1'].includes(t))
+  )
+    return;
+  return primaryImage(data);
+}
+function primaryImage(data: Uint8Array): ImageHeader | undefined {
   const v = view(data);
   const meta = [...boxes(data, 0, data.length)].find((box) => box.type === 'meta');
   if (!meta) return;
@@ -239,6 +251,8 @@ const imageReaders = {
   'image/gif': gif,
   'image/webp': webp,
   'image/avif': avif,
+  'image/heic': heif,
+  'image/heif': heif,
 };
 
 export function rasterHeader(mime: string, bytes: Uint8Array) {
