@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import TextPreview from './TextPreview.vue';
 import { structuredText } from './structured';
 import { inspectPreview, createPreviewTextReader } from '@/core/files/preview';
@@ -57,4 +57,11 @@ it('decodes legacy Chinese text and rejects embedded binary controls', async () 
   expect(await inspectPreview(new File([file, Uint8Array.of(0)], 'b.txt'))).toMatchObject({
     kind: 'info',
   });
+});
+it('renders fresh content after changing encoding', async () => {
+  const v = show('x.md', '# first');
+  await vi.waitFor(() => expect(v.get('h1').text()).toBe('first'));
+  await v.setProps({ currentText: '# second', encoding: 'big5' });
+  await vi.waitFor(() => expect(v.get('h1').text()).toBe('second'));
+  v.unmount();
 });

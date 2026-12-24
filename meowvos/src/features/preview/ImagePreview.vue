@@ -16,6 +16,23 @@ const props = defineProps<{
 const emit = defineEmits<{ ready: [canvas: HTMLCanvasElement]; failed: [] }>();
 const target = ref<HTMLCanvasElement>();
 const zoom = ref(0);
+const checker = ref(false);
+const levels = [25, 50, 75, 100, 125, 150, 200, 300, 400];
+function wheel(event: WheelEvent) {
+  if (!props.foreground || (!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
+  event.preventDefault();
+  const current =
+    zoom.value ||
+    Math.min(
+      100,
+      (100 * available.value.width) / (turns.value % 2 ? props.height : props.width),
+      (100 * available.value.height) / (turns.value % 2 ? props.width : props.height),
+    );
+  zoom.value =
+    event.deltaY < 0
+      ? (levels.find((v) => v > current) ?? 400)
+      : ([...levels].reverse().find((v) => v < current) ?? 0);
+}
 const viewport = ref<HTMLElement>();
 const available = ref({ width: 0, height: 0 });
 const turns = ref(0);
@@ -32,6 +49,7 @@ function transform(tool: (typeof tools)[number]) {
   switch (tool) {
     case 'restore':
       turns.value = zoom.value = 0;
+      checker.value = false;
       horizontal.value = vertical.value = false;
       break;
     case 'flip-horizontal':
@@ -194,13 +212,7 @@ onBeforeUnmount(() => {
     <PreviewToolbar class="picture-tools">
       <select v-model="zoom" :aria-label="t('preview.zoom')">
         <option :value="0">{{ t('preview.fit') }}</option>
-        <option
-          v-for="value in [25, 50, 75, 100, 125, 150, 200, 300, 400]"
-          :key="value"
-          :value="value"
-        >
-          {{ value }}%
-        </option>
+        <option v-for="value in levels" :key="value" :value="value">{{ value }}%</option>
       </select>
       <button type="button" class="meowv-os-secondary-button" @click="zoom = zoom ? 0 : 100">
         {{ t(zoom ? 'preview.fit' : 'preview.actualSize') }}
@@ -227,17 +239,33 @@ onBeforeUnmount(() => {
         {{ t(animation ? 'preview.stopGif' : 'preview.playGif') }}
       </button>
       <span v-if="unavailable" role="status">{{ t('preview.firstFrame') }}</span>
+      <button
+        class="transform"
+        :title="t('preview.checker')"
+        :aria-label="t('preview.checker')"
+        :aria-pressed="checker"
+        @click="checker = !checker"
+      >
+        <UiIcon name="layout-grid" :size="18" />
+      </button>
     </PreviewToolbar>
     <div
       ref="viewport"
       class="picture-scroll desktop-scrollbar"
       :class="{ pannable: layout.pannable, dragging: drag }"
+      @wheel="wheel"
       @pointermove="pan"
       @pointerup="endDrag"
       @pointercancel="endDrag"
       @lostpointercapture="endDrag"
     >
-      <div class="image-frame" :style="layout.frame" @pointerdown="beginDrag">
+      <div
+        class="image-frame"
+        :class="{ checker }"
+        @dblclick="zoom = zoom === 100 ? 0 : 100"
+        :style="layout.frame"
+        @pointerdown="beginDrag"
+      >
         <canvas
           v-show="!animation"
           ref="target"
@@ -279,6 +307,9 @@ onBeforeUnmount(() => {
   overflow: auto;
   display: flex;
 }
+.checker {
+  background: repeating-conic-gradient(#aaa 0 25%, #eee 0 50%) 0 0 / 18px 18px;
+}
 .image-frame {
   position: relative;
   flex: none;
@@ -299,6 +330,9 @@ onBeforeUnmount(() => {
 }
 .dragging .image-frame {
   cursor: grabbing;
+}
+.picture-tools {
+  gap: 4px;
 }
 .picture-tools .transform {
   padding: 4px 6px;

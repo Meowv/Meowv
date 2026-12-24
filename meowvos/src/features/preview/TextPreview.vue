@@ -184,6 +184,7 @@ const lines = computed(() => content.value.split('\n').length);
   </p>
   <RichTextPreview
     v-if="structured?.format && !raw"
+    :key="encoding"
     :format="structured.format"
     :text="currentText"
   />

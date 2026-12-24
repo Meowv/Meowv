@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import PreviewToolbar from './PreviewToolbar.vue';
 import { defaultT as t } from '@/i18n';
 
 const props = defineProps<{
@@ -12,6 +13,25 @@ const props = defineProps<{
 const emit = defineEmits<{ ready: []; failed: [] }>();
 const element = ref<HTMLMediaElement>();
 const waiting = ref(true);
+const loop = ref(false);
+const rate = ref(1);
+const duration = ref(0);
+const resolution = ref('');
+function metadata() {
+  const node = element.value;
+  if (!node) return;
+  duration.value = Number.isFinite(node.duration) ? node.duration : 0;
+  if (node instanceof HTMLVideoElement && node.videoWidth)
+    resolution.value = node.videoWidth + ' × ' + node.videoHeight;
+}
+function seek(delta: number) {
+  const node = element.value;
+  if (node && duration.value)
+    node.currentTime = Math.max(0, Math.min(duration.value, node.currentTime + delta));
+}
+watch(rate, (value) => {
+  if (element.value) element.value.playbackRate = value;
+});
 let url: string | undefined;
 let timer: number | undefined;
 
@@ -82,11 +102,27 @@ onBeforeUnmount(release);
 
 <template>
   <div class="media">
+    <PreviewToolbar>
+      <button :disabled="!duration" :aria-label="t('preview.seekBack')" @click="seek(-10)">
+        −10 s
+      </button>
+      <button :disabled="!duration" :aria-label="t('preview.seekAhead')" @click="seek(10)">
+        +10 s
+      </button>
+      <select v-model="rate" :aria-label="t('preview.rate')">
+        <option v-for="n in [0.5, 0.75, 1, 1.25, 1.5, 2]" :key="n" :value="n">{{ n }}×</option>
+      </select>
+      <button :aria-pressed="loop" @click="loop = !loop">{{ t('preview.repeat') }}</button>
+      <span v-if="resolution">{{ resolution }}</span>
+    </PreviewToolbar>
     <p v-if="waiting" class="note" role="status">{{ t('preview.mediaWaiting') }}</p>
     <video
       v-if="kind === 'video'"
       ref="element"
       preload="metadata"
+      :loop="loop"
+      @loadedmetadata="metadata"
+      @durationchange="metadata"
       controls
       playsinline
       :aria-label="name"
@@ -99,6 +135,9 @@ onBeforeUnmount(release);
       v-else
       ref="element"
       preload="metadata"
+      :loop="loop"
+      @loadedmetadata="metadata"
+      @durationchange="metadata"
       controls
       :aria-label="name"
       @loadeddata="ready"
@@ -117,6 +156,7 @@ onBeforeUnmount(release);
   align-items: center;
   gap: var(--space-2);
   height: 100%;
+  overflow: auto;
   min-height: 0;
   padding: var(--space-3);
 }
