@@ -1,7 +1,7 @@
 import ChatProfile from './ChatProfile.vue';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
-export { useChatHost } from './host';
+export { useDesktopChat } from './host';
 
 export const chatFeature: FeatureApp = {
   id: 'chat',

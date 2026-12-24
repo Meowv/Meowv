@@ -1,14 +1,16 @@
 import { defineStore } from 'pinia';
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useAuthStore } from '@/features/account';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import { defaultT as t } from '@/i18n';
+import type { BootstrapResult } from '@/contracts/boot';
 import type { ChatSession } from './session';
 
-// 桌面只持有会话引用，首次打开应用才加载编辑器和 SignalR。
+// 桌面持有连接和通知，聊天窗口只负责显示和交互。
 export const useChatHost = defineStore('chat-host', () => {
   const auth = useAuthStore();
   const session = shallowRef<ChatSession>();
+  const loadFailed = ref(false);
   const locked = ref(false);
   const open = shallowRef<() => void>(() => {});
   const unread = computed(() => (auth.isVerified ? (session.value?.unread.size ?? 0) : 0));
@@ -49,6 +51,7 @@ export const useChatHost = defineStore('chat-host', () => {
   let resume = false;
   function reset() {
     resume = false;
+    loadFailed.value = false;
     session.value?.dispose();
     session.value = undefined;
     dismiss();
@@ -73,5 +76,43 @@ export const useChatHost = defineStore('chat-host', () => {
     if (!count || (count < oldCount && toastTarget && !session.value?.unread.has(toastTarget)))
       dismiss();
   });
-  return { session, locked, unread, open, notify, attach, reset, setLocked };
+  return { session, loadFailed, locked, unread, open, notify, attach, reset, setLocked };
 });
+
+// 跟随桌面生命周期。登录后异步加载连接模块，不阻塞桌面挂载，也不提前加载聊天窗口。
+export function useDesktopChat(boot?: Pick<BootstrapResult, 'scopeReady' | 'scopeStorage'>) {
+  const host = useChatHost();
+  const auth = useAuthStore();
+  watch(
+    [
+      () => auth.isVerified && (!boot || boot.scopeReady.value) && auth.userId,
+      () => auth.sessionGeneration,
+      () => host.loadFailed,
+    ],
+    async ([id, generation, failed], _, onCleanup) => {
+      if (!id || failed || host.session) return;
+      let cancelled = false;
+      onCleanup(() => {
+        cancelled = true;
+      });
+      const current = () =>
+        !cancelled &&
+        auth.isVerified &&
+        auth.userId === id &&
+        generation === auth.sessionGeneration &&
+        (!boot || boot.scopeReady.value) &&
+        !host.session;
+      try {
+        const { createChat } = await import('./session');
+        if (!current()) return;
+        const storage = boot?.scopeStorage.value;
+        host.attach(createChat(id, storage?.scope.userId === id ? storage : null, host.notify));
+      } catch {
+        if (current()) host.loadFailed = true;
+      }
+    },
+    { immediate: true },
+  );
+  onScopeDispose(host.reset);
+  return host;
+}

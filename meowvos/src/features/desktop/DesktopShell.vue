@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cancelCameraTransfer } from '@/features/camera';
-import { useChatHost } from '@/features/chat';
+import { useDesktopChat } from '@/features/chat';
 import { UiIcon } from '@/shared/icons';
 import {
   computed,
@@ -514,7 +514,7 @@ watch(
   { flush: 'sync' },
 );
 onBeforeUnmount(cancelCameraTransfer);
-const chat = useChatHost();
+const chat = useDesktopChat(boot);
 watch(locked, (value) => chat.setLocked(value), { immediate: true, flush: 'sync' });
 chat.open = () => {
   void openAppFromWidget('chat');
@@ -1745,7 +1745,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  chat.reset();
   fullscreenMenuBar.stop();
   window.removeEventListener('resize', measureViewport);
   window.removeEventListener('keydown', onSpaceLockKeydown);

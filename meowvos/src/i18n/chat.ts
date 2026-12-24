@@ -10,7 +10,7 @@ export const chat = {
   'chat.copyId': '复制消息编号',
   'chat.copiedId': '消息编号已复制',
   'chat.messageId': '消息编号 {id}',
-  'chat.login': '登录后可参与公共聊天。房间内的成员能看到你的消息、昵称和头像。',
+  'chat.login': '登录后自动加入公共聊天室。其他成员能看到你的在线状态、昵称、头像和发送的消息。',
   'chat.offline': '请联网后重新验证账号',
   'chat.connecting': '连接中…',
   'chat.connected': '已连接',
