@@ -1,6 +1,8 @@
+import { mount } from '@vue/test-utils';
+import OfficePreview from './OfficePreview.vue';
 import { expect, it } from 'vitest';
 import type { FileEntry } from '@zip.js/zip.js';
-import { readOffice } from './office';
+import { readOffice, columnLabel } from './office';
 
 function part(filename: string, xml: string) {
   const bytes = new TextEncoder().encode(xml);
@@ -21,14 +23,24 @@ it('reads text runs in document order and ignores markup and embedded objects', 
     '<w:document xmlns:w="urn:test"><w:p><w:t>甲</w:t><w:t>乙</w:t></w:p><w:p><w:t>&lt;img&gt;</w:t></w:p></w:document>',
   );
   expect(await readOffice([data], 'docx', signal)).toEqual([
-    { name: 'document.xml', lines: ['甲乙', '<img>'] },
+    {
+      kind: 'docx',
+      name: '',
+      blocks: [
+        { tag: 'p', text: '甲乙' },
+        { tag: 'p', text: '<img>' },
+      ],
+    },
   ]);
 });
 it('orders slide parts numerically', async () => {
   const slides = [10, 2].map((n) =>
     part('ppt/slides/slide' + n + '.xml', '<p><t>' + n + '</t></p>'),
   );
-  expect((await readOffice(slides, 'pptx', signal)).map((p) => p.lines)).toEqual([['2'], ['10']]);
+  expect((await readOffice(slides, 'pptx', signal)).map((p) => p.blocks)).toEqual([
+    [{ tag: 'p', text: '2' }],
+    [{ tag: 'p', text: '10' }],
+  ]);
 });
 it('resolves shared strings and cached spreadsheet values without evaluating formulas', async () => {
   const entries = [
@@ -38,10 +50,13 @@ it('resolves shared strings and cached spreadsheet values without evaluating for
       '<row><c r="A1" t="s"><v>0</v></c><c r="B1"><f>1+1</f><v>2</v></c><c r="D1" t="inlineStr"><is><t>备注</t></is></c></row>',
     ),
   ];
-  expect((await readOffice(entries, 'xlsx', signal))[0]?.lines).toEqual([
-    'A1\t名称',
-    'B1\t2',
-    'D1\t备注',
+  const grid = (await readOffice(entries, 'xlsx', signal))[0].blocks[0];
+  if (grid.tag !== 'table') throw new Error();
+  expect(grid.columns).toEqual([1, 2, 4]);
+  expect(Array.from(grid.rows[0].cells.values()).map((cell) => cell.text)).toEqual([
+    '名称',
+    '2',
+    '备注',
   ]);
 });
 it('rejects DTDs, oversized parts and aborted previews', async () => {
@@ -55,4 +70,92 @@ it('rejects DTDs, oversized parts and aborted previews', async () => {
 it('limits nesting even for tiny XML parts', async () => {
   const entry = part('word/document.xml', '<p>'.repeat(70) + '<t>text</t>' + '</p>'.repeat(70));
   await expect(readOffice([entry], 'docx', signal)).rejects.toThrow(RangeError);
+});
+
+it('preserves Word structure, breaks and tabs without rendering embedded content', async () => {
+  const doc = part(
+    'word/document.xml',
+    '<document xmlns:w="urn:w"><p><pPr><pStyle w:val="Heading2"/></pPr><r><t>Title</t></r></p><tbl><tr><tc><p><t>Cell</t></p></tc></tr></tbl><p><pPr><numPr/></pPr><t>A</t><br/><t>B</t><tab/><t>C</t><drawing><t>skip</t></drawing></p></document>',
+  );
+  const parts = await readOffice([doc], 'docx', signal);
+  const view = mount(OfficePreview, { props: { parts } });
+  expect(view.get('h3').text()).toBe('Title');
+  expect(view.get('td').text()).toBe('Cell');
+  expect(view.get('.bullet').text()).toBe('A\nB\tC');
+  view.unmount();
+});
+
+it('keeps empty slides in presentation order, with no external or orphan slides', async () => {
+  const parts = await readOffice(
+    [
+      part(
+        'ppt/presentation.xml',
+        '<presentation xmlns:r="urn:r"><sldIdLst><sldId id="4" r:id="b"/><sldId id="5" r:id="a"/><sldId r:id="external"/></sldIdLst></presentation>',
+      ),
+      part(
+        'ppt/_rels/presentation.xml.rels',
+        '<Relationships><Relationship Id="a" Target="slides/slide1.xml"/><Relationship Id="b" Target="/ppt/slides/slide3.xml"/><Relationship Id="external" Target="slides/slide2.xml" TargetMode="External"/></Relationships>',
+      ),
+      part('ppt/slides/slide1.xml', '<p><t>Second</t></p>'),
+      part('ppt/slides/slide2.xml', '<!DOCTYPE x><x/>'),
+      part('ppt/slides/slide3.xml', '<sld/>'),
+    ],
+    'pptx',
+    signal,
+  );
+  expect(parts.map((p) => p.blocks)).toEqual([[], [{ tag: 'p', text: 'Second' }]]);
+  const view = mount(OfficePreview, { props: { parts } });
+  expect(view.find('.empty').exists()).toBe(true);
+  await view.get('[aria-label="下一页"]').trigger('click');
+  expect(view.get('article').text()).toBe('Second');
+  view.unmount();
+});
+it('respects workbook order, skips hidden data and searches across sheets', async () => {
+  const parts = await readOffice(
+    [
+      part(
+        'xl/workbook.xml',
+        '<workbook xmlns:r="urn:x"><sheets><sheet r:id="b" name="Beta"/><sheet r:id="h" name="Hidden" state="veryHidden"/><sheet r:id="a" name="Alpha"/></sheets></workbook>',
+      ),
+      part(
+        'xl/_rels/workbook.xml.rels',
+        '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/><Relationship Id="b" Target="/xl/worksheets/sheet2.xml"/><Relationship Id="h" Target="worksheets/sheet3.xml"/></Relationships>',
+      ),
+      part(
+        'xl/worksheets/sheet1.xml',
+        '<worksheet><row r="1048576"><c r="XFD1048576"><v>target</v></c></row></worksheet>',
+      ),
+      part(
+        'xl/worksheets/sheet2.xml',
+        '<worksheet><cols><col min="2" max="3" hidden="1"/></cols><row hidden="1"><c><v>ignore</v></c></row><row><c t="b"><v>1</v></c><c><v>skip</v></c><c><f>NOW()</f></c></row></worksheet>',
+      ),
+      part('xl/worksheets/sheet3.xml', '<!DOCTYPE x><x/>'),
+    ],
+    'xlsx',
+    signal,
+  );
+  expect(parts.map((p) => p.name)).toEqual(['Beta', 'Alpha']);
+  const view = mount(OfficePreview, { props: { parts } });
+  expect(view.findAll('td').map((el) => el.text())).toEqual(['TRUE']);
+  await view.get('input').setValue('TARGET');
+  expect(view.get('[data-hit="current"]').text()).toBe('target');
+  expect(view.get('tbody th').text()).toBe('1048576');
+  expect(view.get('thead').text()).toContain('XFD');
+  expect(view.findAll('td')).toHaveLength(1);
+  view.unmount();
+});
+it('bounds sparse grids and rejects invalid references or duplicate members', async () => {
+  const data = part(
+    'xl/worksheets/sheet1.xml',
+    '<row>' +
+      Array.from({ length: 257 }, (_, i) => '<c r="' + columnLabel(i + 1) + '1"><v>1</v></c>').join(
+        '',
+      ) +
+      '</row>',
+  );
+  expect((await readOffice([data], 'xlsx', signal))[0].blocks[0]).toMatchObject({ sparse: true });
+  await expect(readOffice([data, data], 'xlsx', signal)).rejects.toThrow();
+  await expect(
+    readOffice([part(data.filename, '<row><c r="XFE2"><v>0</v></c></row>')], 'xlsx', signal),
+  ).rejects.toThrow();
 });
