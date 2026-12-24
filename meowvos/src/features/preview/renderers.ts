@@ -1,4 +1,5 @@
-import { defineAsyncComponent, type Component } from 'vue';
+import { lazyPreview } from './lazyPreview';
+import { type Component } from 'vue';
 import ImagePreview from './ImagePreview.vue';
 import MediaPreview from './MediaPreview.vue';
 import TextPreview from './TextPreview.vue';
@@ -12,7 +13,7 @@ export const renderers = {
   bitmap: ImagePreview,
   media: MediaPreview,
   'plain-text': TextPreview,
-  font: defineAsyncComponent(() => import('./FontPreview.vue')),
-  pdf: defineAsyncComponent(() => import('./PdfPreview.vue')),
-  archive: defineAsyncComponent(() => import('./ArchivePreview.vue')),
+  font: lazyPreview(() => import('./FontPreview.vue')),
+  pdf: lazyPreview(() => import('./PdfPreview.vue')),
+  archive: lazyPreview(() => import('./ArchivePreview.vue')),
 } satisfies Record<ContentKind, Component>;

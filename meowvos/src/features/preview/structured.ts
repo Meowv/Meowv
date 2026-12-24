@@ -1,4 +1,4 @@
-import { csvParseRows, tsvParseRows } from 'd3';
+import { tableSample, subtitles, uncomment } from './textFormats';
 import { richFormat } from './richFormat';
 export interface TreeItem {
   label: string;
@@ -28,7 +28,20 @@ function jsonTree(pretty: string) {
   return root.children;
 }
 
-export function structuredText(name: string, text: string) {
+export interface StructuredPreview {
+  rows?: string[][];
+  sampled?: boolean;
+  pretty?: string;
+  tree?: TreeItem[];
+  lines?: boolean;
+  format?: string;
+}
+export function structuredText(
+  name: string,
+  text: string,
+  complete = true,
+): StructuredPreview | undefined {
+  if (!complete) return /\.[ct]sv$/i.test(name) ? tableSample(name, text, false) : undefined;
   if (!text || text.length > 262144) return;
   if (/\.xml$/i.test(name)) {
     if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text)) return;
@@ -83,17 +96,30 @@ export function structuredText(name: string, text: string) {
   }
   const format = richFormat(name);
   if (format && text.length <= 65536) return { format };
-  if (/\.[ct]sv$/i.test(name)) {
-    const rows = /\.tsv$/i.test(name) ? tsvParseRows(text) : csvParseRows(text);
-    if (
-      rows.length &&
-      rows.length <= 500 &&
-      rows.every((row) => row.length <= 64) &&
-      rows.reduce((n, row) => n + row.length, 0) <= 6000
-    )
-      return { rows };
+  if (/\.[ct]sv$/i.test(name)) return tableSample(name, text, true);
+  if (/\.(srt|vtt)$/i.test(name)) return subtitles(text);
+  if (/\.(jsonl|ndjson)$/i.test(name)) {
+    const tree: TreeItem[] = [];
+    const lines = text.split(/\r?\n/);
+    if (lines.length > 2000) return;
+    let budget = 5000;
+    for (const [index, line] of lines.entries()) {
+      if (!line.trim()) continue;
+      const item = formatJson(line);
+      budget -= item?.pretty.split('\n').length ?? 1;
+      if (budget < 0) return;
+      tree.push(
+        item?.tree
+          ? { label: '#' + (index + 1), children: item.tree }
+          : { label: '#' + (index + 1) + ' ⚠ ' + line },
+      );
+    }
+    return { tree, lines: true };
   }
-  if (!/\.json$/i.test(name)) return;
+  if (!/\.jsonc?$/i.test(name)) return;
+  return formatJson(/\.jsonc$/i.test(name) ? uncomment(text) : text);
+}
+function formatJson(text: string) {
   try {
     JSON.parse(text);
   } catch {

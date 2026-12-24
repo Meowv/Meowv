@@ -99,6 +99,11 @@ const displayedTitle = computed(() =>
     ? props.title
     : (registry?.title(props.windowId) ?? props.title),
 );
+const titleSuffix = computed(() =>
+  props.titleBadge && displayedTitle.value !== props.title
+    ? displayedTitle.value.match(/\.[a-z0-9]{1,12}$/i)?.[0]
+    : undefined,
+);
 function runTitleCommand(id: string) {
   if (props.windowId) registry?.open(props.windowId)?.run(id, 'title');
 }
@@ -403,11 +408,16 @@ onBeforeUnmount(() => {
       >
         <span
           class="desktop-app-title min-w-0 truncate text-center text-(length:--text-control-size) font-semibold"
-          :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
+          :class="[tintedHeader ? '' : 'text-[var(--text-secondary)]', { flex: titleSuffix }]"
           :style="titleStyle"
           :title="displayedTitle"
         >
-          <slot name="title">{{ displayedTitle }}</slot>
+          <slot name="title"
+            ><template v-if="titleSuffix"
+              ><span class="truncate">{{ displayedTitle.slice(0, -titleSuffix.length) }}</span
+              ><span class="shrink-0">{{ titleSuffix }}</span></template
+            ><template v-else>{{ displayedTitle }}</template></slot
+          >
         </span>
         <span v-if="titleBadge" class="desktop-app-title-badge" data-window-title-badge>{{
           titleBadge
@@ -500,8 +510,8 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--meowv-os-hover);
   color: var(--text-secondary);
-  font-size: var(--text-caption-size);
-  font-weight: 500;
+  font-size: var(--text-micro-size);
+  font-weight: 400;
   line-height: 1.4;
   white-space: nowrap;
 }

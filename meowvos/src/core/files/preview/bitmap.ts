@@ -24,7 +24,9 @@ export async function decodeBitmap(
       const size = displaySize(image.width, image.height);
       const resize = size.resizeWidth !== image.width || size.resizeHeight !== image.height;
       worker.postMessage({
-        blob: file.slice(0, file.size, image.mime),
+        blob: image.frame
+          ? file.slice(image.frame.offset, image.frame.offset + image.frame.length, image.mime)
+          : file.slice(0, file.size, image.mime),
         options: resize ? size : {},
       });
     });

@@ -92,3 +92,21 @@ it('refreshes the home page when the file menu clears or restores history', asyn
   expect(view.findAll('li')).toHaveLength(2);
   view.unmount();
 });
+it('avoids flashing the welcome view and clears empty searches', async () => {
+  const { files, recentFiles, row } = setup();
+  let release!: (rows: RecentFileItem[]) => void;
+  recentFiles.list.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
+  const view = mount(PreviewHome, { props: { files, foreground: true } });
+  expect(view.find('.intro').exists()).toBe(false);
+  release([row]);
+  await flushPromises();
+  expect(view.find('.intro').exists()).toBe(false);
+  await view.get('input').setValue('missing');
+  await view.get('[role=status] button').trigger('click');
+  expect(view.findAll('li')).toHaveLength(1);
+  view.unmount();
+});

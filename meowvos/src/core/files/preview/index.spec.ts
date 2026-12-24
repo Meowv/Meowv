@@ -318,3 +318,90 @@ describe('font inspection', () => {
     });
   });
 });
+
+describe('preview format registry', () => {
+  it.each([
+    'Dockerfile',
+    'README',
+    'Makefile',
+    'LICENSE',
+    '.gitignore',
+    '.editorconfig',
+    'a.sln',
+    'x.props',
+    'x.targets',
+    'x.jsonl',
+    'x.ndjson',
+    'x.vtt',
+    'x.srt',
+  ])('recognizes %s by name after text validation', async (name) => {
+    expect(await inspectPreview(new File(['hello'], name))).toMatchObject({ kind: 'text' });
+    expect(await inspectPreview(new File([Uint8Array.of(0)], name))).toMatchObject({
+      kind: 'info',
+    });
+  });
+  it.each([
+    ['data.csv', 'application/vnd.ms-excel', 'a,b'],
+    ['data.csv', 'text/csv', 'a,b'],
+    ['code.ts', 'video/mp2t', 'export const n=1'],
+  ])('accepts only text for %s with %s', async (name, type, content) => {
+    expect(await inspectPreview(new File([content], name, { type }))).toMatchObject({
+      kind: 'text',
+    });
+    for (const data of [
+      Uint8Array.of(208, 207, 17, 224, 161, 177, 26, 225, 0),
+      new Uint8Array(188),
+      '<svg/>',
+    ]) {
+      expect(await inspectPreview(new File([data], name, { type }))).toMatchObject({
+        kind: 'info',
+      });
+    }
+  });
+  it('does not broaden MIME exceptions or sensitive names', async () => {
+    for (const name of ['secret', '.env.csv', 'id_rsa.ts', 'other.txt']) {
+      expect(
+        await inspectPreview(new File(['x,y'], name, { type: 'application/vnd.ms-excel' })),
+      ).toMatchObject({ kind: 'info' });
+    }
+  });
+  it('validates Windows bitmap storage and embedded icon dimensions', async () => {
+    const bitmap = new Uint8Array(58);
+    bitmap.set([66, 77, 58]);
+    bitmap[10] = 54;
+    bitmap[14] = 40;
+    bitmap[18] = bitmap[22] = bitmap[26] = 1;
+    bitmap[28] = 24;
+    expect(await inspectPreview(new File([bitmap], 'x.bmp'))).toMatchObject({
+      kind: 'image',
+      width: 1,
+      height: 1,
+    });
+    bitmap[30] = 1;
+    expect(await inspectPreview(new File([bitmap], 'x.bmp'))).toMatchObject({ kind: 'info' });
+    const dir = new Uint8Array(22);
+    dir[2] = dir[4] = dir[6] = dir[7] = 1;
+    dir[14] = png.length;
+    dir[18] = 22;
+    expect(await inspectPreview(new File([dir, png], 'x.ico'))).toMatchObject({
+      kind: 'image',
+      frame: { offset: 22 },
+    });
+    dir[6] = 2;
+    expect(await inspectPreview(new File([dir, png], 'x.ico'))).toMatchObject({ kind: 'info' });
+  });
+  it('checks container brands, FLAC stream info and ADTS frame length', async () => {
+    const flac = new Uint8Array(43);
+    flac.set([102, 76, 97, 67, 128, 0, 0, 34, 0, 16, 0, 16]);
+    flac[18] = 10;
+    for (const [ext, data] of [
+      ['flac', flac],
+      ['aac', Uint8Array.of(255, 241, 80, 128, 1, 31, 252, 1)],
+      ['mov', '\0\0\0\x10ftypqt  0000'],
+      ['m4v', '\0\0\0\x10ftypM4V 0000'],
+    ] as const) {
+      expect(await inspectPreview(new File([data], 'x.' + ext))).toMatchObject({ kind: 'media' });
+      expect(await inspectPreview(new File(['hello'], 'x.' + ext))).toMatchObject({ kind: 'info' });
+    }
+  });
+});

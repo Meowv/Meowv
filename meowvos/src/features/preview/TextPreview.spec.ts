@@ -80,3 +80,29 @@ it.each([
   expect(view.get('pre').text()).toBe(text);
   view.unmount();
 });
+
+it('keeps JSONC strings intact and isolates malformed JSONL lines', () => {
+  expect(structuredText('x.jsonc', '{/*skip*/"url":"https://a/,,}",//note\n}')?.pretty).toContain(
+    '"https://a/,,}"',
+  );
+  const view = show('x.jsonl', '{"a":1}\n\n<bad>\n{"b":2}');
+  expect(view.text()).toContain('#3 ⚠ <bad>');
+  expect(view.find('bad').exists()).toBe(false);
+  expect(view.text()).toContain('"b": 2');
+  view.unmount();
+});
+it('renders subtitles as literal timed text', () => {
+  const view = show('x.vtt', 'WEBVTT\n\n00:00.000 --> 00:01.000\n<img src="remote">');
+  expect(view.find('img').exists()).toBe(false);
+  expect(view.get('table').text()).toContain('<img src="remote">');
+  view.unmount();
+});
+it('samples only complete CSV lines at row, cell and chunk boundaries', () => {
+  const rows = 'a,b\n'.repeat(500);
+  expect(structuredText('x.csv', rows)?.sampled).toBe(false);
+  expect(structuredText('x.csv', rows + 'c,d')?.rows).toHaveLength(500);
+  expect(structuredText('x.csv', 'a,b\n"c\nd",e', false)?.rows).toEqual([['a', 'b']]);
+  const max = ('x,'.repeat(11) + 'x\n').repeat(500);
+  expect(structuredText('x.csv', max)?.sampled).toBe(false);
+  expect(structuredText('x.csv', max + 'x')?.sampled).toBe(true);
+});

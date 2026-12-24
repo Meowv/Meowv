@@ -70,6 +70,12 @@ watch(query, () => find());
 watch(zoom, () => {
   if (viewer) viewer.currentScaleValue = zoom.value;
 });
+function closePanel(event: KeyboardEvent) {
+  if (!panel.value) return;
+  event.stopPropagation();
+  panel.value = undefined;
+  container.value?.focus({ preventScroll: true });
+}
 function toggle(name: typeof panel.value) {
   if (name === 'thumbs' && panel.value !== name)
     start.value = 1 + 8 * Math.floor((current.value - 1) / 8);
@@ -229,7 +235,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div class="pdf">
+  <div class="pdf" @keydown.esc="closePanel">
     <form v-if="passwordState" class="password" @submit.prevent="submit">
       <label
         >{{ t('preview.' + passwordState)
@@ -238,12 +244,6 @@ onBeforeUnmount(() => {
       <button class="meowv-os-secondary-button">{{ t('preview.unlock') }}</button>
     </form>
     <PreviewToolbar v-else-if="pages">
-      <button :aria-pressed="panel === 'thumbs'" @click="toggle('thumbs')">
-        {{ t('preview.thumbs') }}
-      </button>
-      <button v-if="outline.length" :aria-pressed="panel === 'outline'" @click="toggle('outline')">
-        {{ t('preview.outline') }}
-      </button>
       <button
         :aria-label="t('preview.prevPage')"
         :disabled="current <= 1"
@@ -277,9 +277,6 @@ onBeforeUnmount(() => {
           {{ n }}%
         </option>
       </select>
-      <button :aria-pressed="single" @click="single = !single">
-        {{ t(single ? 'preview.continuous' : 'preview.single') }}
-      </button>
       <input
         type="search"
         v-model="query"
@@ -294,10 +291,25 @@ onBeforeUnmount(() => {
         ><button :aria-label="t('preview.findPrev')" @click="find(true, true)">↑</button
         ><button :aria-label="t('preview.findNext')" @click="find(true)">↓</button></template
       >
-      <button v-if="canPrint" :aria-pressed="panel === 'print'" @click="toggle('print')">
-        {{ t('preview.print') }}
-      </button>
-    </PreviewToolbar>
+      <template #more
+        ><button :aria-pressed="panel === 'thumbs'" @click="toggle('thumbs')">
+          {{ t('preview.thumbs') }}
+        </button>
+        <button
+          v-if="outline.length"
+          :aria-pressed="panel === 'outline'"
+          @click="toggle('outline')"
+        >
+          {{ t('preview.outline') }}
+        </button>
+        <button :aria-pressed="single" @click="single = !single">
+          {{ t(single ? 'preview.continuous' : 'preview.single') }}
+        </button>
+        <button v-if="canPrint" :aria-pressed="panel === 'print'" @click="toggle('print')">
+          {{ t('preview.print') }}
+        </button>
+      </template></PreviewToolbar
+    >
     <p v-else-if="!message" role="status">{{ t('preview.loading') }}</p>
     <p v-if="message" role="status">{{ message }}</p>
     <form v-if="panel === 'print'" class="range" @submit.prevent="print">
@@ -370,10 +382,11 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   overflow: auto;
 }
 .body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 120px;
@@ -440,6 +453,15 @@ p {
 .password {
   margin-block: auto;
 }
+@container (max-width:780px) {
+  .body nav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: var(--glass-shadow);
+  }
+}
 </style>
 <style>
 .preview-print {
@@ -466,6 +488,15 @@ p {
   }
   .preview-print canvas:last-child {
     break-after: auto;
+  }
+}
+@container (max-width:780px) {
+  .body nav {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: var(--glass-shadow);
   }
 }
 </style>
