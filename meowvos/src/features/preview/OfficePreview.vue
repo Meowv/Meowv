@@ -5,7 +5,7 @@ import PreviewToolbar from './PreviewToolbar.vue';
 import { columnLabel, type OfficePart, type OfficeText, type Paragraph } from './office';
 
 const emit = defineEmits<{ 'image-ready': [] }>();
-const props = defineProps<{ parts: OfficePart[] }>();
+const props = defineProps<{ parts: OfficePart[]; odf?: boolean }>();
 const current = ref(0);
 const part = computed(() => props.parts[current.value]);
 const pictures = ref<string[]>([]);
@@ -19,6 +19,7 @@ watch(
   { immediate: true },
 );
 const sheet = computed(() => part.value.kind === 'xlsx');
+const book = computed(() => part.value.kind === 'epub');
 const slide = computed(() => part.value.kind === 'pptx');
 const zoom = ref(100);
 const query = ref('');
@@ -26,6 +27,7 @@ const active = ref(0);
 const area = ref<HTMLElement>();
 const titles = computed(() =>
   props.parts.map(({ kind, name, blocks }, i) => {
+    if (kind === 'epub') return name || t('preview.chapterNumber', { index: i + 1 });
     if (kind === 'xlsx') return name || t('preview.sheetNumber', { index: i + 1 });
     const title =
       blocks.find((block) => block.tag === 'h2') ?? blocks.find((block) => block.tag !== 'table');
@@ -92,14 +94,14 @@ function step(delta: number) {
 <template>
   <section class="office">
     <PreviewToolbar>
-      <template v-if="sheet || slide">
+      <template v-if="sheet || slide || book">
         <button :aria-label="t('preview.prevPage')" :disabled="current === 0" @click="current--">
           ‹
         </button>
         <select
           class="parts"
           v-model="current"
-          :aria-label="t(sheet ? 'preview.sheets' : 'preview.slides')"
+          :aria-label="t(book ? 'preview.chapter' : sheet ? 'preview.sheets' : 'preview.slides')"
         >
           <option v-for="(title, i) in titles" :key="i" :value="i">{{ title }}</option>
         </select>
@@ -202,7 +204,19 @@ function step(delta: number) {
         />
       </article>
     </div>
-    <footer>{{ t(sheet ? 'preview.partialSheet' : 'preview.partialOffice') }}</footer>
+    <footer>
+      {{
+        t(
+          book
+            ? 'preview.bookHint'
+            : sheet
+              ? 'preview.partialSheet'
+              : odf
+                ? 'preview.odfHint'
+                : 'preview.partialOffice',
+        )
+      }}
+    </footer>
   </section>
 </template>
 <style scoped>
@@ -234,6 +248,7 @@ article {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.epub,
 .docx,
 .pptx {
   max-width: 78ch;
@@ -344,7 +359,7 @@ span[data-hit] {
 footer {
   padding: 6px 12px;
   border-top: 1px solid var(--meowv-os-divider);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-muted);
 }
 article img {

@@ -130,6 +130,12 @@ const file = computed(() => source.value?.file);
 const name = computed(() => displayName(file.value?.name));
 const overlay = computed(() => !!floating.value);
 const image = computed(() => (view.value?.kind === 'bitmap' ? view.value : undefined));
+const imageLimit = computed(() => {
+  if (!image.value) return;
+  if (/\.hei[cf]$/i.test(name.value)) return t('preview.primaryPhoto');
+  if (image.value.animated && !image.value.gif)
+    return t(/\.tiff?$/i.test(name.value) ? 'preview.firstTiffPage' : 'preview.firstFrame');
+});
 const media = computed(() => (view.value?.kind === 'media' ? view.value : undefined));
 const needsInfo = computed(() => view.value?.kind === 'info');
 const failedMessage = computed(() => {
@@ -256,7 +262,7 @@ function onKey(event: KeyboardEvent) {
       !path.some(
         (el) =>
           el instanceof Element &&
-          el.matches('[data-window-header],.panel,.pdf,.office,nav,[role="tree"]'),
+          el.matches('[data-window-header],.panel,.pdf,.office,.comic,nav,[role="tree"]'),
       )
     ) {
       move(key === 'arrowleft' ? -1 : 1);
@@ -509,7 +515,7 @@ const inWindow = useWindowCommands(
             <component
               v-else-if="view?.kind === 'archive' || view?.kind === 'pdf' || view?.kind === 'font'"
               :is="renderers[view.kind]"
-              v-bind="view.kind === 'archive' ? { formatId: view.formatId } : {}"
+              v-bind="view.kind === 'archive' ? { formatId: view.formatId, foreground } : {}"
               :key="source.id"
               :file="file"
               @ready="markReady(source)"
@@ -594,7 +600,7 @@ const inWindow = useWindowCommands(
             <span class="metadata" v-if="image">{{
               t('preview.pixels', { width: image.width, height: image.height })
             }}</span>
-            <span v-if="image?.animated && !image.gif">{{ t('preview.firstFrame') }}</span>
+            <span v-if="imageLimit">{{ imageLimit }}</span>
             <span v-if="textStatus && pagedText" role="status">{{
               t('preview.textSegment', { index: textIndex + 1 })
             }}</span>
@@ -657,7 +663,7 @@ const inWindow = useWindowCommands(
             :width="image?.width"
             :photo="image?.photo"
             :height="image?.height"
-            :animated="image?.animated && !image.gif"
+            :image-limit="imageLimit"
           />
         </aside>
       </div>

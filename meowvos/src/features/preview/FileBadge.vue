@@ -23,7 +23,7 @@ const icon = computed(() => {
   )
     return 'code';
   if (/^(PDF|EPUB|CBZ)$/.test(type)) return 'book-open';
-  if (/^(TSV|CSV|XLSX)$/.test(type)) return 'table';
+  if (/^(TSV|CSV|XLSX|ODS)$/.test(type)) return 'table';
   if (/^(JSONC?|JSONL|NDJSON|HTML|XML|CSS|SQL|PROPS|TARGETS|SLN)$/.test(type)) return 'code';
   return type === 'ZIP' ? 'folder' : 'file-text';
 });
