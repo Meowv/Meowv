@@ -34,6 +34,7 @@ export type PreviewInfoReason =
 export type PreviewInspection =
   | ({ kind: 'image'; mime: string; photo?: PhotoInfo } & ImageHeader)
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
+  | { kind: 'pdf' }
   | { kind: 'archive' }
   | { kind: 'text'; encoding: PreviewEncoding }
   | { kind: 'info'; reason: PreviewInfoReason };
@@ -303,6 +304,21 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   if (['docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'xlsb'].includes(ext))
     return info('officeMacro');
   if (['odt', 'ods', 'odp'].includes(ext)) return info('odf');
+  if (ext === 'pdf') {
+    if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
+    if (mime && !['application/pdf', 'application/octet-stream'].includes(mime))
+      return info('unrecognized');
+    try {
+      const [head, tail] = await Promise.all([file.slice(0, 10).text(), file.slice(-1024).text()]);
+      signal?.throwIfAborted();
+      if (!/^%PDF-(?:1\.[0-7]|2\.0)[\r\n]/.test(head) || !/%%EOF\s*$/.test(tail))
+        return info('unrecognized');
+      return { kind: 'pdf' };
+    } catch {
+      signal?.throwIfAborted();
+      return info('read-failed');
+    }
+  }
   if (Object.hasOwn(documentTypes, ext)) {
     if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
     if (mime && mime !== 'application/octet-stream' && !documentTypes[ext]!.includes(mime))

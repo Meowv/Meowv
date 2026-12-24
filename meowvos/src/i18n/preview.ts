@@ -1,4 +1,5 @@
 export const preview = {
+  'preview.pdfTab': '在新标签页查看 PDF',
   'preview.outline': '目录',
   'preview.findText': '查找当前段原文',
   'preview.findNext': '下一个匹配',
