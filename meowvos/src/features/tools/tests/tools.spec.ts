@@ -366,6 +366,8 @@ it('opens sidebar tools in the right workspace and preserves their drafts', asyn
   const wrapper = mountApp();
   expect(wrapper.findAll('.tools-tool-nav')).toHaveLength(9);
   expect(wrapper.findAll('[data-card-tool]')).toHaveLength(9);
+  expect(wrapper.findAll('.tools-nav-heading')).toHaveLength(0);
+  expect(wrapper.findAll('.tools-group-title')).toHaveLength(0);
 
   await wrapper.get('[data-tool-id="encoding-converter"]').trigger('click');
   await vi.waitFor(() => expect(wrapper.find('textarea').exists()).toBe(true));

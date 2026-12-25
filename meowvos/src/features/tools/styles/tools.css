@@ -27,13 +27,10 @@
   align-content: start;
   padding-inline: 2px;
 }
-.toolbox .tools-nav-heading {
-  margin: 10px 0 2px;
-  padding-inline: 8px;
-  font-size: var(--text-caption-size);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.4;
-  color: var(--text-muted);
+.toolbox .tools-nav-sep {
+  height: 1px;
+  margin: 7px 8px;
+  background: var(--meowv-os-divider);
 }
 .toolbox .tools-nav-item {
   color: var(--text-secondary);
@@ -109,16 +106,6 @@
 }
 .toolbox .tools-home-header p {
   margin: 4px 0 0;
-}
-.toolbox .tools-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.toolbox .tools-group-title {
-  font-size: var(--text-headline-size);
-  font-weight: var(--font-weight-semibold);
-  color: var(--text-secondary);
 }
 
 /* 横向功能卡片：单色线性图标 + 标题/说明 + 收藏按钮，不使用毛玻璃 */
