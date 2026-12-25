@@ -45,18 +45,19 @@ const bootPoster = computed(() => {
 const posterReady = ref(false);
 const outgoing = shallowRef<Layer>();
 const fadeIn = ref(false);
+const switchPending = ref(false);
+const SWITCH_FRAME_TIMEOUT = 2000;
 const effects = computed(() => props.profile.effects);
 const { canPlay, reducedMotion } = useWallpaperPlayback(() => effects.value.playback, () => Boolean(props.covered));
 let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+let switchTimer: ReturnType<typeof setTimeout> | undefined;
 let controller = new AbortController();
 let lastScope = -1;
 let id = 0;
 
 const play = computed(() => !props.still && !props.paused && canPlay.value);
 const duration = computed(() =>
-  reducedMotion.value ||
-  effects.value.transition === 'none' ||
-  effects.value.playback === 'performance'
+  reducedMotion.value || effects.value.transition === 'none'
     ? 0
     : effects.value.transition === 'fade'
       ? 600
@@ -77,8 +78,20 @@ async function updateVideo() {
 
 function clearOutgoing() {
   clearTimeout(cleanupTimer);
+  clearTimeout(switchTimer);
+  switchPending.value = false;
   outgoing.value?.resource.release();
   outgoing.value = undefined;
+}
+
+function beginSwitchEnter(layer: Layer): void {
+  if (layer !== active.value || !switchPending.value) return;
+  clearTimeout(switchTimer);
+  switchPending.value = false;
+  frameId.value = layer.id;
+  fadeIn.value = duration.value > 0;
+  if (fadeIn.value) cleanupTimer = setTimeout(clearOutgoing, duration.value + 64);
+  else clearOutgoing();
 }
 function clearLayers() {
   clearOutgoing();
@@ -124,18 +137,24 @@ watch(
         resource.release();
         return;
       }
+      const animate = duration.value > 0 && !!active.value;
       clearOutgoing();
-      fadeIn.value = duration.value > 0 && !!active.value;
-      if (fadeIn.value) outgoing.value = active.value;
-      else active.value?.resource.release();
+      fadeIn.value = false;
+      if (animate) {
+        switchPending.value = true;
+        outgoing.value = active.value;
+      } else active.value?.resource.release();
       const waitForBootFrame = Boolean(props.bootBackdrop && frameId.value === undefined && resource.kind !== 'color');
-      active.value = { id: ++id, resource, waitForBootFrame };
+      const layer: Layer = { id: ++id, resource, waitForBootFrame };
+      active.value = layer;
       if (resource.kind === 'color') {
-        frameId.value = active.value.id;
+        frameId.value = layer.id;
         bootVisualReady.value = true;
+        if (switchPending.value) beginSwitchEnter(layer);
+      } else if (switchPending.value) {
+        switchTimer = setTimeout(() => beginSwitchEnter(layer), SWITCH_FRAME_TIMEOUT);
       }
       emit('availability', true);
-      if (outgoing.value) cleanupTimer = setTimeout(clearOutgoing, duration.value + 64);
     } catch {
       if (!signal.aborted) {
         showBootFallback();
@@ -147,7 +166,10 @@ watch(
 );
 watch([active, play], updateVideo);
 watch(reducedMotion, (value) => {
-  if (value) clearOutgoing();
+  if (value) {
+    clearOutgoing();
+    fadeIn.value = false;
+  }
 });
 onBeforeUnmount(() => {
   controller.abort();
@@ -164,6 +186,7 @@ defineExpose({ hasVideo, menuBarForeground: contrast.foreground, waitForVisualRe
 
 function showFrame(layer: Layer): void {
   if (layer !== active.value) return;
+  if (switchPending.value) beginSwitchEnter(layer);
   frameId.value = layer.id;
   bootVisualReady.value = true;
   if (!layer.waitForBootFrame || !bootFallback.value || !duration.value) {
@@ -226,8 +249,11 @@ function failVideo(layer: Layer): void {
   if (layer === active.value && outgoing.value) {
     const previous = outgoing.value;
     clearTimeout(cleanupTimer);
+    clearTimeout(switchTimer);
+    switchPending.value = false;
     outgoing.value = undefined;
     active.value = previous;
+    frameId.value = previous.id;
     fadeIn.value = false;
     layer.resource.release();
   } else if ('poster' in layer.resource && layer.resource.poster) {
@@ -267,7 +293,7 @@ function failVideo(layer: Layer): void {
       class="wallpaper-layer"
       :data-active-wallpaper-layer="layer === active ? '' : undefined"
       :class="{
-        'wallpaper-waiting-frame': layer.waitForBootFrame && frameId !== layer.id && layer === active,
+        'wallpaper-waiting-frame': layer === active && frameId !== layer.id && (layer.waitForBootFrame || switchPending),
         'wallpaper-enter': layer === active && duration && (fadeIn ||
           (layer.waitForBootFrame && frameId === layer.id && bootFallback)),
         'wallpaper-zoom': effects.transition === 'zoom',

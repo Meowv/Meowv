@@ -256,3 +256,83 @@ it('requests adaptive foreground for an external video and its poster without op
     pause.mockRestore();
   }
 });
+
+it('crossfades switches in performance playback mode only after the new frame is ready', async () => {
+  vi.useFakeTimers();
+  vi.mocked(prepareWallpaper).mockImplementation(async (source) => ({
+    kind: 'image', url: source.kind === 'color' ? '' : source.url, release: vi.fn(),
+  }));
+  const profile = {
+    ...imageProfile,
+    effects: { ...imageProfile.effects, playback: 'performance' as const, transition: 'fade' as const },
+  };
+  const wrapper = mount(WallpaperSurface, { props: { profile, scope: null, scopeVersion: 0 } });
+  try {
+    await flushPromises();
+    await wrapper.get('img').trigger('load');
+    expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(1);
+
+    const next = { ...profile, source: { kind: 'remote' as const, mediaType: 'image' as const, url: 'https://example.test/next.webp' } };
+    await wrapper.setProps({ profile: next });
+    await flushPromises();
+    let layers = wrapper.findAll('.wallpaper-layer');
+    expect(layers).toHaveLength(2);
+    expect(layers[1]!.classes()).toContain('wallpaper-waiting-frame');
+    expect(layers[1]!.classes()).not.toContain('wallpaper-enter');
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(2);
+
+    await wrapper.findAll('img')[1]!.trigger('load');
+    await wrapper.vm.$nextTick();
+    layers = wrapper.findAll('.wallpaper-layer');
+    expect(layers[1]!.classes()).not.toContain('wallpaper-waiting-frame');
+    expect(layers[1]!.classes()).toContain('wallpaper-enter');
+    expect(layers[1]!.classes()).not.toContain('wallpaper-zoom');
+
+    await vi.advanceTimersByTimeAsync(664);
+    expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(1);
+
+    const zoomProfile = { ...next, effects: { ...next.effects, transition: 'zoom' as const } };
+    await wrapper.setProps({ profile: zoomProfile });
+    await flushPromises();
+    await wrapper.findAll('img').at(-1)!.trigger('load');
+    await wrapper.vm.$nextTick();
+    const zoomActive = wrapper.findAll('.wallpaper-layer').at(-1)!;
+    expect(zoomActive.classes()).toContain('wallpaper-enter');
+    expect(zoomActive.classes()).toContain('wallpaper-zoom');
+
+    const noneProfile = { ...zoomProfile, effects: { ...zoomProfile.effects, transition: 'none' as const } };
+    await wrapper.setProps({ profile: noneProfile });
+    await flushPromises();
+    expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(1);
+    expect(wrapper.get('.wallpaper-layer').classes()).not.toContain('wallpaper-enter');
+  } finally {
+    wrapper.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it('finishes a pending switch after the fallback timeout when media never fires load', async () => {
+  vi.useFakeTimers();
+  vi.mocked(prepareWallpaper).mockImplementation(async (source) => ({
+    kind: 'image', url: source.kind === 'color' ? '' : source.url, release: vi.fn(),
+  }));
+  const wrapper = mount(WallpaperSurface, { props: { profile: imageProfile, scope: null, scopeVersion: 0 } });
+  try {
+    await flushPromises();
+    await wrapper.get('img').trigger('load');
+    await wrapper.setProps({
+      profile: { ...imageProfile, source: { kind: 'remote', mediaType: 'image', url: 'https://example.test/slow.webp' } },
+    });
+    await flushPromises();
+    expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(wrapper.get('[data-active-wallpaper-layer]').classes()).toContain('wallpaper-enter');
+    await vi.advanceTimersByTimeAsync(664);
+    expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(1);
+  } finally {
+    wrapper.unmount();
+    vi.useRealTimers();
+  }
+});
