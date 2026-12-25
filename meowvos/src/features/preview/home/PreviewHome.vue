@@ -4,19 +4,17 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import type { PreviewWindowFiles, RecentFileItem } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
+import { showToast } from '@/shared/composables/useToast';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import FileBadge from '../shared/FileBadge.vue';
 import { displayName, fileSize } from '../shared/presentation';
 
 const props = defineProps<{ files: PreviewWindowFiles; foreground: boolean }>();
+const emit = defineEmits<{ recentCountChange: [count: number] }>();
 const grid = useLocalPreference('preview-grid', true, (v) => typeof v === 'boolean');
 const rows = shallowRef<RecentFileItem[]>([]);
 const query = ref('');
 const search = ref<HTMLInputElement>();
-function clearSearch() {
-  query.value = '';
-  search.value?.focus({ preventScroll: true });
-}
 const initialFocus = ref<HTMLElement>();
 const pending = ref(false);
 const slow = ref(false);
@@ -28,14 +26,34 @@ function stopLoading() {
 }
 const failed = ref(false);
 const busy = ref(false);
-const date = new Intl.DateTimeFormat('zh-CN', {
+const mutating = ref(false);
+const timeFormat = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric',
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
 });
+const fullDateFormat = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+function formatDate(timestamp: number) {
+  const value = new Date(timestamp);
+  const format = value.getFullYear() === new Date().getFullYear() ? timeFormat : fullDateFormat;
+  return format.format(value);
+}
 const filtered = computed(() =>
   rows.value.filter((row) => row.name.toLowerCase().includes(query.value.trim().toLowerCase())),
+);
+watch(
+  rows,
+  (list) => {
+    emit('recentCountChange', list.length);
+  },
+  { immediate: true },
 );
 let version = 0;
 let disposed = false;
@@ -89,7 +107,7 @@ onBeforeUnmount(() => {
 });
 async function reopen(row: RecentFileItem) {
   const actions = props.files.recentFiles;
-  if (busy.value || !actions || !props.foreground) return;
+  if (busy.value || mutating.value || !actions || !props.foreground) return;
   if (!row.canReopen) return props.files.pick();
   busy.value = true;
   const current = () => !disposed && props.foreground && props.files.recentFiles === actions;
@@ -102,16 +120,56 @@ async function reopen(row: RecentFileItem) {
     busy.value = false;
   }
 }
+async function forget(clear: boolean, id?: string) {
+  const actions = props.files.recentFiles;
+  if (busy.value || mutating.value || !actions || !props.foreground) return;
+  mutating.value = true;
+  const current = () => !disposed && props.foreground && props.files.recentFiles === actions;
+  try {
+    const change = clear ? await actions.clear(current) : await actions.remove(id ?? '', current);
+    if (change?.count) {
+      showToast(
+        clear
+          ? t('files.cleared', { count: change.count })
+          : t('files.removedRecord', { count: change.count }),
+        {
+          duration: 8000,
+          action: {
+            label: t('files.undo'),
+            run: () => {
+              void change.undo().then(
+                (count) => {
+                  if (count) showToast(t('files.recordsRestored', { count }));
+                  if (!disposed && props.files.recentFiles === actions) void refresh();
+                },
+                () => {
+                  /* 文件中心已提示可见的存储错误。 */
+                },
+              );
+            },
+          },
+        },
+      );
+    }
+    if (current()) {
+      await refresh();
+      if (current() && document.activeElement === document.body)
+        search.value?.focus({ preventScroll: true });
+    }
+  } catch {
+    if (current()) await refresh();
+  } finally {
+    if (current()) mutating.value = false;
+  }
+}
+defineExpose({ clearRecent: () => forget(true) });
 </script>
 <template>
   <div class="home desktop-scrollbar" tabindex="-1" ref="initialFocus">
     <p v-if="slow" role="status">{{ t('preview.loading') }}</p>
     <div v-else-if="!pending && !rows.length" class="intro">
       <AppIcon name="preview" :size="80" class="welcome-icon" />
-      <div>
-        <h2>{{ t('preview.welcome') }}</h2>
-        <p>{{ t('preview.dropHint') }}</p>
-      </div>
+      <h2>{{ t('preview.welcome') }}</h2>
       <button type="button" class="meowv-os-primary-button" @click="files.pick()">
         {{ t('preview.pick') }}
       </button>
@@ -145,24 +203,36 @@ async function reopen(row: RecentFileItem) {
             <UiIcon :name="mode ? 'layout-grid' : 'list'" :size="17" />
           </button>
         </div>
-        <button class="meowv-os-primary-button" @click="files.pick()">
-          {{ t('preview.pick') }}
-        </button>
       </header>
-      <p v-if="!filtered.length" role="status">
-        {{ t('preview.noResults') }}
-        <button class="meowv-os-secondary-button" @click="clearSearch">
-          {{ t('preview.clearSearch') }}
-        </button>
-      </p>
-      <ul :class="{ tiles: grid }" :aria-busy="busy">
+      <p v-if="!filtered.length" class="no-results" role="status">{{ t('preview.noResults') }}</p>
+      <ul v-if="filtered.length" :class="{ tiles: grid }" :aria-busy="busy || mutating">
         <li v-for="row in filtered" :key="row.id">
-          <button type="button" :disabled="busy" @click="reopen(row)" :title="row.name">
+          <button
+            type="button"
+            class="open"
+            :disabled="busy || mutating"
+            @click="reopen(row)"
+            :title="row.canReopen ? row.name : t('files.reselectRequired')"
+          >
             <FileBadge :name="row.name" />
-            <bdi>{{ row.name }}</bdi>
-            <span>{{ fileSize(row.size) }}</span>
-            <time>{{ date.format(row.lastOpenedAt) }}</time>
-            <small v-if="!row.canReopen">{{ t('files.reselect') }}</small>
+            <span class="label">
+              <bdi>{{ row.name }}</bdi>
+              <small v-if="!row.canReopen">{{ t('preview.reselectHint') }}</small>
+            </span>
+            <span class="size">{{ fileSize(row.size) }}</span>
+            <time :datetime="new Date(row.lastOpenedAt).toISOString()">{{
+              formatDate(row.lastOpenedAt)
+            }}</time>
+          </button>
+          <button
+            type="button"
+            class="remove"
+            :disabled="busy || mutating"
+            :aria-label="t('files.remove', { name: row.name })"
+            :title="t('files.remove', { name: row.name })"
+            @click="forget(false, row.id)"
+          >
+            <UiIcon name="close" :size="14" />
           </button>
         </li>
       </ul>
@@ -173,7 +243,8 @@ async function reopen(row: RecentFileItem) {
 .home {
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   container-type: inline-size;
   padding: clamp(16px, 4%, 40px);
   color: var(--text);
@@ -208,6 +279,21 @@ p {
   line-height: 1.5;
   color: var(--text-secondary);
   margin-top: 6px;
+}
+section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.no-results {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  margin: 0;
+  text-align: center;
 }
 .intro button {
   display: inline-flex;
@@ -262,28 +348,46 @@ input {
   color: var(--text);
   box-shadow: 0 1px 3px #0002;
 }
+.modes button:hover {
+  background: var(--meowv-os-hover);
+}
 ul {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-li button {
-  width: 100%;
+li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border-radius: 10px;
+}
+li:hover {
+  background: var(--meowv-os-hover);
+}
+li .open {
+  flex: 1;
+  min-width: 0;
   display: grid;
   align-items: center;
   text-align: start;
   gap: 12px;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(8em, auto) minmax(5em, auto);
+  grid-template-columns: auto minmax(0, 1fr) 5.5em 8em;
   padding: 9px;
   border-radius: 10px;
 }
-li button:hover,
-.modes button:hover {
-  background: var(--meowv-os-hover);
-}
-li button:focus-visible {
+li .open:focus-visible {
   background: var(--meowv-os-selected);
   box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
+}
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
 }
 bdi {
   font-size: var(--text-control-size);
@@ -293,37 +397,80 @@ bdi {
   white-space: nowrap;
   max-width: 100%;
 }
-li button > span:not(.badge),
-small,
+.label small {
+  font-size: var(--text-caption-size);
+  color: light-dark(#9a5b0b, #f3bd6f);
+}
+.size,
 time {
   font-size: var(--text-caption-size);
   color: var(--text-secondary);
+  text-align: end;
+  white-space: nowrap;
+}
+.remove {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 6px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  opacity: 0;
+}
+.remove:hover {
+  background: var(--meowv-os-selected);
+  color: var(--meowv-os-danger);
+  opacity: 1;
+}
+li:hover .remove,
+li:focus-within .remove {
+  opacity: 1;
 }
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
   gap: 8px;
 }
-.tiles li button {
+.tiles li {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.tiles li:hover {
+  background: none;
+}
+.tiles li .open {
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 4px;
   padding: 12px 6px;
+  overflow: hidden;
 }
 .tiles .badge {
   width: 60px;
   height: 72px;
   margin-bottom: 5px;
 }
-.tiles time {
-  display: none;
+.tiles .remove {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  margin: 0;
 }
-@container (max-width:520px) {
-  li button {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+@container (max-width: 520px) {
+  li .open {
+    grid-template-columns: auto minmax(0, 1fr);
   }
-  time,
-  li button > span:not(.badge) {
+  li .open time,
+  li .open .size {
     display: none;
   }
   header label {
@@ -344,10 +491,15 @@ time {
     padding: 0;
   }
 }
-@media (pointer: coarse) {
+@media (hover: none), (pointer: coarse) {
   .modes button {
     width: 44px;
     height: 44px;
+  }
+  .remove {
+    width: 36px;
+    height: 36px;
+    opacity: 1;
   }
 }
 @media (forced-colors: active) {

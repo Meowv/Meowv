@@ -333,13 +333,31 @@ onBeforeUnmount(() => {
   frame?.removeEventListener('keydown', onKey);
 });
 
+const homeRef = ref<InstanceType<typeof PreviewHome>>();
+const recentCount = ref(0);
+
 const inWindow = useWindowCommands(
   (): WindowCommand[] => [
+    ...(!source.value
+      ? [
+          {
+            id: 'file.clear-recent',
+            section: 'file',
+            label: t('preview.clearRecent'),
+            icon: 'delete',
+            placement: 'trailing',
+            enabled: recentCount.value > 0,
+            invoke: () => {
+              void homeRef.value?.clearRecent();
+            },
+          } satisfies WindowCommand,
+        ]
+      : []),
     {
       id: 'file.open',
       section: 'file',
-      label: t('preview.openLocal'),
-      icon: 'folder',
+      label: t('files.pick'),
+      icon: 'files',
       placement: 'trailing',
       invoke: open,
     },
@@ -402,7 +420,14 @@ const inWindow = useWindowCommands(
     <div v-if="dragDepth" role="status" class="drop-hint">
       {{ t(source ? 'preview.dropReplace' : 'preview.dropOpen') }}
     </div>
-    <PreviewHome v-if="!source || !file" class="empty" :files="files" :foreground="foreground" />
+    <PreviewHome
+      v-if="!source || !file"
+      ref="homeRef"
+      class="empty"
+      :files="files"
+      :foreground="foreground"
+      @recent-count-change="recentCount = $event"
+    />
     <template v-else>
       <header v-if="!inWindow" class="toolbar">
         <button
