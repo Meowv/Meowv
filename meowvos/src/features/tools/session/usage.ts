@@ -3,25 +3,44 @@ import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { catalog } from '../catalog';
 
-export type ToolUsage = { favorites: string[]; recent: string[] };
+export type RecentTool = { toolId: string; actionId?: string; lastUsedAt: number };
+export type ToolUsage = { favorites: string[]; recent: RecentTool[] };
+export function entryKey(id: string, action = '') {
+  return action ? id + ':' + action : id;
+}
+export function resolveEntry(key: string) {
+  const [id, action = ''] = key.split(':');
+  const tool = catalog.find((t) => t.id === id);
+  if (!tool || (action && !tool.actions.includes(action)) || key !== entryKey(id, action)) return;
+  return { tool, action, key };
+}
 
 const KEY = 'tools-usage';
 const RECENT_LIMIT = 12;
-const validIds = new Set(catalog.map((tool) => tool.id));
-
-function pickIds(value: unknown, limit?: number): string[] {
-  if (!Array.isArray(value)) return [];
-  const ids = [
-    ...new Set(value.filter((id): id is string => typeof id === 'string' && validIds.has(id))),
-  ];
-  return limit === undefined ? ids : ids.slice(0, limit);
-}
-
 function sanitize(saved: Partial<ToolUsage> | null): ToolUsage {
-  return {
-    favorites: pickIds(saved?.favorites),
-    recent: pickIds(saved?.recent, RECENT_LIMIT),
-  };
+  const favorites = Array.isArray(saved?.favorites)
+    ? [...new Set(saved.favorites.filter((k) => typeof k === 'string' && resolveEntry(k)))]
+    : [];
+  const recent: RecentTool[] = [];
+  if (Array.isArray(saved?.recent))
+    for (const raw of saved.recent) {
+      // 旧记录仅有工具 ID，没有使用时间。
+      const row = typeof raw === 'string' ? { toolId: raw, lastUsedAt: 0, actionId: '' } : raw;
+      if (
+        !row ||
+        typeof row.toolId !== 'string' ||
+        (row.actionId !== undefined && typeof row.actionId !== 'string') ||
+        !Number.isSafeInteger(row.lastUsedAt) ||
+        row.lastUsedAt < 0 ||
+        row.lastUsedAt > 8640000000000000
+      )
+        continue;
+      const entry = resolveEntry(entryKey(row.toolId, row.actionId));
+      if (entry && !recent.some((r) => entryKey(r.toolId, r.actionId) === entry.key))
+        recent.push({ toolId: entry.tool.id, actionId: entry.action, lastUsedAt: row.lastUsedAt });
+      if (recent.length >= RECENT_LIMIT) break;
+    }
+  return { favorites, recent };
 }
 
 function createUsage(storage?: ScopedStorage) {
@@ -64,16 +83,25 @@ export function useToolUsage() {
   });
 }
 
-export function recordRecent(usage: ToolUsage, id: string): ToolUsage {
-  if (!validIds.has(id)) return usage;
+export function recordRecent(
+  usage: ToolUsage,
+  id: string,
+  action = '',
+  now = Date.now(),
+): ToolUsage {
+  const key = entryKey(id, action);
+  if (!resolveEntry(key)) return usage;
   return {
     ...usage,
-    recent: [id, ...usage.recent.filter((item) => item !== id)].slice(0, RECENT_LIMIT),
+    recent: [
+      { toolId: id, actionId: action, lastUsedAt: now },
+      ...usage.recent.filter((r) => entryKey(r.toolId, r.actionId) !== key),
+    ].slice(0, RECENT_LIMIT),
   };
 }
 
 export function toggleFavorite(usage: ToolUsage, id: string): ToolUsage {
-  if (!validIds.has(id)) return usage;
+  if (!resolveEntry(id)) return usage;
   return {
     ...usage,
     favorites: usage.favorites.includes(id)

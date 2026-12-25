@@ -362,3 +362,12 @@ it('opens PDF and TXT in Preview when no dedicated app is registered', async () 
     );
   }
 });
+
+it('opens an exported tool file in the preview without a write handle', async () => {
+  const { center, previewed } = setup();
+  const file = new File(['test'], 'copy.txt', { type: 'text/plain' });
+  await center.openPreview(file);
+  expect(previewed).toHaveLength(1);
+  expect(previewed[0].file).toBe(file);
+  expect(previewed[0]).not.toHaveProperty('handle');
+});

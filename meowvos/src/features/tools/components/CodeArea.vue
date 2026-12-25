@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue';
+import { computed, ref, nextTick, watch } from 'vue';
 import hljs from 'highlight.js/lib/core';
 import jsonLanguage from 'highlight.js/lib/languages/json';
 
@@ -7,7 +7,12 @@ hljs.registerLanguage('json', jsonLanguage);
 
 const value = defineModel<string>({ default: '' });
 const props = withDefaults(
-  defineProps<{ placeholder?: string; ariaLabel?: string; readonly?: boolean }>(),
+  defineProps<{
+    errorLine?: number;
+    placeholder?: string;
+    ariaLabel?: string;
+    readonly?: boolean;
+  }>(),
   { placeholder: '', ariaLabel: 'JSON 编辑器', readonly: false },
 );
 const emit = defineEmits<{ cursor: [{ line: number; column: number }] }>();
@@ -16,15 +21,78 @@ const area = ref<HTMLTextAreaElement>(),
   pre = ref<HTMLPreElement>(),
   gutter = ref<HTMLElement>();
 
+const position = ref(0),
+  fold = ref<{ start: number; end: number }>();
+watch(value, () => {
+  fold.value = undefined;
+});
+const pairs = computed(() => {
+  const stack: number[] = [],
+    pairs = new Map<number, number>();
+  for (const m of value.value.matchAll(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|[{}\[\]]/g)) {
+    const c = m[0];
+    if (c === '{' || c === '[') stack.push(m.index);
+    else if (c === '}' || c === ']') {
+      const start = stack.pop();
+      if (start !== undefined && (value.value[start] === '{' ? '}' : ']') === c) {
+        pairs.set(start, m.index);
+        pairs.set(m.index, start);
+      }
+    }
+  }
+  return pairs;
+});
+const match = computed(() => {
+  const at = pairs.value.has(position.value) ? position.value : position.value - 1;
+  const other = pairs.value.get(at);
+  if (other === undefined) return;
+  return { start: Math.min(at, other), end: Math.max(at, other) };
+});
+const displayed = computed(() =>
+  fold.value
+    ? value.value.slice(0, fold.value.start + 1) + ' … ' + value.value.slice(fold.value.end)
+    : value.value,
+);
+function indent(e: KeyboardEvent) {
+  const el = area.value;
+  if (!el || props.readonly || e.isComposing || fold.value) return;
+  e.preventDefault();
+  const before = value.value.slice(0, el.selectionStart);
+  const space = before.split('\n').at(-1)?.match(/^\s*/)?.[0] ?? '';
+  const open = /[[{]\s*$/.test(before);
+  const next = '\n' + space + (open ? '  ' : '');
+  const rest = value.value.slice(el.selectionEnd);
+  value.value = before + next + (open && /^[}\]]/.test(rest) ? '\n' + space : '') + rest;
+  void nextTick(() => {
+    el.setSelectionRange(before.length + next.length, before.length + next.length);
+    reportCursor();
+    syncScroll();
+  });
+}
+async function findText(q: string) {
+  fold.value = undefined;
+  await nextTick();
+  const el = area.value;
+  if (!el || !q) return false;
+  let i = value.value.indexOf(q, el.selectionEnd);
+  if (i < 0) i = value.value.indexOf(q);
+  if (i < 0) return false;
+  await focusLine(
+    value.value.slice(0, i).split('\n').length,
+    i - value.value.lastIndexOf('\n', i - 1),
+  );
+  el.setSelectionRange(i, i + q.length);
+  return true;
+}
 const highlighted = computed(() => {
-  const text = value.value || '';
+  const text = displayed.value;
   return (
     hljs.highlight(text, { language: 'json', ignoreIllegals: true }).value +
     (text.endsWith('\n') || !text ? ' \n' : '\n ')
   );
 });
 const lineNumbers = computed(() => {
-  const count = Math.max(1, value.value.split('\n').length);
+  const count = Math.max(1, displayed.value.split('\n').length);
   return Array.from({ length: count }, (_, i) => i + 1);
 });
 
@@ -40,12 +108,14 @@ function syncScroll() {
 function reportCursor() {
   if (!area.value) return;
   const pos = area.value.selectionStart;
-  const before = value.value.slice(0, pos);
+  position.value = pos;
+  const before = displayed.value.slice(0, pos);
   const lines = before.split('\n');
   emit('cursor', { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 });
 }
 
 async function focusLine(line: number, column = 1) {
+  fold.value = undefined;
   await nextTick();
   const el = area.value;
   if (!el) return;
@@ -61,12 +131,22 @@ async function focusLine(line: number, column = 1) {
   reportCursor();
 }
 
-defineExpose({ focusLine });
+defineExpose({ focusLine, findText });
 </script>
 <template>
   <div class="code-area">
+    <button
+      v-if="fold || match"
+      class="pair"
+      @mousedown.prevent
+      @click="fold = fold ? undefined : match"
+    >
+      {{ fold ? '展开并编辑' : '折叠 ' + (match!.start + 1) + ' ↔ ' + (match!.end + 1) }}
+    </button>
     <div ref="gutter" class="code-gutter" aria-hidden="true">
-      <div v-for="n in lineNumbers" :key="n">{{ n }}</div>
+      <div v-for="n in lineNumbers" :key="n" :class="{ bad: !fold && n === errorLine }">
+        {{ n }}
+      </div>
     </div>
     <div class="code-stack">
       <pre
@@ -76,11 +156,12 @@ defineExpose({ focusLine });
       ><code v-html="highlighted"></code></pre>
       <textarea
         ref="area"
-        v-model="value"
+        :value="displayed"
+        @keydown.enter="indent"
         class="code-input"
         :placeholder="props.placeholder"
         :aria-label="props.ariaLabel"
-        :readonly="props.readonly"
+        :readonly="props.readonly || !!fold"
         spellcheck="false"
         autocapitalize="off"
         autocomplete="off"
@@ -88,6 +169,7 @@ defineExpose({ focusLine });
         wrap="off"
         @scroll="syncScroll"
         @input="
+          value = ($event.target as HTMLTextAreaElement).value;
           syncScroll();
           reportCursor();
         "
@@ -100,13 +182,25 @@ defineExpose({ focusLine });
   </div>
 </template>
 <style scoped>
+.bad {
+  background: #d5434340;
+  color: light-dark(#b72929, #ff9e9e);
+}
+.pair {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 1;
+  font-size: 12px;
+}
 .code-area {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 140px;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-control);
-  background: var(--field);
+  background: var(--surface);
   overflow: hidden;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;

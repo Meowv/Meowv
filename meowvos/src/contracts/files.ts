@@ -44,3 +44,6 @@ export type WindowFiles = PreviewWindowFiles;
 export type SaveData = Blob | ((name: string) => Promise<Blob>);
 export type SaveResult =
   { status: 'saved'; file: File; handle: FileSystemFileHandle } | { status: 'download' };
+
+export const OPEN_PREVIEW: import('vue').InjectionKey<(file: File) => Promise<void>> =
+  Symbol('open-preview');

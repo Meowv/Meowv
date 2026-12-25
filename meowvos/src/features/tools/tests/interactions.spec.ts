@@ -117,7 +117,12 @@ describe('lightweight tool interaction regressions', () => {
     await vi.waitFor(() => expect(draft.src).toBeTruthy());
     const firstSrc = draft.src;
     await wrapper.get('select[aria-label="纠错级别"]').setValue('H');
+    expect(draft.src).toBe('');
+    expect(wrapper.get('.qr-preview-card button.primary').attributes('disabled')).toBeDefined();
     await vi.waitFor(() => expect(draft.src && draft.src !== firstSrc).toBe(true));
+    await wrapper.get('select[aria-label="导出格式"]').setValue('svg');
+    expect(wrapper.find('select[aria-label="PNG 尺寸"]').exists()).toBe(false);
+    expect(wrapper.get('.qr-preview-card button.primary').text()).toBe('导出 SVG');
 
     await wrapper
       .findAll('button')

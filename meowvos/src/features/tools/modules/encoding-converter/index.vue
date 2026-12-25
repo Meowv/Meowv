@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ToolSplitView from '../../components/ToolSplitView.vue';
+import { useToolCommands } from '../../session/commands';
 import { computed, ref, watch } from 'vue';
 import { convert, type HexFormat, type UrlScope } from './convert';
 import { useCopy } from '../../shared/useCopy';
@@ -7,7 +9,13 @@ import ImportFiles from '../../components/ImportFiles.vue';
 import { UiIcon } from '@/shared/icons';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string>; active?: boolean }>();
+const props = defineProps<{
+  action?: string;
+  id?: string;
+  shown?: boolean;
+  draft: Record<string, string>;
+  active?: boolean;
+}>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
 d.text ??= '';
@@ -50,7 +58,7 @@ watch(
 );
 
 function stats(value: string) {
-  return `${Array.from(value).length} 字符 · ${new TextEncoder().encode(value).length} Bytes`;
+  return `${Array.from(value).length} 字符 · ${new TextEncoder().encode(value).length} 字节`;
 }
 
 function swapDirection() {
@@ -83,12 +91,40 @@ async function readFile([file]: File[]) {
 }
 const actionError = ref('');
 const { copy, status, fallback } = useCopy();
-const copiedText = computed(() => status.value);
+const options = ref(false),
+  picker = ref<InstanceType<typeof ImportFiles>>();
+const track = useToolCommands(props, () => [
+  ['编码', () => (d.dir = 'encode')],
+  ['解码', () => (d.dir = 'decode')],
+  ['交换', swapDirection, !!transformation.value.value],
+  ['清空内容', clearAll, !!d.text, 'edit'],
+  ['打开文件', () => picker.value?.open(), true, 'file'],
+  ['导出', saveTxt, !!d.result, 'file'],
+]);
+watch(
+  () => props.action,
+  (a) => {
+    if (a) {
+      d.mode = 'Base64';
+      d.dir = a.endsWith('解码') ? 'decode' : 'encode';
+    }
+  },
+  { immediate: true },
+);
+watch(
+  () => [d.text, d.mode, d.dir],
+  () => {
+    if (d.text) track(d.mode + ' ' + (d.dir === 'decode' ? '解码' : '编码'));
+  },
+);
 </script>
 
 <template>
-  <div class="bar" style="justify-content: space-between">
-    <div class="seg" role="group" aria-label="编码类型">
+  <div class="bar">
+    <select class="type-select" aria-label="编码类型" v-model="d.mode">
+      <option v-for="m in modes" :key="m.id" :value="m.id">{{ m.label }}</option>
+    </select>
+    <div class="seg types" role="group" aria-label="编码类型">
       <button
         v-for="m in modes"
         :key="m.id"
@@ -107,9 +143,30 @@ const copiedText = computed(() => status.value);
         解码
       </button>
     </div>
-  </div>
+    <button
+      type="button"
+      class="swap-btn"
+      title="交换输入与结果"
+      aria-label="交换并反转方向"
+      :disabled="!!transformation.error || !transformation.value"
+      @click="swapDirection"
+    >
+      <UiIcon name="swap" :size="18" class="swap-icon" />
+    </button>
 
-  <div v-if="['Base64', 'URL', 'Hex'].includes(d.mode)" class="bar" style="min-height: 30px">
+    <button
+      v-if="['Base64', 'URL', 'Hex'].includes(d.mode)"
+      :aria-expanded="options"
+      @click="options = !options"
+    >
+      <UiIcon name="adjustments" :size="18" />配置
+    </button>
+  </div>
+  <div
+    v-if="options && ['Base64', 'URL', 'Hex'].includes(d.mode)"
+    class="bar"
+    style="min-height: 30px"
+  >
     <label v-if="d.mode === 'Base64'">
       <input
         type="checkbox"
@@ -137,7 +194,7 @@ const copiedText = computed(() => status.value);
     <span class="hint">实时转换，无需手动执行</span>
   </div>
 
-  <div class="conv-layout">
+  <ToolSplitView sync>
     <section class="tool-card text-area-card">
       <div class="tool-card-head">
         <span
@@ -146,6 +203,7 @@ const copiedText = computed(() => status.value);
         >
         <div class="bar">
           <ImportFiles
+            ref="picker"
             label="打开文件"
             accept=".txt,.text,text/plain"
             :primary="false"
@@ -153,7 +211,7 @@ const copiedText = computed(() => status.value);
           />
           <button type="button" @click="loadExample">示例</button>
           <button type="button" :disabled="!d.text" aria-label="清空输入" @click="clearAll">
-            清空
+            <UiIcon name="delete" :size="18" />
           </button>
         </div>
       </div>
@@ -161,44 +219,37 @@ const copiedText = computed(() => status.value);
       <small class="hint">{{ stats(d.text) }}</small>
     </section>
 
-    <button
-      type="button"
-      class="swap-btn"
-      title="将结果回填输入并反转编码/解码方向"
-      aria-label="交换并反转方向"
-      :disabled="!!transformation.error || !transformation.value"
-      @click="swapDirection"
-    >
-      <UiIcon name="arrow-right" :size="18" class="swap-icon" />
-    </button>
-
-    <section class="tool-card text-area-card">
-      <div class="tool-card-head">
-        <span
-          >{{ modes.find((m) => m.id === d.mode)?.label }}
-          {{ d.dir === 'encode' ? '编码结果' : '解码结果' }}</span
-        >
-        <div class="bar">
-          <button
-            type="button"
-            :disabled="!transformation.value || !!transformation.error"
-            @click="copy(transformation.value)"
+    <template #right>
+      <section class="tool-card text-area-card">
+        <div class="tool-card-head">
+          <span
+            >{{ modes.find((m) => m.id === d.mode)?.label }}
+            {{ d.dir === 'encode' ? '编码结果' : '解码结果' }}</span
           >
-            {{ copiedText === '已复制' ? '✓ 已复制' : '复制' }}
-          </button>
-          <button
-            type="button"
-            :disabled="!transformation.value || !!transformation.error"
-            @click="saveTxt"
-          >
-            保存
-          </button>
+          <div class="bar">
+            <button
+              type="button"
+              :disabled="!transformation.value || !!transformation.error"
+              aria-label="复制结果"
+              title="复制结果"
+              @click="copy(transformation.value)"
+            >
+              <UiIcon name="copy" :size="18" />
+            </button>
+            <button
+              type="button"
+              :disabled="!transformation.value || !!transformation.error"
+              @click="saveTxt"
+            >
+              保存
+            </button>
+          </div>
         </div>
-      </div>
-      <textarea readonly :value="transformation.value" placeholder="转换结果实时显示" />
-      <small class="hint">{{ stats(transformation.value) }}</small>
-    </section>
-  </div>
+        <textarea readonly :value="transformation.value" placeholder="转换结果实时显示" />
+        <small class="hint">{{ stats(transformation.value) }}</small>
+      </section></template
+    ></ToolSplitView
+  >
 
   <input
     v-if="fallback"
@@ -208,48 +259,27 @@ const copiedText = computed(() => status.value);
     @focus="($event.target as HTMLInputElement).select()"
   />
 
-  <footer class="tool-statusbar">
+  <footer v-if="transformation.error || status || actionError" class="tool-statusbar">
     <span v-if="transformation.error" role="alert">{{ transformation.error }}</span>
     <span v-else-if="status" role="status">{{ status }}</span>
-    <span v-else class="hint">{{ d.dir === 'encode' ? '编码' : '解码' }} · 本地实时处理</span>
     <span v-if="actionError" role="alert">{{ actionError }}</span>
   </footer>
 </template>
 
 <style scoped>
-.conv-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
-  gap: 8px;
-  flex: 1;
-  min-height: 180px;
+.type-select {
+  display: none;
 }
-.swap-btn {
-  align-self: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50% !important;
-  border: 1px solid var(--meowv-os-divider);
+@container (max-width:650px) {
+  .types.seg {
+    display: none;
+  }
+  .type-select {
+    display: block;
+  }
 }
-.swap-icon {
-  transition: transform 0.2s;
-}
+
 textarea {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
-}
-textarea[readonly] {
-  background: color-mix(in srgb, var(--field) 75%, transparent);
-}
-@container (max-width: 640px) {
-  .conv-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .swap-btn {
-    justify-self: center;
-  }
-  .swap-icon {
-    transform: rotate(90deg);
-  }
+  font-family: ui-monospace, Menlo, monospace;
 }
 </style>

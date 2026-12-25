@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useToolCommands } from '../../session/commands';
 import { computed, reactive, ref, watch } from 'vue';
-import { formatColorFormats, hex, hexWithAlpha, hslToRgb, parseColor } from '../../shared/colors';
+import { formatColorFormats, hex, hexWithAlpha, rgbToHsv, parseColor } from '../../shared/colors';
 import { useCopy } from '../../shared/useCopy';
 import { UiIcon } from '@/shared/icons';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string> }>();
+const props = defineProps<{ id?: string; shown?: boolean; draft: Record<string, string> }>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
 
@@ -38,12 +39,57 @@ watch(
   (a) => (alphaDraft.value = String(Math.round(a * 100))),
 );
 
-const formats = computed(() => formatColorFormats(state.r, state.g, state.b, state.a));
+const formats = computed(() =>
+  formatColorFormats(state.r, state.g, state.b, state.a).map((f) =>
+    f.label === 'HEX' ? { ...f, value: f.value.toUpperCase() } : f,
+  ),
+);
+const hsv = reactive(rgbToHsv(state.r, state.g, state.b));
+const background = ref('#ffffff');
+function luminance(rgb: number[]) {
+  const [r, g, b] = rgb
+    .map((x) => x / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return r * 0.2126 + g * 0.7152 + b * 0.0722;
+}
+const contrast = computed(() => {
+  const bg = parseColor(background.value)!;
+  const base = [bg.r, bg.g, bg.b];
+  const a = luminance(base),
+    b = luminance([state.r, state.g, state.b].map((x, i) => x * state.a + base[i] * (1 - state.a)));
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+});
+function setHsv(h: number, s: number, v: number) {
+  hsv.h = h;
+  hsv.s = Math.max(0, Math.min(1, s));
+  hsv.v = Math.max(0, Math.min(1, v));
+  const rgb = parseBuffer('HSV', [h, hsv.s * 100, hsv.v * 100].join(','))!;
+  Object.assign(state, rgb);
+  persist();
+}
+function point(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement;
+  if (e.type === 'pointerdown') el.setPointerCapture(e.pointerId);
+  if (!el.hasPointerCapture(e.pointerId)) return;
+  const rect = el.getBoundingClientRect();
+  setHsv(hsv.h, (e.clientX - rect.left) / rect.width, 1 - (e.clientY - rect.top) / rect.height);
+}
+function move(e: KeyboardEvent) {
+  if (!e.key.startsWith('Arrow')) return;
+  e.preventDefault();
+  const step = e.shiftKey ? 0.1 : 0.01;
+  setHsv(
+    hsv.h,
+    hsv.s + (e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0),
+    hsv.v + (e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0),
+  );
+}
 
 function shown(label: string, value: string) {
   return editing.value === label ? (buffers[label] ?? '') : value;
 }
 function updateFromRgba(r: number, g: number, b: number, a = state.a) {
+  Object.assign(hsv, rgbToHsv(r, g, b));
   state.r = r;
   state.g = g;
   state.b = b;
@@ -56,6 +102,7 @@ function persist() {
   emit('dirty', true);
 }
 function remember() {
+  track();
   const current = hexWithAlpha(state.r, state.g, state.b, state.a);
   const list = (d.recent || '')
     .split(',')
@@ -81,8 +128,8 @@ function parseBuffer(label: string, raw: string) {
     const [h, s, v] = nums as [number, number, number];
     if (s > 100 || s < 0 || v > 100 || v < 0) return null;
     const c = (v / 100) * (s / 100),
-      x = c * (1 - Math.abs((((h % 360) / 60) % 2) - 1)),
-      m = v / 100 - c / 2;
+      x = c * (1 - Math.abs((((((h % 360) + 360) % 360) / 60) % 2) - 1)),
+      m = v / 100 - c;
     const seg = Math.floor((((h % 360) + 360) % 360) / 60) % 6;
     const pair = [
       [c, x, 0],
@@ -133,10 +180,7 @@ function blurFormat(label: string) {
 function changeNativeColor(e: Event) {
   const parsed = parseColor((e.target as HTMLInputElement).value);
   if (parsed) {
-    state.r = parsed.r;
-    state.g = parsed.g;
-    state.b = parsed.b;
-    persist();
+    updateFromRgba(parsed.r, parsed.g, parsed.b);
   }
 }
 function changeAlpha(e: Event) {
@@ -169,97 +213,147 @@ async function pickScreen() {
 
 const { copy, status, fallback } = useCopy();
 const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
+const track = useToolCommands(props, () => [
+  ['屏幕取色', pickScreen, hasEyeDropper],
+  [
+    '复制颜色',
+    () => {
+      remember();
+      return copy(formats.value[0].value);
+    },
+  ],
+]);
 </script>
 
 <template>
-  <div class="color-top tool-card">
-    <div class="color-preview-wrap">
+  <div class="color-layout">
+    <section class="tool-card">
       <div
-        class="color-preview"
-        :style="{ background: `rgba(${state.r}, ${state.g}, ${state.b}, ${state.a})` }"
-        aria-label="当前颜色预览"
-      />
+        class="sv"
+        tabindex="0"
+        role="group"
+        :aria-label="
+          '方向键调整饱和度和明度 ' + Math.round(hsv.s * 100) + '% ' + Math.round(hsv.v * 100) + '%'
+        "
+        :style="{ backgroundColor: 'hsl(' + hsv.h + ' 100% 50%)' }"
+        @pointerdown="point"
+        @pointermove="point"
+        @pointerup="remember"
+        @keydown="move"
+        @keyup="remember"
+      >
+        <i :style="{ left: hsv.s * 100 + '%', top: (1 - hsv.v) * 100 + '%' }" />
+      </div>
       <input
-        :value="hex(state.r, state.g, state.b)"
-        type="color"
-        class="native-color"
-        aria-label="打开系统色板"
-        @input="changeNativeColor"
+        type="range"
+        class="hue"
+        aria-label="色相"
+        :value="hsv.h"
+        max="360"
+        @input="setHsv(Number(($event.target as HTMLInputElement).value), hsv.s, hsv.v)"
         @change="remember"
       />
-    </div>
-    <div class="color-hero-info">
-      <div class="bar" style="justify-content: space-between">
-        <strong class="hero-hex">{{
-          formatColorFormats(state.r, state.g, state.b, state.a)[0]!.value.toUpperCase()
-        }}</strong>
-        <div class="bar">
-          <button v-if="hasEyeDropper" type="button" @click="pickScreen">
-            <UiIcon name="search" :size="15" /> 屏幕吸管
-          </button>
-          <button
-            type="button"
-            @click="
-              copy(formatColorFormats(state.r, state.g, state.b, state.a)[0]!.value);
-              remember();
-            "
-          >
-            复制 HEX
+      <label class="alpha-row"
+        ><input
+          type="range"
+          aria-label="透明度"
+          :style="{
+            background:
+              'linear-gradient(90deg,transparent,' +
+              d.color +
+              '),repeating-conic-gradient(#8885 0 25%,transparent 0 50%) 0/12px 12px',
+          }"
+          :value="alphaDraft"
+          @input="changeAlpha"
+          @change="remember"
+        />{{ alphaDraft }}%</label
+      >
+      <div class="bar">
+        <button :disabled="!hasEyeDropper" @click="pickScreen">
+          <UiIcon name="eyedropper" :size="18" />屏幕吸管
+        </button>
+        <label>背景<input type="color" v-model="background" /></label>
+        <span
+          >对比度 {{ contrast.toFixed(2) }}:1 ·
+          {{ contrast >= 4.5 ? '正文 AA 通过' : '正文 AA 未通过' }}</span
+        >
+      </div>
+      <div v-if="recentList.length" class="palette-block">
+        <div class="bar" style="justify-content: space-between">
+          <small class="hint">最近使用</small>
+          <button type="button" style="padding: 2px 8px; font-size: 12px" @click="d.recent = ''">
+            清除
           </button>
         </div>
+        <div class="swatches">
+          <button
+            v-for="c in recentList"
+            :key="c"
+            type="button"
+            class="swatch-btn"
+            :style="{ background: c }"
+            :title="c + ' · 右键或 Delete 移除'"
+            @contextmenu.prevent="d.recent = recentList.filter((x) => x !== c).join(',')"
+            @keydown.delete.prevent="d.recent = recentList.filter((x) => x !== c).join(',')"
+            :aria-label="'使用最近颜色 ' + c"
+            @click="applyHex(c)"
+          />
+        </div>
       </div>
-      <label class="alpha-row">
-        透明度
-        <input
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          :value="Math.round(state.a * 100)"
-          @input="changeAlpha"
+    </section>
+    <section class="tool-card formats-card">
+      <div class="color-preview-wrap">
+        <div
+          class="color-preview"
+          :style="{ background: `rgba(${state.r}, ${state.g}, ${state.b}, ${state.a})` }"
+          aria-label="当前颜色预览"
         />
-        <span class="mono">{{ alphaDraft }}%</span>
-      </label>
-    </div>
-  </div>
-
-  <section class="tool-card formats-card">
-    <div
-      v-for="f in formats"
-      :key="f.label"
-      class="format-row"
-      :class="{ invalid: invalid[f.label] }"
-    >
-      <span class="format-label mono">{{ f.label }}</span>
-      <span class="swatch-dot" :style="{ background: hex(state.r, state.g, state.b) }" />
-      <input
-        class="grow format-input mono"
-        :aria-label="f.label"
-        :value="shown(f.label, f.value)"
-        :maxlength="64"
-        @focus="
-          editing = f.label;
-          buffers[f.label] = f.value;
-        "
-        @input="inputFormat(f.label, $event)"
-        @blur="blurFormat(f.label)"
-        @keydown.enter="($event.target as HTMLInputElement).blur()"
-      />
-      <button
-        type="button"
-        :aria-label="'复制 ' + f.label"
-        @click="
-          copy(f.value);
-          remember();
-        "
+        <input
+          :value="hex(state.r, state.g, state.b)"
+          type="color"
+          class="native-color"
+          aria-label="打开系统色板"
+          @input="changeNativeColor"
+          @change="remember"
+        />
+      </div>
+      <div
+        v-for="f in formats"
+        :key="f.label"
+        class="format-row"
+        :class="{ invalid: invalid[f.label] }"
       >
-        复制
-      </button>
-    </div>
-    <small v-if="Object.values(invalid).some(Boolean)" role="alert">
-      当前输入格式暂未识别（支持 #RGB、#RRGGBB、rgb()、hsl() 或纯数值），修正后自动同步其余格式
-    </small>
-  </section>
+        <span class="format-label mono">{{ f.label }}</span>
+
+        <input
+          class="grow format-input mono"
+          :aria-label="f.label"
+          :value="shown(f.label, f.value)"
+          :maxlength="64"
+          @focus="
+            editing = f.label;
+            buffers[f.label] = f.value;
+          "
+          @input="inputFormat(f.label, $event)"
+          @blur="blurFormat(f.label)"
+          @keydown.enter="($event.target as HTMLInputElement).blur()"
+        />
+        <button
+          type="button"
+          :aria-label="'复制 ' + f.label"
+          @click="
+            copy(f.value);
+            remember();
+          "
+        >
+          <UiIcon name="copy" :size="18" />
+        </button>
+      </div>
+      <small v-if="Object.values(invalid).some(Boolean)" role="alert">
+        当前输入格式暂未识别（支持 #RGB、#RRGGBB、rgb()、hsl() 或纯数值），修正后自动同步其余格式
+      </small>
+    </section>
+  </div>
 
   <section class="tool-card">
     <div class="palette-block">
@@ -273,26 +367,6 @@ const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
           :style="{ background: c }"
           :title="c"
           :aria-label="'使用颜色 ' + c"
-          @click="applyHex(c)"
-        />
-      </div>
-    </div>
-    <div v-if="recentList.length" class="palette-block">
-      <div class="bar" style="justify-content: space-between">
-        <small class="hint">最近使用</small>
-        <button type="button" style="padding: 2px 8px; font-size: 12px" @click="d.recent = ''">
-          清除
-        </button>
-      </div>
-      <div class="swatches">
-        <button
-          v-for="c in recentList"
-          :key="c"
-          type="button"
-          class="swatch-btn"
-          :style="{ background: c }"
-          :title="c"
-          :aria-label="'使用最近颜色 ' + c"
           @click="applyHex(c)"
         />
       </div>
@@ -315,16 +389,57 @@ const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
 </template>
 
 <style scoped>
-.color-top {
-  flex-direction: row;
-  align-items: center;
-  gap: 16px;
+.color-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  flex: 1;
+}
+@container (max-width:670px) {
+  .color-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.sv {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  flex: 1;
+  min-height: 165px;
+  border-radius: 10px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+}
+.sv i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 3px black;
+  width: 15px;
+  height: 15px;
+}
+.color-layout input[type='range'] {
+  appearance: none;
+  height: 16px;
+  padding: 0;
+  cursor: pointer;
+}
+.hue {
+  background: linear-gradient(90deg, red, yellow, lime, cyan, blue, magenta, red);
+}
+.color-layout input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  background: white;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 4px #0008;
 }
 .color-preview-wrap {
   position: relative;
   flex: none;
-  width: 108px;
-  height: 108px;
+  width: 100%;
+  height: 68px;
   border-radius: 18px;
   overflow: hidden;
   background: repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0/16px 16px;
@@ -343,17 +458,6 @@ const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
   padding: 2px !important;
   border-radius: 50% !important;
   cursor: pointer;
-}
-.color-hero-info {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.hero-hex {
-  font-size: 24px;
-  letter-spacing: 0.5px;
 }
 .alpha-row {
   display: flex;
@@ -380,13 +484,6 @@ const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-}
-.swatch-dot {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1px solid #0002;
 }
 .format-input {
   flex: 1;

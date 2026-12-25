@@ -20,7 +20,10 @@ import FileInfo from './shared/FileInfo.vue';
 import { usePreviewSession } from './usePreviewSession';
 
 const props = defineProps<{
-  edit?: (file: File, target: 'image' | 'pdf' | 'json' | 'encoding-converter') => void;
+  edit?: (
+    file: File,
+    target: 'image' | 'pdf' | 'json' | 'encoding-converter' | 'text-json-diff',
+  ) => void;
   files: PreviewWindowFiles;
   isForeground: () => boolean;
 }>();
@@ -379,6 +382,19 @@ const inWindow = useWindowCommands(
             icon: 'wrench',
             invoke: () => {
               if (file.value && editable.value) props.edit?.(file.value, editable.value);
+            },
+          } satisfies WindowCommand,
+        ]
+      : []),
+    ...(props.edit && view.value?.kind === 'plain-text'
+      ? [
+          {
+            id: 'file.compare-tools',
+            section: 'file',
+            label: t('tools.text-json-diff'),
+            icon: 'columns',
+            invoke: () => {
+              if (file.value) props.edit?.(file.value, 'text-json-diff');
             },
           } satisfies WindowCommand,
         ]

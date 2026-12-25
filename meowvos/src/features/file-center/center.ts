@@ -386,6 +386,7 @@ export function useFileCenter({ preview, storage, windows, instances, interactiv
   };
   return {
     actions,
+    openPreview: (file: File) => open({ file, source: 'app' }, {}),
 
     drop,
     dispose,

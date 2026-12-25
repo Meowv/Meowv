@@ -118,7 +118,7 @@ export function useWindowSidebarPreferences(state: SidebarState, defaultOpen?: b
 export interface CollapsibleSidebarOptions {
   app: string;
   root: MaybeRefOrGetter<HTMLElement | null | undefined>;
-  narrowWidth?: number;
+  narrowWidth?: MaybeRefOrGetter<number>;
   defaultOpen?: boolean;
   /** 仅应用窗口显式接入；嵌入式目录不向父窗口注册动作。 */
   menu?: Translate;
@@ -167,7 +167,7 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
       return;
     }
     const width = root()?.clientWidth ?? 0;
-    state.narrow = width > 0 && width <= (options.narrowWidth ?? 720);
+    state.narrow = width > 0 && width <= (toValue(options.narrowWidth) ?? 720);
     if (!state.narrow) state.drawerOpen = false;
   }
 
@@ -226,6 +226,7 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
     },
   );
 
+  watch(() => toValue(options.narrowWidth), measure);
   watch(enabled, (on) => {
     if (on) measure();
     else {

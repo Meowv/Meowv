@@ -19,12 +19,27 @@ import { historyOf } from '../../session/history';
 import { download, encode, saveFiles } from '../../shared/files';
 import FileDrop from '../../components/FileDrop.vue';
 import ImportFiles from '../../components/ImportFiles.vue';
-import { useFileCommands } from '../../session/commands';
+import { inject } from 'vue';
+import ToolActionMenu from '../../components/ToolActionMenu.vue';
+import {
+  useFileCommands,
+  useToolCommands,
+  confirmationKey,
+  type Action,
+} from '../../session/commands';
 import MarkImage from '../../components/MarkImage.vue';
 import { pdfActions } from './actions';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ action: string; active: boolean; shown?: boolean; incoming?: File }>();
+const props = defineProps<{
+  id?: string;
+  action: string;
+  active: boolean;
+  shown?: boolean;
+  incoming?: File;
+}>();
+const picker = ref<InstanceType<typeof ImportFiles>>();
+const confirmTool = inject(confirmationKey, async () => false);
 const emit = defineEmits<{ dirty: [boolean]; received: [boolean] }>();
 
 const {
@@ -43,6 +58,7 @@ const docs: (PDFDocument | undefined)[] = [],
   sizes: number[] = [],
   versions: string[] = [];
 
+const inspector = ref(false);
 const selected = ref<number[]>([]),
   expanded = ref(0),
   status = ref(''),
@@ -146,6 +162,7 @@ watch(
   () => {
     if (props.shown && props.action && (pdfActions as readonly string[]).includes(props.action)) {
       mode.value = props.action;
+      inspector.value = pdfActions.findIndex((a) => a === mode.value) > 1;
       if (mode.value === pdfActions[0]) fileViewOverride.value = 'auto';
     }
   },
@@ -434,6 +451,7 @@ function add(files: File[]) {
         }
       }
     }
+    if (pages.value.length) track(mode.value);
     if (failed.length) status.value = failed.join('；');
   });
 }
@@ -469,7 +487,10 @@ watch(
     if (file) {
       const before = pages.value.length;
       await add([file]);
-      emit('received', pages.value.length > before);
+      emit(
+        'received',
+        pages.value.length > before || lockedQueue.value.some((x) => x.file === file),
+      );
     }
   },
   { immediate: true },
@@ -586,7 +607,9 @@ function renderLockedPage(p: Page, list: Page[]) {
   };
 }
 
-function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
+async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
+  if (kind !== 'images' && !(await confirmTool(warning))) return;
+  track(mode.value);
   void run(async (signal) => {
     const files: { blob: Blob; name: string }[] = [];
     const displayList = pages.value.map(previewPage);
@@ -721,13 +744,65 @@ function restoreOriginalOrder() {
   status.value = '已恢复为文件原始页序';
 }
 
-useFileCommands(
-  props,
-  busy,
-  () => !!pages.value.length,
-  () => save('all'),
-  { past, future, undo, redo },
+const warning = '重组页面可能丢失旧式签名、表单和书签。仅导出副本，继续吗？';
+const modes = [1, 0, 6, 4, 5, 8];
+const labels = [
+  '合并',
+  '页面管理',
+  '删除',
+  '旋转',
+  '水印',
+  '页码',
+  '拆分',
+  '提取',
+  '转换',
+  '文档信息',
+];
+const hints = [
+  '选择多个 PDF 文件进行合并',
+  '拖入 PDF 文件以管理页面',
+  '选择需要删除页面的 PDF',
+  '选择需要旋转页面的 PDF',
+  '选择需要添加水印的 PDF',
+  '选择需要添加页码的 PDF',
+  '选择需要拆分的 PDF 文件',
+  '选择需要提取页面的 PDF',
+  '将 PDF 页面导出为图片',
+  '查看与编辑 PDF 文档信息',
+];
+function selectMode(i: number) {
+  inspector.value = i > 1;
+  mode.value = pdfActions[i]!;
+  fileViewOverride.value = 'auto';
+  track(mode.value);
+}
+const commands = () =>
+  pdfActions.map((label, i): Action => [label, () => selectMode(i), !busy.value]);
+const track = useToolCommands(props, () => [
+  ...commands(),
+  ['添加 PDF', () => picker.value?.open(), !busy.value, 'file'],
+]);
+function saveCurrent() {
+  save(
+    mode.value === pdfActions[6]
+      ? 'split'
+      : mode.value === pdfActions[7]
+        ? 'partial'
+        : mode.value === pdfActions[8]
+          ? 'images'
+          : mode.value === pdfActions[9]
+            ? 'metadata'
+            : 'all',
+  );
+}
+const canExport = computed(
+  () =>
+    !!pages.value.length &&
+    (mode.value !== pdfActions[7] || !!chosen.value.length) &&
+    (mode.value !== pdfActions[8] || !!imageTargets.value.length) &&
+    (mode.value !== pdfActions[6] || !splitGroupsPreview.value.error),
 );
+useFileCommands(props, busy, () => canExport.value, saveCurrent, { past, future, undo, redo });
 onBeforeUnmount(() => {
   task.abort();
   release.forEach((dispose) => void dispose());
@@ -735,34 +810,39 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="bar" style="flex: none">
+  <nav class="bar tool-toolbar" aria-label="操作">
+    <button
+      v-for="i in modes"
+      :key="i"
+      :disabled="busy"
+      :aria-pressed="
+        mode === pdfActions[i] || (i === 1 && [2, 3, 7].some((k) => mode === pdfActions[k]))
+      "
+      @click="selectMode(i)"
+    >
+      {{ labels[i] }}
+    </button>
+    <ToolActionMenu label="更多" :items="[2, 3, 7, 9].map((i) => commands()[i]!)" />
+    <span style="flex: 1" />
+    <button
+      v-if="pages.length"
+      class="inspector-toggle"
+      :aria-expanded="inspector"
+      @click="inspector = !inspector"
+    >
+      参数与导出
+    </button>
     <ImportFiles
+      ref="picker"
       label="添加 PDF"
       accept=".pdf,application/pdf"
       multiple
       :disabled="busy"
+      :primary="false"
       @files="add"
     />
-    <template v-if="past.length || future.length">
-      <button :disabled="busy || !past.length" @click="undo">撤销</button>
-      <button :disabled="busy || !future.length" @click="redo">重做</button>
-    </template>
-    <span style="flex: 1" />
-    <button v-if="busy" type="button" @click="task.abort()">取消</button>
-  </div>
-
-  <nav class="op-pills" aria-label="操作">
-    <button
-      v-for="m in pdfActions"
-      :key="m"
-      type="button"
-      :aria-pressed="mode === m"
-      @click="mode = m"
-    >
-      {{ m }}
-    </button>
+    <button v-if="busy" @click="task.abort()">取消</button>
   </nav>
-
   <div v-if="lockedQueue.length" class="tool-card password-card">
     <form class="bar" @submit.prevent="unlockCurrent">
       <strong>🔒 {{ activeLocked?.file.name }}</strong>
@@ -782,10 +862,10 @@ onBeforeUnmount(() => {
     <small class="hint">密码仅保存在当前会话内存中用于本次解锁，不写入草稿或存储。</small>
   </div>
 
-  <small v-if="!pages.length" class="hint"
-    >仅生成副本，不覆盖原文件。旧式签名、表单和书签在重组页后可能丢失。{{ status }}</small
+  <small v-if="!pages.length && status" role="status">{{ status }}</small>
+  <small v-if="pages.length && mode !== pdfActions[8]" class="hint"
+    >重组页面可能丢失旧式签名、表单和书签。原文件保持不变。</small
   >
-
   <div v-if="pages.length" class="pdf-workspace">
     <div class="pdf-main-col">
       <!-- 上下文工具栏：未选页与已选页清晰分离 -->
@@ -829,7 +909,8 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="chosen.length" class="bar selected-bar">
-          <strong>已选 {{ chosen.length }} 页</strong>
+          <strong>已选 {{ chosen.length }} 页</strong
+          ><button @click="selectMode(7)">提取所选</button>
           <button
             type="button"
             title="逆时针 90°"
@@ -1001,25 +1082,15 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 按模式渲染专属参数卡 -->
-    <aside class="pdf-params">
+    <aside class="pdf-params" :class="{ expanded: inspector }">
       <section class="tool-card params-card">
         <div class="tool-card-head">
           <span>{{ mode }}</span>
           <button
             type="button"
             class="primary export-inline"
-            :disabled="busy || !pages.length"
-            @click="
-              mode === pdfActions[6]
-                ? save('split')
-                : mode === pdfActions[7]
-                  ? save('partial')
-                  : mode === pdfActions[8]
-                    ? save('images')
-                    : mode === pdfActions[9]
-                      ? save('metadata')
-                      : save('all')
-            "
+            :disabled="busy || !canExport"
+            @click="saveCurrent"
           >
             {{
               mode === pdfActions[6]
@@ -1431,7 +1502,9 @@ onBeforeUnmount(() => {
     @drop.prevent.stop="add(Array.from($event.dataTransfer?.files ?? []))"
     @paste.stop="add(Array.from($event.clipboardData?.files ?? []))"
   >
-    <FileDrop type="pdf" />
+    <FileDrop type="pdf" :hint="hints[pdfActions.findIndex((a) => a === mode)]"
+      ><button class="primary" :disabled="busy" @click="picker?.open()">选择 PDF</button></FileDrop
+    >
   </div>
 </template>
 
@@ -1655,16 +1728,23 @@ onBeforeUnmount(() => {
   display: grid;
   min-height: 120px;
 }
+@container (min-width:781px) {
+  .tool-toolbar .inspector-toggle {
+    display: none;
+  }
+}
 @container (max-width: 780px) {
   .pdf-workspace {
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
+    min-height: 280px;
+    position: relative;
+    overflow: hidden;
     align-items: stretch;
   }
   .pdf-main-col {
-    flex: none;
-    overflow: visible;
+    flex: 1;
+    overflow: auto;
   }
   .pages {
     flex: none;
@@ -1675,12 +1755,22 @@ onBeforeUnmount(() => {
     flex: none;
   }
   .pdf-params {
-    flex: none;
-    overflow: visible;
+    display: none;
+  }
+  .pdf-params.expanded {
+    position: absolute;
+    display: flex;
+    inset: 0 0 0 auto;
+    width: min(100%, 330px);
+    overflow: auto;
+    z-index: 3;
+    background: var(--surface);
+    border-radius: 12px;
+    box-shadow: var(--panel-shadow);
   }
   .params-card {
-    flex: none;
-    overflow: visible;
+    flex: 1;
+    overflow: auto;
   }
 }
 </style>

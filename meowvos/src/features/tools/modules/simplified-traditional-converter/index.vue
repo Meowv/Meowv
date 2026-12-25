@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
+import ToolSplitView from '../../components/ToolSplitView.vue';
+import { useToolCommands } from '../../session/commands';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { inlineSpans } from '../text-json-diff/diff';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string> }>();
+const props = defineProps<{
+  action?: string;
+  id?: string;
+  shown?: boolean;
+  draft: Record<string, string>;
+}>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
 d.text ??= '';
@@ -73,6 +81,8 @@ watch(
   () => {
     d.highlight = highlight.value ? '1' : '0';
     emit('dirty', !!d.text);
+    seq++;
+    busy.value = false;
     clearTimeout(timer);
     timer = setTimeout(() => void run(), 120);
   },
@@ -89,7 +99,7 @@ onBeforeUnmount(() => {
 
 function swap() {
   d.dir = d.dir === 's2t' ? 't2s' : 's2t';
-  if (output.value) d.text = output.value;
+  if (output.value && snapshot.value === d.text) d.text = output.value;
 }
 function clear() {
   d.text = '';
@@ -111,80 +121,109 @@ async function copyResult() {
 
 const sourceChars = computed(() => Array.from(d.text).length),
   resultChars = computed(() => Array.from(output.value).length);
+const track = useToolCommands(props, () => [
+  ['简转繁', () => (d.dir = 's2t')],
+  ['繁转简', () => (d.dir = 't2s')],
+  ['标注差异', () => (highlight.value = !highlight.value)],
+  ['交换', swap, !!output.value],
+  ['复制结果', copyResult, !!output.value, 'edit'],
+  ['清空内容', clear, !!d.text, 'edit'],
+]);
+watch(
+  () => props.action,
+  (a) => {
+    if (a) d.dir = a === '简转繁' ? 's2t' : 't2s';
+  },
+  { immediate: true },
+);
+watch(
+  () => [d.text, d.dir],
+  () => {
+    if (d.text) track(d.dir === 's2t' ? '简转繁' : '繁转简');
+  },
+);
 </script>
 
 <template>
-  <div style="display: flex; justify-content: center; flex: none">
-    <div
-      class="seg"
-      role="group"
-      aria-label="转换方向"
-      style="align-items: center; border-radius: 999px; padding: 3px"
-    >
-      <button type="button" :aria-pressed="d.dir === 's2t'" @click="d.dir = 's2t'">简体</button>
-      <button
-        type="button"
-        title="交换方向并回填当前结果"
-        aria-label="交换简繁方向"
-        style="border-radius: 50% !important; padding: 4px 8px !important"
-        @click="swap"
-      >
-        ⇄
+  <div class="bar">
+    <div class="seg" role="group" aria-label="转换方向">
+      <button :aria-pressed="d.dir === 's2t'" @click="d.dir = 's2t'">简体中文</button>
+      <button aria-label="交换简繁方向" title="交换输入与结果" @click="swap">
+        <UiIcon name="swap" :size="18" />
       </button>
-      <button type="button" :aria-pressed="d.dir === 't2s'" @click="d.dir = 't2s'">繁体</button>
+      <button :aria-pressed="d.dir === 't2s'" @click="d.dir = 't2s'">繁体中文</button>
     </div>
+    <small>{{ d.dir === 's2t' ? '简转繁' : '繁转简' }}</small>
   </div>
-
-  <div class="columns">
+  <ToolSplitView sync>
     <section class="tool-card text-area-card">
       <div class="tool-card-head">
-        <span>{{ d.dir === 's2t' ? '简体中文输入' : '繁体中文输入' }}</span>
+        <span>原文</span>
         <div class="bar">
-          <button type="button" :disabled="!d.text" @click="clear">清空</button>
+          <button type="button" :disabled="!d.text" aria-label="清空" title="清空" @click="clear">
+            <UiIcon name="delete" :size="18" />
+          </button>
         </div>
       </div>
       <textarea v-model="d.text" placeholder="输入中文，结果实时转换…" spellcheck="false" />
       <small class="hint">{{ sourceChars }} 字</small>
     </section>
-
-    <section class="tool-card text-area-card">
-      <div class="tool-card-head">
-        <span>{{ d.dir === 's2t' ? '繁体中文结果' : '简体中文结果' }}</span>
-        <div class="bar">
-          <label style="font-weight: normal; font-size: 12px">
-            <input v-model="highlight" type="checkbox" />标出差异字
-          </label>
-          <button type="button" :disabled="!output" @click="copyResult">
-            {{ copied ? '✓ 已复制' : '复制' }}
-          </button>
+    <template #right
+      ><section class="tool-card text-area-card">
+        <div class="tool-card-head">
+          <span>转换结果</span>
+          <div class="bar">
+            <label style="font-weight: normal; font-size: 12px">
+              <input v-model="highlight" type="checkbox" />标出差异字
+            </label>
+            <button
+              type="button"
+              :disabled="!output"
+              aria-label="复制结果"
+              title="复制结果"
+              @click="copyResult"
+            >
+              <UiIcon :name="copied ? 'confirm' : 'copy'" :size="18" />
+            </button>
+          </div>
         </div>
-      </div>
-      <div class="result-box" :class="{ placeholder: !output }" tabindex="0" aria-label="转换结果">
-        <template v-if="output">
-          <span v-for="(seg, i) in spans" :key="i" :class="{ changed: seg.changed && highlight }">{{
-            seg.text
-          }}</span>
-        </template>
-        <span v-else>结果实时显示</span>
-      </div>
-      <small class="hint">{{ resultChars }} 字{{ busy ? ' · 转换中…' : '' }}</small>
-    </section>
-  </div>
+        <div
+          class="result-box"
+          :class="{ placeholder: !output }"
+          tabindex="0"
+          aria-label="转换结果"
+        >
+          <template v-if="output">
+            <span
+              v-for="(seg, i) in spans"
+              :key="i"
+              :class="{ changed: seg.changed && highlight }"
+              >{{ seg.text }}</span
+            >
+          </template>
+          <span v-else>结果实时显示</span>
+        </div>
+        <small class="hint">{{ resultChars }} 字{{ busy ? ' · 转换中…' : '' }}</small>
+      </section></template
+    ></ToolSplitView
+  >
 
-  <footer class="tool-statusbar">
+  <footer v-if="error || sourceChars > 50000" class="tool-statusbar">
     <span v-if="error" role="alert">{{ error }}</span>
-    <span v-else class="hint">OpenCC 本地词级转换 · 主题色标出发生变化的字词</span>
+
     <span v-if="sourceChars > 50000" class="hint">长文本已实时转换，可分段校对</span>
   </footer>
 </template>
 
 <style scoped>
+textarea,
 .result-box {
+  font-family: inherit;
   flex: 1;
   min-height: 120px;
   padding: 12px;
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--field) 75%, transparent);
+  background: var(--surface);
   overflow: auto;
   user-select: text;
   white-space: pre-wrap;

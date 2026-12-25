@@ -6,6 +6,7 @@ export const menuBar = {
   'menuBar.commands.edit': '编辑',
   'menuBar.commands.format': '格式',
   'menuBar.commands.device': '设备',
+  'menuBar.commands.tools': '工具',
   'menuBar.commands.playback': '播放',
   'menuBar.commands.view': '显示',
   'menuBar.commands.window': '窗口',

@@ -15,11 +15,19 @@ import {
   yamlToJson,
 } from '../../shared/json';
 import { download } from '../../shared/files';
-import { useFileCommands } from '../../session/commands';
+import ToolActionMenu from '../../components/ToolActionMenu.vue';
+import ToolSplitView from '../../components/ToolSplitView.vue';
+import { useFileCommands, useToolCommands, type Action } from '../../session/commands';
 import { useCopy } from '../../shared/useCopy';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string>; incoming?: File; shown?: boolean }>();
+const props = defineProps<{
+  id?: string;
+  action?: string;
+  draft: Record<string, string>;
+  incoming?: File;
+  shown?: boolean;
+}>();
 const emit = defineEmits<{ dirty: [boolean]; received: [boolean] }>();
 const jsonDraft = props.draft;
 jsonDraft.text ??= '';
@@ -29,7 +37,6 @@ jsonDraft.view ??= 'edit';
 const status = ref(''),
   notice = ref(''),
   busy = ref(false),
-  sortKeys = ref(false),
   tree = shallowRef<unknown>(),
   treeReady = ref(false),
   expandToken = ref(0),
@@ -85,20 +92,20 @@ function applyTransform(fn: (text: string) => string, label: string) {
       tree.value = undefined;
       emit('dirty', true);
     }
-    status.value = `已${label}`;
+    track(label);
+    status.value = `✓ 已${label}`;
   } catch (error) {
     status.value = describeJsonError(jsonDraft.text, error);
   }
 }
 function formatText(compact = false) {
-  applyTransform((text) => format(text, compact, '', sortKeys.value), compact ? '压缩' : '格式化');
+  applyTransform((text) => format(text, compact, '', false), compact ? '压缩' : '格式化');
 }
 function stripOnlyComments() {
   applyTransform((text) => uncomment(text, false).trim(), '去除注释');
 }
 function sortAndFormat() {
-  sortKeys.value = !sortKeys.value;
-  formatText(false);
+  applyTransform((text) => format(text, false, '', true), '排序');
 }
 function escapedCopy() {
   try {
@@ -141,7 +148,13 @@ function toggleTree() {
 }
 watch(
   () => jsonDraft.text,
-  () => (treeReady.value = false),
+  () => {
+    treeReady.value = false;
+    jsonDraft.view = 'edit';
+    status.value = '';
+    notice.value = '';
+  },
+  { flush: 'sync' },
 );
 
 function exportJson() {
@@ -255,6 +268,12 @@ watch(
   () => jsonDraft.text,
   (text) => {
     clearTimeout(diagTimer);
+    diagnostics.value = {
+      ok: true,
+      message: text.trim() ? '正在解析' : '等待输入',
+      line: 1,
+      column: 1,
+    };
     diagTimer = setTimeout(() => {
       if (!text.trim()) {
         diagnostics.value = { ok: true, message: '等待输入', line: 1, column: 1 };
@@ -262,7 +281,7 @@ watch(
       }
       try {
         parse(uncomment(text));
-        diagnostics.value = { ok: true, message: '语法有效', line: 1, column: 1 };
+        diagnostics.value = { ok: true, message: 'JSON 有效', line: 1, column: 1 };
       } catch (error) {
         const raw = error instanceof Error ? error.message : String(error);
         const pos = raw.match(/position\s+(\d+)/i);
@@ -314,6 +333,62 @@ function expandTree(open: boolean) {
   expandToken.value++;
 }
 const bytesText = computed(() => `${(new Blob([jsonDraft.text]).size / 1024).toFixed(1)} KB`);
+const pathOpen = ref(false),
+  finding = ref(false),
+  needle = ref(''),
+  replacement = ref(''),
+  picker = ref<InstanceType<typeof ImportFiles>>();
+const content = computed(() => !!jsonDraft.text.trim());
+const copies = (): Action[] => [
+  ['复制原文', () => copy(jsonDraft.text), content.value],
+  ['压缩复制', copyCompact, content.value],
+  ['转义复制', copyEscaped, content.value],
+];
+const more = (): Action[] => [
+  ['去除注释', stripOnlyComments, content.value],
+  ['YAML 转 JSON', () => convertYamlNow(), content.value],
+  ['XML 转 JSON', () => convertXmlNow(), content.value],
+  ['路径筛选', () => (pathOpen.value = !pathOpen.value)],
+  [
+    '查找与替换',
+    () => {
+      jsonDraft.view = 'edit';
+      finding.value = !finding.value;
+    },
+  ],
+  [
+    '清空内容',
+    () => {
+      pushHistory();
+      jsonDraft.text = '';
+    },
+    content.value,
+    'edit',
+  ],
+];
+const actions = (): Action[] => [
+  ['格式化', () => formatText(), content.value],
+  ['压缩', () => formatText(true), content.value],
+  ['排序', sortAndFormat, content.value],
+  ...more(),
+  ...copies(),
+  ['打开文件', () => picker.value?.open(), true, 'file'],
+];
+const track = useToolCommands(props, actions);
+function find() {
+  notice.value = codeArea.value?.findText(needle.value) ? '' : '未找到匹配内容';
+}
+watch(
+  () => props.action,
+  (a) => {
+    if (a && content.value) actions().find(([label]) => label === a)?.[1]();
+  },
+  { immediate: true },
+);
+if (jsonDraft.view === 'tree') {
+  jsonDraft.view = 'edit';
+  toggleTree();
+}
 </script>
 
 <template>
@@ -341,133 +416,105 @@ const bytesText = computed(() => `${(new Blob([jsonDraft.text]).size / 1024).toF
     <button type="button" :disabled="!props.draft.text.trim()" @click="formatText(true)">
       压缩
     </button>
-    <button
-      type="button"
-      :disabled="!props.draft.text.trim()"
-      title="仅移除注释，不改缩进或尾逗号"
-      @click="stripOnlyComments"
-    >
-      去注释
-    </button>
-    <button
-      type="button"
-      :disabled="!props.draft.text.trim()"
-      :aria-pressed="sortKeys"
-      title="格式化时按键名排序"
-      @click="sortAndFormat"
-    >
-      键排序
-    </button>
-    <button type="button" :disabled="!props.draft.text.trim()" @click="copyCompact">
-      {{ copyStatus === '已复制' ? '✓ 已复制' : '压缩复制' }}
-    </button>
-    <button
-      type="button"
-      :disabled="!props.draft.text.trim()"
-      title="复制可直接嵌入字符串的转义文本"
-      @click="copyEscaped"
-    >
-      转义复制
-    </button>
-    <button
-      type="button"
-      :disabled="!props.draft.text.trim()"
-      title="将 YAML 内容转换为 JSON"
-      @click="convertYamlNow()"
-    >
-      YAML 转 JSON
-    </button>
-    <button
-      type="button"
-      :disabled="!props.draft.text.trim()"
-      title="将 XML 内容转换为 JSON"
-      @click="convertXmlNow()"
-    >
-      XML 转 JSON
-    </button>
+    <button :disabled="!content" @click="sortAndFormat">排序</button>
     <span style="flex: 1" />
     <ImportFiles
-      label="打开文件"
+      ref="picker"
+      label="打开"
       accept=".json,.jsonc,.yaml,.yml,.txt,application/json,text/yaml"
       :primary="false"
       @files="openFiles"
     />
-    <button type="button" :disabled="!props.draft.text.trim()" @click="exportJson">导出</button>
+    <ToolActionMenu label="复制" :items="copies()" />
+    <button type="button" :disabled="!content" @click="exportJson">导出</button>
+    <ToolActionMenu label="更多" compact :items="more()" />
   </div>
 
-  <div v-if="props.draft.view === 'edit'" class="editor-holder">
-    <CodeArea
-      ref="codeArea"
-      v-model="props.draft.text"
-      placeholder="输入 JSON 或 JSONC（支持注释）；直接粘贴 YAML 或 XML 会自动转换为 JSON…"
-      aria-label="JSON 编辑器"
-      @cursor="cursor = $event"
-      @paste.capture="onPaste"
-    />
-  </div>
-  <template v-else>
-    <div class="bar tree-bar" style="flex: none">
-      <input
-        v-model="treeFilter"
-        placeholder="筛选键名或值…"
-        aria-label="筛选树节点"
-        style="flex: 1; max-width: 260px"
-      />
-      <button type="button" @click="expandTree(true)">全部展开</button>
-      <button type="button" @click="expandTree(false)">全部折叠</button>
-      <small class="hint">支持按键名或值筛选 · 悬停行可复制值与路径</small>
-    </div>
-    <div class="tree-holder">
-      <JsonNode
-        v-if="treeReady"
-        :value="tree"
-        label="$"
-        :depth="0"
-        path="$"
-        :expand-token="expandToken"
-        :expand-open="expandOpen"
-        :filter="treeFilter"
-        @notice="notice = $event"
-      />
-      <small v-else class="hint">正在生成树视图…</small>
-    </div>
-  </template>
-
-  <section
-    v-if="props.draft.path || pathResult.text || pathResult.error"
-    class="tool-card path-card"
-  >
-    <div class="bar">
-      <label class="path-label">路径过滤</label>
-      <input
-        v-model="props.draft.path"
-        class="mono path-input"
-        placeholder='this.items[0].name 或 $.data["a.b"]'
-        aria-label="JSON 路径过滤"
-      />
-      <button
-        type="button"
-        :disabled="!pathResult.text || !!pathResult.error"
-        @click="copy(pathResult.text)"
-      >
-        复制结果
-      </button>
-      <button type="button" @click="props.draft.path = ''">清空路径</button>
-    </div>
-    <small v-if="pathResult.error" role="alert">{{ pathResult.error }}</small>
-    <pre v-else class="path-preview mono">{{ pathResult.text }}</pre>
-  </section>
-  <div v-else class="bar path-quick" style="flex: none">
-    <span class="hint">路径筛选（右侧独立预览，不覆盖原文）：</span>
+  <div v-if="finding && jsonDraft.view === 'edit'" class="bar">
     <input
-      v-model="props.draft.path"
-      class="mono quick-input"
-      placeholder="如 $.items[0].name 或 $['a.b']"
-      aria-label="快速路径筛选"
-    />
-    <small class="hint">支持中括号、含点键名</small>
+      v-model="needle"
+      type="search"
+      aria-label="查找"
+      placeholder="查找"
+      @keydown.enter="find"
+    /><input v-model="replacement" placeholder="替换为" aria-label="替换为" /><button
+      :disabled="!needle"
+      @click="find"
+    >
+      下一处</button
+    ><button
+      :disabled="!needle"
+      @click="applyTransform((t) => t.replaceAll(needle, () => replacement), '全部替换')"
+    >
+      全部替换</button
+    ><button @click="finding = false">关闭</button>
   </div>
-
+  <ToolSplitView :single="!pathOpen">
+    <div class="json-main">
+      <div v-if="props.draft.view === 'edit'" class="editor-holder">
+        <CodeArea
+          ref="codeArea"
+          :error-line="diagnostics.ok ? 0 : diagnostics.line"
+          v-model="props.draft.text"
+          placeholder="输入 JSON 或 JSONC（支持注释）；直接粘贴 YAML 或 XML 会自动转换为 JSON…"
+          aria-label="JSON 编辑器"
+          @cursor="cursor = $event"
+          @paste.capture="onPaste"
+        />
+      </div>
+      <template v-else>
+        <div class="bar tree-bar" style="flex: none">
+          <input
+            v-model="treeFilter"
+            placeholder="筛选键名或值…"
+            aria-label="筛选树节点"
+            style="flex: 1; max-width: 260px"
+          />
+          <button type="button" @click="expandTree(true)">全部展开</button>
+          <button type="button" @click="expandTree(false)">全部折叠</button>
+          <small class="hint">支持按键名或值筛选 · 悬停行可复制值与路径</small>
+        </div>
+        <div class="tree-holder">
+          <JsonNode
+            v-if="treeReady"
+            :value="tree"
+            label="$"
+            :depth="0"
+            path="$"
+            :expand-token="expandToken"
+            :expand-open="expandOpen"
+            :filter="treeFilter"
+            @notice="notice = $event"
+          />
+          <small v-else class="hint">正在生成树视图…</small>
+        </div>
+      </template>
+    </div>
+    <template #right
+      ><section class="tool-card path-card">
+        <div class="bar">
+          <label class="path-label">路径过滤</label>
+          <input
+            v-model="props.draft.path"
+            class="mono path-input"
+            placeholder='this.items[0].name 或 $.data["a.b"]'
+            aria-label="JSON 路径过滤"
+          />
+          <button
+            type="button"
+            :disabled="!pathResult.text || !!pathResult.error"
+            @click="copy(pathResult.text)"
+          >
+            复制结果
+          </button>
+          <button type="button" @click="props.draft.path = ''">清空路径</button
+          ><button aria-label="关闭路径筛选" @click="pathOpen = false">×</button>
+        </div>
+        <small v-if="pathResult.error" role="alert">{{ pathResult.error }}</small>
+        <pre v-else-if="jsonDraft.path" class="path-preview mono">{{ pathResult.text }}</pre>
+      </section>
+    </template></ToolSplitView
+  >
   <input
     v-if="fallback"
     readonly
@@ -478,7 +525,9 @@ const bytesText = computed(() => `${(new Blob([jsonDraft.text]).size / 1024).toF
 
   <footer class="tool-statusbar">
     <span :class="{ error: !diagnostics.ok }" role="status">
-      <template v-if="diagnostics.ok">✓ {{ diagnostics.message }}</template>
+      <template v-if="diagnostics.ok"
+        >{{ diagnostics.message === 'JSON 有效' ? '✓ ' : '' }}{{ diagnostics.message }}</template
+      >
       <template v-else>
         {{ diagnostics.message }}
         <button
@@ -501,6 +550,13 @@ const bytesText = computed(() => `${(new Blob([jsonDraft.text]).size / 1024).toF
 </template>
 
 <style scoped>
+.json-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 8px;
+}
 .editor-holder {
   display: flex;
   flex: 1;
@@ -520,6 +576,8 @@ const bytesText = computed(() => `${(new Blob([jsonDraft.text]).size / 1024).toF
   background: var(--field);
 }
 .path-card {
+  min-height: 0;
+  overflow: auto;
   flex: none;
 }
 .path-label {
@@ -532,7 +590,7 @@ const bytesText = computed(() => `${(new Blob([jsonDraft.text]).size / 1024).toF
 }
 .path-preview {
   margin: 0;
-  max-height: 140px;
+  flex: 1;
   min-height: 40px;
   padding: 8px;
   border-radius: var(--radius-control);

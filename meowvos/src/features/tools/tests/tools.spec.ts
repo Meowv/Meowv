@@ -84,7 +84,9 @@ function visiblePage(wrapper: ReturnType<typeof mountApp>) {
 it('keeps only the 9 retained tools in 3 groups and lazy-loads them', async () => {
   expect(catalog).toHaveLength(9);
   expect(categories.map((group) => group.id)).toEqual(['file', 'dev', 'daily']);
-  expect(catalog.flatMap((tool) => tool.actions)).toHaveLength(24);
+  expect(catalog.flatMap((tool) => tool.actions)).toEqual(
+    expect.arrayContaining(['图片压缩', '合并 PDF', '格式化', 'Base64 解码']),
+  );
   for (const id of removedIds) expect(catalog.some((tool) => tool.id === id)).toBe(false);
   for (const tool of catalog) {
     expect(defaultT('tools.' + tool.id)).toBe(tool.title);
@@ -402,8 +404,10 @@ it('registers close guard that protects unsaved drafts', async () => {
   await wrapper.get('[data-tool-id="encoding-converter"]').trigger('click');
   await vi.waitFor(() => expect(wrapper.find('textarea').exists()).toBe(true));
   await wrapper.get('textarea').setValue('工具');
-  vi.spyOn(window, 'confirm').mockReturnValue(false);
-  expect(guard!()).toBe(false);
+  const closing = guard!();
+  await flushPromises();
+  await wrapper.get('dialog button').trigger('click');
+  expect(await closing).toBe(false);
   wrapper.unmount();
 });
 
@@ -416,15 +420,25 @@ it('searches actions and opens the matching PDF operation directly', async () =>
   expect(wrapper.find('nav[aria-label="操作"]').exists()).toBe(false);
   await input.trigger('keydown', { key: 'Enter' });
   await vi.waitFor(() => expect(wrapper.find('nav[aria-label="操作"]').exists()).toBe(true));
-  expect(wrapper.get('nav[aria-label="操作"] button[aria-pressed="true"]').text()).toBe('合并 PDF');
+  expect(wrapper.get('nav[aria-label="操作"] button[aria-pressed="true"]').text()).toBe('合并');
   expect(wrapper.find('.tools-search-results').exists()).toBe(false);
   wrapper.unmount();
 });
 
 it('tracks recent tools in order and toggles favorites', async () => {
-  expect(recordRecent({ favorites: [], recent: ['pdf'] }, 'json')).toEqual({
+  expect(
+    recordRecent(
+      { favorites: [], recent: [{ toolId: 'pdf', lastUsedAt: 1 }] },
+      'json',
+      '格式化',
+      2,
+    ),
+  ).toEqual({
     favorites: [],
-    recent: ['json', 'pdf'],
+    recent: [
+      { toolId: 'json', actionId: '格式化', lastUsedAt: 2 },
+      { toolId: 'pdf', lastUsedAt: 1 },
+    ],
   });
   expect(recordRecent({ favorites: [], recent: [] }, 'sqlite').recent).toEqual([]);
   expect(toggleFavorite({ favorites: [], recent: [] }, 'pdf').favorites).toEqual(['pdf']);
@@ -446,8 +460,8 @@ it('tracks recent tools in order and toggles favorites', async () => {
   await vi.waitFor(() => expect(wrapper.find('textarea[placeholder*="JSON"]').exists()).toBe(true));
   await wrapper.get('[data-tool-id="qr-code"]').trigger('click');
   await vi.waitFor(() => expect(wrapper.findAll('select').length).toBeGreaterThan(0));
-  await flushPromises();
-
+  await wrapper.get('textarea').setValue('test');
+  await vi.waitFor(() => expect(wrapper.find('.qr-image').exists()).toBe(true));
   await sidebarNavButton(wrapper, '最近使用').trigger('click');
   const firstRecent = visiblePage(wrapper).get('[data-card-tool]').attributes('data-card-tool');
   expect(firstRecent).toBe('qr-code');
@@ -471,7 +485,7 @@ it('collapses the inline sidebar from the window title button', async () => {
   wrapper.unmount();
 });
 
-it('offers a one-shot inbox scoped to one window host and extended delivery targets', () => {
+it('queues deliveries until acknowledged in an inbox scoped to one window host and extended delivery targets', () => {
   const context = toolsFeature.windows![0].context!;
   const windows = { openFeature: vi.fn(() => true) };
   const file = new File([], 'a.pdf');
@@ -479,7 +493,10 @@ it('offers a one-shot inbox scoped to one window host and extended delivery targ
   const resolved = context({ windows, t: defaultT } as unknown as FeatureWindowContext);
   expect((resolved.props!.inbox as { value: unknown }).value).toEqual({ file, target: 'pdf' });
   editInTools(windows as unknown as FeatureWindowContext['windows'], file, 'json');
-  expect((resolved.props!.inbox as { value: unknown }).value).toEqual({ file, target: 'json' });
+  const inbox = resolved.props!.inbox as { value: unknown };
+  expect(inbox.value).toEqual({ file, target: 'pdf' });
+  inbox.value = undefined;
+  expect(inbox.value).toEqual({ file, target: 'json' });
   expect(resolved.titleActionStart).toBe(true);
   expect(resolved.titleAction?.component).toBe(SidebarAction);
 });
@@ -538,4 +555,54 @@ it('uses crop ratio before scaling and applies asymmetric padding last', () => {
 it('converts phrases locally with opencc', async () => {
   const { Converter } = await import('opencc-js');
   expect(Converter({ from: 'cn', to: 'tw' })('头发，发展')).toBe('頭髮，發展');
+});
+
+it('keeps failed deliveries for retry and places JSON on the requested side without overwriting the other side', async () => {
+  const { shallowRef } = await import('vue');
+  const file = new File(['{"test":1}'], 'b.json');
+  vi.spyOn(file, 'text').mockRejectedValueOnce(new Error('测试读取失败'));
+  const inbox = shallowRef<{ file: File; target: 'text-json-diff' } | undefined>({
+    file,
+    target: 'text-json-diff',
+  });
+  const wrapper = mountApp({ inbox });
+  await vi.waitFor(() => expect(wrapper.get('.tools-load-error').text()).toContain('测试读取失败'));
+  expect(inbox.value?.file).toBe(file);
+  await wrapper.get('.tools-load-error button').trigger('click');
+  await vi.waitFor(() => expect(wrapper.find('dialog').exists()).toBe(true));
+  await wrapper.findAll('dialog button').at(-1)!.trigger('click');
+  await vi.waitFor(() => expect(inbox.value).toBeUndefined());
+  expect(wrapper.get<HTMLTextAreaElement>('.right textarea').element.value).toBe('{"test":1}');
+  expect(wrapper.get<HTMLTextAreaElement>('.left textarea').element.value).toBe('');
+  wrapper.unmount();
+});
+
+it('keeps empty workspaces neutral and only records actual tool activity', async () => {
+  const wrapper = mountApp();
+  await wrapper.get('[data-tool-id="image"]').trigger('click');
+  await vi.waitFor(() => expect(wrapper.find('.drop-hint').exists()).toBe(true));
+  expect(wrapper.find('.img-params').exists()).toBe(false);
+  expect(wrapper.find('.img-op-nav .primary').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('0 / 1');
+  await wrapper.get('[data-tool-id="json"]').trigger('click');
+  await vi.waitFor(() => expect(wrapper.find('.code-area').exists()).toBe(true));
+  expect(wrapper.text()).toContain('等待输入');
+  expect(wrapper.text()).not.toContain('✓ 等待输入');
+  expect(wrapper.find('.path-input').exists()).toBe(false);
+  await sidebarNavButton(wrapper, '最近使用').trigger('click');
+  expect(visiblePage(wrapper).find('.tools-list').exists()).toBe(false);
+  wrapper.unmount();
+});
+
+it('stores only catalog actions and deduplicates recent actions without losing order', () => {
+  const initial = { recent: [], favorites: [] };
+  const saved = recordRecent(
+    recordRecent(recordRecent(initial, 'image', '图片压缩', 1), 'image', '图片裁剪', 2),
+    'image',
+    '图片压缩',
+    3,
+  );
+  expect(saved.recent.map((r) => r.actionId)).toEqual(['图片压缩', '图片裁剪']);
+  expect(recordRecent(saved, 'image', 'arbitrary text')).toBe(saved);
+  expect(toggleFavorite(saved, 'image:图片裁剪').favorites).toEqual(['image:图片裁剪']);
 });

@@ -10,6 +10,7 @@ export const WINDOW_COMMAND_SECTIONS = [
   'format',
   'device',
   'playback',
+  'tools',
   'view',
   'window',
   'help',
