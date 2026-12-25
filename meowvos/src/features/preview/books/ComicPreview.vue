@@ -5,9 +5,9 @@ import { inspectPreview } from '@/core/files/preview';
 import { decodeBitmap } from '@/core/files/preview/bitmap';
 import { defaultT as t } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
-import { extractFile } from './archive';
-import PreviewToolbar from './PreviewToolbar.vue';
-import ImagePreview from './ImagePreview.vue';
+import { extractFile } from '../archive/archive';
+import PreviewToolbar from '../shared/PreviewToolbar.vue';
+import ImagePreview from '../media/ImagePreview.vue';
 
 const props = defineProps<{ pages: FileEntry[]; foreground: boolean }>();
 const emit = defineEmits<{ ready: [] }>();

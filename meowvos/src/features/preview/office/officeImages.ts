@@ -1,6 +1,6 @@
 import type { FileEntry } from '@zip.js/zip.js';
 import { rasterHeader, RASTER_LIMITS as PREVIEW_LIMITS } from '@/core/files/raster';
-import { extractFile } from './archive';
+import { extractFile } from '../archive/archive';
 
 export function officeImages(
   entries: Map<string, FileEntry>,

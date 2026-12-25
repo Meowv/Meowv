@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PreviewSource } from '@/contracts/files';
-import ImagePreview from './ImagePreview.vue';
+import ImagePreview from './media/ImagePreview.vue';
 import PreviewApp from './PreviewApp.vue';
 
 const fixtures = vi.hoisted(() => ({

@@ -12,10 +12,10 @@ import {
 } from '@/shared/windows/commands';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { renderers } from './renderers';
-import PreviewHome from './PreviewHome.vue';
-import FileBadge from './FileBadge.vue';
-import { displayName, fileSize } from './presentation';
-import FileInfo from './FileInfo.vue';
+import PreviewHome from './home/PreviewHome.vue';
+import FileBadge from './shared/FileBadge.vue';
+import { displayName, fileSize } from './shared/presentation';
+import FileInfo from './shared/FileInfo.vue';
 
 import { usePreviewSession } from './usePreviewSession';
 

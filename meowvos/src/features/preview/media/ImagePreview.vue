@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
-import PreviewToolbar from './PreviewToolbar.vue';
+import PreviewToolbar from '../shared/PreviewToolbar.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { playableGif } from '@/core/files/preview';
 import { defaultT as t } from '@/i18n';

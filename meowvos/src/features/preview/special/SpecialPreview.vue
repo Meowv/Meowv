@@ -3,10 +3,10 @@ import { nextTick, onMounted, onBeforeUnmount, shallowRef, ref } from 'vue';
 import type { LegacyFormat } from '@/domain/fileFormats';
 import { defaultT as t } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
-import OfficePreview from './OfficePreview.vue';
-import type { OfficePart } from './office';
+import OfficePreview from '../office/OfficePreview.vue';
+import type { OfficePart } from '../office/office';
 import { runTask } from './specialTask';
-import PreviewFallback from './PreviewFallback.vue';
+import PreviewFallback from '../shared/PreviewFallback.vue';
 
 const props = defineProps<{ file: File; formatId: LegacyFormat; foreground: boolean }>();
 const emit = defineEmits<{ ready: [] }>();

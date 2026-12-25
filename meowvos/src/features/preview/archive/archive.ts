@@ -1,6 +1,6 @@
 import type { Entry, FileEntry, ZipReader } from '@zip.js/zip.js';
 import { safeName } from '@/core/files/browser';
-import { displayName } from './presentation';
+import { displayName } from '../shared/presentation';
 
 const maxSize = 32 * 1024 ** 2;
 export interface LocalEntry {

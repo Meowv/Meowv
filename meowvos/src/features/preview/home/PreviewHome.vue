@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { escapeSearch } from './keyboard';
+import { escapeSearch } from '../shared/keyboard';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PreviewWindowFiles, RecentFileItem } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
-import FileBadge from './FileBadge.vue';
-import { displayName, fileSize } from './presentation';
+import FileBadge from '../shared/FileBadge.vue';
+import { displayName, fileSize } from '../shared/presentation';
 
 const props = defineProps<{ files: PreviewWindowFiles; foreground: boolean }>();
 const grid = useLocalPreference('preview-grid', true, (v) => typeof v === 'boolean');
