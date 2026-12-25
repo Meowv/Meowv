@@ -12,29 +12,7 @@ export default defineConfig({
     tailwindcss(),
     wallpaperCatalog(),
     {
-      name: 'preview-decoder-notices',
-      apply: 'build',
-      generateBundle() {
-        for (const path of [
-          'libheif-js/libheif-wasm',
-          'tiff',
-          'cfb',
-          'sql.js',
-          '@lingo-reader/mobi-parser',
-        ]) {
-          this.emitFile({
-            type: 'asset',
-            fileName:
-              'assets/licenses/' +
-              (path.startsWith('@') ? path.split('/')[1] : path.split('/')[0]) +
-              '.txt',
-            source: readFileSync(new URL('./node_modules/' + path + '/LICENSE', import.meta.url)),
-          });
-        }
-      },
-    },
-    {
-      name: 'tool-assets',
+      name: 'hanzi-stroke-assets',
       apply: 'build',
       generateBundle() {
         const data = new URL('./node_modules/hanzi-writer-data/', import.meta.url);
@@ -46,27 +24,6 @@ export default defineConfig({
             source: readFileSync(new URL(name, data)),
           });
         }
-        for (const file of [
-          'hanzi-writer-data/ARPHICPL.TXT',
-          'pdf-lib/LICENSE.md',
-          'qrcode/license',
-          'jsqr/LICENSE',
-          'lossless-json/LICENSE.md',
-          'opencc-js/LICENSE',
-          'pinyin-pro/LICENSE',
-        ]) {
-          this.emitFile({
-            type: 'asset',
-            fileName: 'assets/licenses/' + file.split('/')[0] + '.txt',
-            source: readFileSync(new URL('./node_modules/' + file, import.meta.url)),
-          });
-        }
-        this.emitFile({
-          type: 'asset',
-          fileName: 'assets/licenses/cubing.txt',
-          source:
-            'cubing.js (MPL-2.0) · https://github.com/cubing/cubing.js · https://mozilla.org/MPL/2.0/',
-        });
       },
     },
     {
