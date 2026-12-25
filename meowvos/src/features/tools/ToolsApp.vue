@@ -436,7 +436,7 @@ useWindowCommands(
                   "
                   @click="toggleFav(row.tool.id)"
                 >
-                  <UiIcon name="star" :size="15" />
+                  <UiIcon :name="isFavorite(row.tool.id) ? 'star-filled' : 'star'" :size="15" />
                 </button>
               </div>
             </div>
@@ -496,7 +496,7 @@ useWindowCommands(
                       "
                       @click="toggleFav(tool.id)"
                     >
-                      <UiIcon name="star" :size="15" />
+                      <UiIcon :name="isFavorite(tool.id) ? 'star-filled' : 'star'" :size="15" />
                     </button>
                   </div>
                 </div>
@@ -544,7 +544,7 @@ useWindowCommands(
                     "
                     @click="toggleFav(tool.id)"
                   >
-                    <UiIcon name="star" :size="15" />
+                    <UiIcon :name="isFavorite(tool.id) ? 'star-filled' : 'star'" :size="15" />
                   </button>
                 </div>
               </div>
@@ -590,7 +590,7 @@ useWindowCommands(
                   "
                   @click="toggleFav(current.tool.id)"
                 >
-                  <UiIcon name="star" :size="16" />
+                  <UiIcon :name="isFavorite(current.tool.id) ? 'star-filled' : 'star'" :size="16" />
                 </button>
               </div>
             </header>
