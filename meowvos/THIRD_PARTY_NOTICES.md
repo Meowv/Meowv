@@ -14,6 +14,7 @@
 | `highlight.js`              | BSD-3-Clause          | https://github.com/highlightjs/highlight.js      |
 | `hls.js`                    | Apache-2.0            | https://github.com/video-dev/hls.js              |
 | `ical.js`                   | MPL-2.0               | https://github.com/kewisch/ical.js               |
+| `js-yaml`                   | MIT                   | https://github.com/nodeca/js-yaml                |
 | `jsqr`                      | Apache-2.0            | https://github.com/cozmo/jsQR                    |
 | `libarchive-wasm`           | MIT                   | https://github.com/ofk/libarchive-wasm           |
 | `libheif-js`                | LGPL-3.0              | https://github.com/catdad-experiments/libheif-js |
@@ -30,6 +31,7 @@
 | `tiff`                      | MIT                   | https://github.com/image-js/tiff                 |
 | `vue`                       | MIT                   | https://github.com/vuejs/core                    |
 | `vue-router`                | MIT                   | https://github.com/vuejs/router                  |
+| Unicode 字符名称与码点数据（特殊符号工具） | Unicode License v3 | https://www.unicode.org/license.txt |
 
 许可证原文：
 
@@ -39,3 +41,4 @@
 - [ISC License](https://opensource.org/license/isc-license-txt)
 - [MIT License](https://opensource.org/license/mit)
 - [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/)
+- [Unicode License v3](https://www.unicode.org/license.txt)（特殊符号数据中的 Unicode 字符名称与码点）

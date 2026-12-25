@@ -20,7 +20,7 @@ import FileInfo from './shared/FileInfo.vue';
 import { usePreviewSession } from './usePreviewSession';
 
 const props = defineProps<{
-  edit?: (file: File, target: 'image' | 'pdf') => void;
+  edit?: (file: File, target: 'image' | 'pdf' | 'json' | 'encoding-converter') => void;
   files: PreviewWindowFiles;
   isForeground: () => boolean;
 }>();
@@ -343,12 +343,16 @@ onBeforeUnmount(() => {
   frame?.removeEventListener('keydown', onKey);
 });
 
-const editable = computed(() =>
+const editable = computed((): 'pdf' | 'image' | 'json' | 'encoding-converter' | undefined =>
   view.value?.kind === 'pdf'
     ? 'pdf'
     : image.value && /^image\/(jpeg|png|webp|avif|bmp|gif)$/.test(file.value?.type ?? '')
       ? 'image'
-      : undefined,
+      : view.value?.kind === 'plain-text'
+        ? /\.jsonc?$/i.test(file.value?.name ?? '')
+          ? 'json'
+          : 'encoding-converter'
+        : undefined,
 );
 const inWindow = useWindowCommands(
   (): WindowCommand[] => [
@@ -365,7 +369,13 @@ const inWindow = useWindowCommands(
           {
             id: 'file.edit-tools',
             section: 'file',
-            label: t(editable.value === 'pdf' ? 'tools.editPdf' : 'tools.editImage'),
+            label: t(
+              editable.value === 'pdf'
+                ? 'tools.editPdf'
+                : editable.value === 'image'
+                  ? 'tools.editImage'
+                  : 'tools.editText',
+            ),
             icon: 'wrench',
             invoke: () => {
               if (file.value && editable.value) props.edit?.(file.value, editable.value);

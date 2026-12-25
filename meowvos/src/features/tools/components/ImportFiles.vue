@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-defineProps<{ accept: string; label: string; multiple?: boolean; disabled?: boolean }>();
+withDefaults(
+  defineProps<{
+    accept: string;
+    label: string;
+    multiple?: boolean;
+    disabled?: boolean;
+    primary?: boolean;
+  }>(),
+  { primary: true },
+);
 const emit = defineEmits<{ files: [File[]] }>();
 const picker = ref<HTMLInputElement>();
 function select(files?: FileList | null) {
@@ -18,7 +27,7 @@ function select(files?: FileList | null) {
     @change="select(picker?.files)"
   />
   <button
-    class="primary"
+    :class="{ primary }"
     :disabled="disabled"
     title="点击选择，或拖放、粘贴文件到这里"
     @click="picker?.click()"

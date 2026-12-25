@@ -1,4 +1,4 @@
-import { editInTools } from '@/features/tools';
+import { editInTools, type DeliveryTarget } from '@/features/tools';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 
@@ -23,7 +23,7 @@ export const previewFeature: FeatureApp = {
         props: {
           files,
           isForeground,
-          edit: (file: File, target: 'image' | 'pdf') => editInTools(windows, file, target),
+          edit: (file: File, target: DeliveryTarget) => editInTools(windows, file, target),
         },
       }),
     },

@@ -1,72 +1,411 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { canvas } from '../../shared/files';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { canvas, download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
+import { useCopy } from '../../shared/useCopy';
+
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string> }>();
-const emit = defineEmits<{ dirty: [boolean] }>();
+const props = defineProps<{
+  draft: Record<string, string>;
+  action?: string;
+  active?: boolean;
+  incoming?: File;
+}>();
+const emit = defineEmits<{ dirty: [boolean]; received: [boolean] }>();
 const d = props.draft;
+d.tab ??= 'generate';
+d.text ??= '';
 d.level ??= 'M';
-const status = ref('');
-async function generate() {
+d.size ??= '512';
+d.margin ??= '4';
+d.format ??= 'png';
+d.scanResult ??= '';
+
+const svgText = ref(''),
+  status = ref(''),
+  genError = ref(''),
+  scanning = ref(false),
+  previewUrl = ref(''),
+  dragging = ref(false),
+  busy = ref(false);
+const { copy, status: copyStatus, fallback } = useCopy();
+
+const levels = [
+  { value: 'L', label: 'L · 约 7% 容错' },
+  { value: 'M', label: 'M · 约 15% 容错' },
+  { value: 'Q', label: 'Q · 约 25% 容错' },
+  { value: 'H', label: 'H · 约 30% 容错' },
+];
+const sizes = ['256', '512', '1024'];
+
+watch(
+  () => props.action,
+  (action) => {
+    if (!action) return;
+    if (action.includes('识别')) d.tab = 'scan';
+    else if (action.includes('生成')) d.tab = 'generate';
+  },
+  { immediate: true },
+);
+
+let requestId = 0,
+  timer: ReturnType<typeof setTimeout> | undefined;
+
+async function regenerate() {
+  const id = ++requestId;
+  const text = d.text;
+  if (!text) {
+    d.src = '';
+    svgText.value = '';
+    genError.value = '';
+    return;
+  }
   try {
-    d.src = await (
-      await import('qrcode')
-    ).toDataURL(d.text, { errorCorrectionLevel: d.level, width: 640 });
-    status.value = '';
+    const qrcode = await import('qrcode');
+    const options = {
+      errorCorrectionLevel: d.level,
+      width: Number(d.size) || 512,
+      margin: Number(d.margin) || 4,
+    };
+    const [png, svg] = await Promise.all([
+      qrcode.toDataURL(text, options),
+      qrcode.toString(text, { ...options, type: 'svg' }),
+    ]);
+    if (id !== requestId) return;
+    d.src = png;
+    svgText.value = svg;
+    genError.value = '';
   } catch {
-    status.value = '无法生成，请缩短内容';
+    if (id !== requestId) return;
+    d.src = '';
+    svgText.value = '';
+    genError.value = '内容超出当前纠错级别容量，请缩短文本或降低纠错级别';
   }
 }
-async function read([file]: File[]) {
-  if (!file) return;
+
+watch(
+  () => [d.text, d.level, d.size, d.margin],
+  () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void regenerate(), 150);
+    emit('dirty', !!d.text || !!d.scanResult);
+  },
+  { immediate: true },
+);
+
+function downloadPng() {
+  if (!d.src) return;
+  const a = document.createElement('a');
+  a.href = d.src;
+  a.download = `qrcode-${d.size || '512'}.png`;
+  a.click();
+}
+function downloadSvg() {
+  if (!svgText.value) return;
+  download(
+    new Blob([svgText.value], { type: 'image/svg+xml;charset=utf-8' }),
+    `qrcode-${d.level}.svg`,
+  );
+}
+function saveCurrent() {
+  if (d.format === 'svg' && svgText.value) downloadSvg();
+  else downloadPng();
+}
+
+function setPreview(file: File) {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
+  previewUrl.value = URL.createObjectURL(file);
+}
+
+async function decodeFile(file: File) {
+  if (file.size > 50 * 1024 ** 2) throw new Error('图片大小超过 50 MiB 上限');
+  if (
+    !/\.(png|jpe?g|webp|gif)$/i.test(file.name) &&
+    !/^image\/(png|jpeg|webp|gif)$/.test(file.type)
+  ) {
+    throw new Error('请使用清晰的 PNG、JPEG、WebP 或 GIF 图片');
+  }
+  const bitmap = await createImageBitmap(file);
   try {
-    if (file.size > 16 * 1024 ** 2 || !/^image\/(jpeg|webp|png)$/.test(file.type)) throw Error();
-    const b = await createImageBitmap(file);
-    try {
-      const ctx = canvas(b.width, b.height);
-      ctx.drawImage(b, 0, 0);
-      const result = (await import('jsqr')).default(
-        ctx.getImageData(0, 0, b.width, b.height).data,
-        b.width,
-        b.height,
-      );
-      if (!result) throw Error();
-      d.text = result.data;
-      d.src = '';
-      emit('dirty', true);
-      status.value = '已识别';
-    } finally {
-      b.close();
+    if (bitmap.width * bitmap.height > 50_000_000) {
+      throw new Error('图片像素超过 5000 万上限，请缩小后再试');
     }
-  } catch {
-    status.value = '未识别到二维码，请使用清晰的 PNG、WebP 或 JPEG';
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale)),
+      h = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas(w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const jsQR = (await import('jsqr')).default;
+    const result = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, {
+      inversionAttempts: 'attemptBoth',
+    });
+    if (!result) throw new Error('未识别到二维码，请换用更清晰或正面对准的截图');
+    return result.data;
+  } finally {
+    bitmap.close();
   }
 }
+
+async function read(files: File[]) {
+  const file = files[0];
+  if (!file || scanning.value) return;
+  scanning.value = true;
+  busy.value = true;
+  status.value = '正在识别…';
+  try {
+    const data = await decodeFile(file);
+    d.scanResult = data;
+    setPreview(file);
+    status.value = '识别成功';
+    emit('dirty', true);
+  } catch (error) {
+    status.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    scanning.value = false;
+    busy.value = false;
+  }
+}
+
+function useResult() {
+  if (!d.scanResult) return;
+  d.text = d.scanResult;
+  d.tab = 'generate';
+  void regenerate();
+}
+
+function onPaste(e: ClipboardEvent) {
+  const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+  if (files.length && d.tab === 'scan') {
+    e.preventDefault();
+    void read(files);
+  }
+}
+function globalPaste(e: ClipboardEvent) {
+  if (!props.active || d.tab !== 'scan') return;
+  const target = e.target as HTMLElement | null;
+  if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+  onPaste(e);
+}
+watch(
+  () => props.incoming,
+  async (file) => {
+    if (!file) return;
+    d.tab = 'scan';
+    const before = d.scanResult;
+    await read([file]);
+    emit('received', d.scanResult !== before || !!d.scanResult);
+  },
+  { immediate: true },
+);
+onMounted(() => window.addEventListener('paste', globalPaste));
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  requestId++;
+  window.removeEventListener('paste', globalPaste);
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
+});
 </script>
+
 <template>
-  <div class="bar">
-    <label
-      >纠错<select v-model="d.level">
-        <option v-for="level in ['L', 'M', 'Q', 'H']" :key="level">{{ level }}</option>
-      </select></label
-    ><button class="primary" :disabled="!d.text" @click="generate">生成</button
-    ><ImportFiles label="识别图片" accept="image/*" @files="read" /><a
-      v-if="d.src"
-      :href="d.src"
-      download="qr.png"
-      >保存 PNG</a
-    >{{ status }}
+  <div class="bar" style="justify-content: space-between">
+    <div class="seg" role="group" aria-label="二维码模式">
+      <button type="button" :aria-pressed="d.tab === 'generate'" @click="d.tab = 'generate'">
+        生成二维码
+      </button>
+      <button type="button" :aria-pressed="d.tab === 'scan'" @click="d.tab = 'scan'">
+        识别二维码
+      </button>
+    </div>
+    <span v-if="copyStatus" role="status" class="hint">{{ copyStatus }}</span>
   </div>
-  <div class="columns">
-    <textarea
-      v-model="d.text"
-      placeholder="输入内容，或粘贴二维码图片"
-      @input="
-        d.src = '';
-        emit('dirty', true);
-      "
-      @paste="read(Array.from($event.clipboardData?.files ?? []))"
-    /><img v-if="d.src" :src="d.src" style="max-height: 280px; margin: auto" alt="二维码" />
-  </div>
+
+  <template v-if="d.tab === 'generate'">
+    <div class="columns qr-columns">
+      <section class="tool-card text-area-card">
+        <div class="tool-card-head">
+          <span>二维码内容</span>
+          <small class="hint">{{ Array.from(d.text).length }} 字</small>
+        </div>
+        <textarea v-model="d.text" placeholder="输入文本、链接或任意内容，自动实时生成…" />
+        <div class="qr-options">
+          <label>
+            纠错级别
+            <select v-model="d.level" aria-label="纠错级别">
+              <option v-for="level in levels" :key="level.value" :value="level.value">
+                {{ level.label }}
+              </option>
+            </select>
+          </label>
+          <label>
+            PNG 尺寸
+            <select v-model="d.size" aria-label="PNG 尺寸">
+              <option v-for="s in sizes" :key="s" :value="s">{{ s }} × {{ s }} px</option>
+            </select>
+          </label>
+          <label>
+            静区边距
+            <select v-model="d.margin" aria-label="静区边距">
+              <option value="2">窄（2 模块）</option>
+              <option value="4">标准（4 模块）</option>
+              <option value="8">宽（8 模块）</option>
+            </select>
+          </label>
+          <label>
+            导出格式
+            <select v-model="d.format" aria-label="导出格式">
+              <option value="png">PNG 位图</option>
+              <option value="svg">SVG 矢量（适合印刷）</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="tool-card qr-preview-card">
+        <div class="tool-card-head">
+          <span>实时预览</span>
+          <div class="bar">
+            <button type="button" :disabled="!d.src" @click="downloadPng">下载 PNG</button>
+            <button type="button" class="primary" :disabled="!svgText" @click="downloadSvg">
+              下载 SVG
+            </button>
+          </div>
+        </div>
+        <div class="qr-canvas-box">
+          <img v-if="d.src" :src="d.src" :alt="'二维码预览'" class="qr-image" />
+          <span v-else class="hint">{{ genError || '输入内容后自动生成二维码' }}</span>
+        </div>
+        <small class="hint">{{ d.size }} px · 纠错 {{ d.level }} · 本地生成，不上传内容</small>
+      </section>
+    </div>
+  </template>
+
+  <template v-else>
+    <div class="columns qr-columns">
+      <section
+        class="tool-card drop-zone"
+        :class="{ dragging }"
+        tabindex="0"
+        aria-label="二维码图片投放区"
+        @dragover.prevent="dragging = true"
+        @dragleave="dragging = false"
+        @drop.prevent="
+          dragging = false;
+          read(Array.from($event.dataTransfer?.files ?? []));
+        "
+        @paste="onPaste"
+      >
+        <div class="drop-zone-head">
+          <ImportFiles
+            label="选择二维码图片"
+            accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
+            :disabled="busy"
+            @files="read"
+          />
+          <small class="hint">或拖拽图片到此，也可直接按 ⌘/Ctrl + V 粘贴截图</small>
+        </div>
+        <div class="scan-preview">
+          <img v-if="previewUrl" :src="previewUrl" alt="待识别的二维码图片" />
+          <span v-else class="hint">支持反色二维码（黑底白码）与超大图自动缩放</span>
+        </div>
+        <small class="hint">单张限 50 MiB / 5000 万像素 · 仅在本机解码</small>
+      </section>
+
+      <section class="tool-card text-area-card">
+        <div class="tool-card-head">
+          <span>识别结果</span>
+          <div class="bar">
+            <button type="button" :disabled="!d.scanResult" @click="copy(d.scanResult)">
+              {{ copyStatus === '已复制' ? '✓ 已复制' : '复制' }}
+            </button>
+            <button type="button" class="primary" :disabled="!d.scanResult" @click="useResult">
+              以此生成二维码
+            </button>
+          </div>
+        </div>
+        <textarea
+          readonly
+          :value="d.scanResult"
+          placeholder="识别到的内容显示在这里，不会覆盖其他草稿"
+        />
+        <small v-if="status" :role="status === '识别成功' ? 'status' : 'status'" class="hint">{{
+          status
+        }}</small>
+      </section>
+    </div>
+  </template>
+
+  <input
+    v-if="fallback"
+    readonly
+    :value="fallback"
+    aria-label="手动复制识别结果"
+    @focus="($event.target as HTMLInputElement).select()"
+  />
+
+  <footer v-if="d.tab === 'generate'" class="tool-statusbar">
+    <span v-if="genError" role="alert">{{ genError }}</span>
+    <span v-else class="hint">参数变化自动重绘 · 所见即所得，保存的就是当前预览</span>
+  </footer>
 </template>
+
+<style scoped>
+.qr-columns {
+  min-height: 240px;
+}
+.qr-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.qr-options label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.qr-preview-card {
+  align-items: stretch;
+}
+.qr-canvas-box {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 200px;
+  padding: 14px;
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  border: 1px solid var(--meowv-os-divider);
+}
+.qr-image {
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+.drop-zone {
+  justify-content: space-between;
+}
+.drop-zone.dragging {
+  border-color: var(--accent);
+  background: var(--meowv-os-selected);
+}
+.drop-zone-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.scan-preview {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 140px;
+  border-radius: var(--radius-control);
+  background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0/16px 16px;
+  overflow: hidden;
+}
+.scan-preview img {
+  max-height: 260px;
+}
+</style>

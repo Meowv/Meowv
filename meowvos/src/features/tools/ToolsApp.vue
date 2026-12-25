@@ -48,6 +48,7 @@ const heavy = shallowRef<Session>(),
   pending = shallowRef<Session>(),
   switching = shallowRef<{ tool: Tool; action: string; file?: File }>(),
   incoming = shallowRef<File>();
+const incomingTarget = ref('');
 const drafts = reactive<Record<string, Record<string, string>>>({});
 const dirty = reactive(new Set<string>());
 const front = computed(() => props.visible && (props.isForeground?.() ?? true));
@@ -197,6 +198,12 @@ function received(success: boolean) {
   }
   pending.value = undefined;
 }
+const textTargets = new Set([
+  'json',
+  'text-json-diff',
+  'encoding-converter',
+  'simplified-traditional-converter',
+]);
 watch(
   () => props.inbox?.value,
   (delivery) => {
@@ -204,11 +211,31 @@ watch(
     props.inbox.value = undefined;
     const tool = catalog.find((item) => item.id === delivery.target);
     if (!tool) return;
+    if (textTargets.has(tool.id)) {
+      void deliverText(tool, delivery.file);
+      return;
+    }
     if (heavy.value?.tool === tool && !confirm('追加到现有工作区？')) return;
-    void open(tool, '', delivery.file);
+    void open(tool, delivery.target === 'qr-code' ? '二维码识别' : '', delivery.file);
   },
   { immediate: true },
 );
+async function deliverText(tool: Tool, file: File) {
+  if (file.size > 4 * 1024 ** 2) {
+    error.value = '文本文件超过 4 MiB 上限';
+    return;
+  }
+  try {
+    const text = await file.text();
+    const draft = (drafts[tool.id] ??= {});
+    if (draft.text && !confirm(`当前「${tool.title}」草稿非空，替换为文件内容？`)) return;
+    draft.text = text;
+    error.value = '';
+    await open(tool);
+  } catch {
+    error.value = '读取投递文件失败';
+  }
+}
 async function handoff(file: File) {
   if (!confirm('将生成的 PDF 交给 PDF 工具后会释放图片工作区，继续吗？')) return;
   if (loading.value || pending.value) return;
@@ -218,6 +245,7 @@ async function handoff(file: File) {
   try {
     const view = (await tool.load()).default;
     drafts.pdf ??= {};
+    incomingTarget.value = 'pdf';
     incoming.value = file;
     pending.value = { tool, view, action: '' };
   } catch {
@@ -239,7 +267,10 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
     const view = (await tool.load()).default;
     drafts[tool.id] ??= {};
     if (tool.heavy && previous && previous !== tool.id) dirty.delete(previous);
-    if (tool.heavy) incoming.value = file;
+    if (file) {
+      incomingTarget.value = tool.id;
+      incoming.value = file;
+    }
     const target = tool.heavy ? heavy : light;
     if (tool.heavy) light.value = undefined;
     target.value = { tool, view, action };
@@ -574,7 +605,7 @@ useWindowCommands(
                   :is="s.view"
                   :id="s.tool.id"
                   :draft="drafts[s.tool.id]"
-                  :incoming="s === pending || (!pending && s === heavy) ? incoming : undefined"
+                  :incoming="incomingTarget === s.tool.id ? incoming : undefined"
                   :action="s.action"
                   :shown="showingTool && !switching && active === s.tool.id"
                   :active="front && showingTool && !switching && active === s.tool.id"

@@ -436,3 +436,165 @@
     width: 74px;
   }
 }
+
+/* 设置风圆角分组卡、分段控件与底部状态栏 */
+.toolbox .tool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: var(--radius-card);
+  background: var(--meowv-os-tile);
+}
+.toolbox .tool-card > .bar,
+.toolbox .tool-card fieldset.bar {
+  margin: 0;
+}
+.toolbox .tool-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-label-size);
+  font-weight: var(--font-weight-semibold);
+}
+.toolbox .tool-card-head small {
+  font-weight: normal;
+}
+.toolbox .tool-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.toolbox .tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding-block: 3px;
+}
+.toolbox .tool-row > .grow {
+  flex: 1;
+  min-width: 120px;
+}
+.toolbox .seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: color-mix(in srgb, var(--field) 88%, var(--text) 4%);
+}
+.toolbox .seg button {
+  border-radius: var(--radius-control-compact) !important;
+  background: transparent !important;
+  padding: 4px 10px;
+  font-size: var(--text-label-size);
+}
+.toolbox .seg button[aria-pressed='true'] {
+  background: var(--meowv-os-selected) !important;
+  color: var(--accent) !important;
+  font-weight: var(--font-weight-semibold);
+  box-shadow: 0 1px 2px #0001;
+}
+.toolbox .op-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+.toolbox .op-pills button {
+  padding: 5px 11px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 999px;
+  background: var(--meowv-os-tile) !important;
+  font-size: var(--text-label-size);
+}
+.toolbox .op-pills button[aria-pressed='true'] {
+  background: var(--meowv-os-selected) !important;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent) !important;
+  font-weight: var(--font-weight-semibold);
+}
+.toolbox .op-grid-9 {
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  gap: 4px;
+}
+.toolbox .op-grid-9 button {
+  width: 28px;
+  height: 28px;
+  padding: 0 !important;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 6px !important;
+  background: var(--field) !important;
+}
+.toolbox .op-grid-9 button[aria-pressed='true'] {
+  background: var(--meowv-os-selected) !important;
+  border-color: var(--accent);
+  color: var(--accent) !important;
+}
+.toolbox .tool-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex: none;
+  min-height: 26px;
+  padding-top: 6px;
+  border-top: 1px solid var(--meowv-os-divider);
+  color: var(--text-secondary);
+  font-size: var(--text-caption-size);
+}
+.toolbox .mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.toolbox .tool-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+  overflow: auto;
+}
+.toolbox .text-area-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.toolbox .text-area-card textarea {
+  flex: 1;
+  min-height: 120px;
+  border: 0;
+  background: transparent;
+  resize: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.toolbox .text-area-card textarea:focus {
+  outline: none;
+}
+.toolbox .drop-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
+.toolbox .work-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 290px);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+@container (max-width: 720px) {
+  .toolbox .work-grid {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+}
