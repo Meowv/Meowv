@@ -145,7 +145,6 @@ it('explains entries that need reselection and shows grid times', async () => {
   expect(view.find('.label small').text()).toBe('需重新选择本地文件');
   expect(view.text()).not.toContain('可拖入多个文件');
   expect(view.findAll('.tiles time')).toHaveLength(2);
-  expect(view.emitted('recentCountChange')?.at(-1)).toEqual([2]);
   view.unmount();
 });
 
@@ -164,7 +163,7 @@ it('formats timestamps with the year only when they are not from the current yea
   view.unmount();
 });
 
-it('removes and clears records from the home page without opening files and supports undo', async () => {
+it('removes a record from the home page without opening files and supports undo', async () => {
   const { files, recentFiles } = setup();
   const view = mount(PreviewHome, { props: { files, foreground: true } });
   await flushPromises();
@@ -172,16 +171,13 @@ it('removes and clears records from the home page without opening files and supp
   await view.findAll('li .remove')[1]!.trigger('click');
   await flushPromises();
   expect(recentFiles.remove).toHaveBeenCalledWith('two', expect.any(Function));
+  expect(recentFiles.clear).not.toHaveBeenCalled();
   expect(recentFiles.open).not.toHaveBeenCalled();
   expect(files.pick).not.toHaveBeenCalled();
 
-  await (view.vm as unknown as { clearRecent: () => Promise<void> }).clearRecent();
-  await flushPromises();
-  expect(recentFiles.clear).toHaveBeenCalledTimes(1);
-
   const toastMock = vi.mocked(showToast);
-  expect(toastMock).toHaveBeenCalledTimes(2);
-  const undoRun = toastMock.mock.calls[1]![1]?.action?.run;
+  expect(toastMock).toHaveBeenCalledTimes(1);
+  const undoRun = toastMock.mock.calls[0]![1]?.action?.run;
   expect(undoRun).toBeTypeOf('function');
   const listCalls = recentFiles.list.mock.calls.length;
   undoRun!();

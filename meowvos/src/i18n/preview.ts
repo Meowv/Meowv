@@ -44,7 +44,6 @@ export const preview = {
   'preview.title': '预览',
   'preview.reselect': '重新选择文件…',
   'preview.reselectHint': '需重新选择本地文件',
-  'preview.clearRecent': '清除记录',
   'preview.welcome': '打开文件以预览',
   'preview.dropOpen': '松开以打开',
   'preview.dropReplace': '松开以打开新文件，替换当前批次',
