@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { escapeSearch } from './keyboard';
+import { escapeSearch } from '../shared/keyboard';
 import { ref, computed } from 'vue';
 import { defaultT as t } from '@/i18n';
 const props = defineProps<{ rows: string[][]; name: string }>();

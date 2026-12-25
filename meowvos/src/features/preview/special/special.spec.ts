@@ -5,10 +5,10 @@ import { gzipSync } from 'node:zlib';
 import { utils, write } from 'cfb';
 import init from 'sql.js/dist/sql-wasm-browser.js';
 import { runTask } from './specialTask';
-import { readPacked } from './packed';
+import { readPacked } from '../archive/packed';
 import { sampleTables } from './sqlite';
-import { kindleParagraphs, readKindle } from './kindle';
-import { readLegacy } from './legacyOffice';
+import { kindleParagraphs, readKindle } from '../books/kindle';
+import { readLegacy } from '../office/legacyOffice';
 
 it('quotes identifiers, samples ordinary columns and leaves SQLite read-only', async () => {
   const sql = await init({

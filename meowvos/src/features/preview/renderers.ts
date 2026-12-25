@@ -1,8 +1,8 @@
 import { lazyPreview } from './lazyPreview';
 import { type Component } from 'vue';
-import ImagePreview from './ImagePreview.vue';
-import MediaPreview from './MediaPreview.vue';
-import TextPreview from './TextPreview.vue';
+import ImagePreview from './media/ImagePreview.vue';
+import MediaPreview from './media/MediaPreview.vue';
+import TextPreview from './text/TextPreview.vue';
 import type { usePreviewSession } from './usePreviewSession';
 
 type ContentKind = Exclude<
@@ -13,8 +13,8 @@ export const renderers = {
   bitmap: ImagePreview,
   media: MediaPreview,
   'plain-text': TextPreview,
-  font: lazyPreview(() => import('./FontPreview.vue')),
-  pdf: lazyPreview(() => import('./PdfPreview.vue')),
-  special: lazyPreview(() => import('./SpecialPreview.vue')),
-  archive: lazyPreview(() => import('./ArchivePreview.vue')),
+  font: lazyPreview(() => import('./media/FontPreview.vue')),
+  pdf: lazyPreview(() => import('./pdf/PdfPreview.vue')),
+  special: lazyPreview(() => import('./special/SpecialPreview.vue')),
+  archive: lazyPreview(() => import('./archive/ArchivePreview.vue')),
 } satisfies Record<ContentKind, Component>;

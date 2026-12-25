@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { escapeSearch } from './keyboard';
+import { escapeSearch } from '../shared/keyboard';
 import { nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'pdfjs-dist';
 import type { PDFViewer, EventBus, PDFLinkService } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import { defaultT as t } from '@/i18n';
-import PreviewToolbar from './PreviewToolbar.vue';
+import PreviewToolbar from '../shared/PreviewToolbar.vue';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { drawPdfPage, flattenOutline, printPdf } from './pdfTools';
 

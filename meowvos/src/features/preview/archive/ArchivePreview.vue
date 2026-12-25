@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { runTask } from './specialTask';
+import { runTask } from '../special/specialTask';
 import { isPacked, type ArchiveFormat } from '@/domain/fileFormats';
 import { nextTick, onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import AppContentState from '@/shared/ui/AppContentState.vue';
-import PreviewFallback from './PreviewFallback.vue';
-import OfficePreview from './OfficePreview.vue';
+import PreviewFallback from '../shared/PreviewFallback.vue';
+import OfficePreview from '../office/OfficePreview.vue';
 import ZipBrowser from './ZipBrowser.vue';
-import { readOffice, type OfficePart } from './office';
+import { readOffice, type OfficePart } from '../office/office';
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { defaultT as t } from '@/i18n';
-import ComicPreview from './ComicPreview.vue';
-import { readPublication } from './publication';
+import ComicPreview from '../books/ComicPreview.vue';
+import { readPublication } from '../books/publication';
 import { archiveTree, listEntries, comicPages } from './archive';
 const props = defineProps<{
   file: File;

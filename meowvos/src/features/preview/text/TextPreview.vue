@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { escapeSearch } from './keyboard';
-import { lazyPreview } from './lazyPreview';
+import { escapeSearch } from '../shared/keyboard';
+import { lazyPreview } from '../lazyPreview';
 import { watch, computed, ref, shallowRef, onBeforeUnmount } from 'vue';
 import { searchSegments } from './textSearch';
 import type { PreviewEncoding } from '@/core/files/preview';
@@ -8,7 +8,7 @@ import TreeView from './TreeView.vue';
 import DataTable from './DataTable.vue';
 import { defaultT as t } from '@/i18n';
 import { structuredText } from './structured';
-import PreviewToolbar from './PreviewToolbar.vue';
+import PreviewToolbar from '../shared/PreviewToolbar.vue';
 
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 

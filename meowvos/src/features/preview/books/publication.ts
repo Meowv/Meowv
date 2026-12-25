@@ -1,8 +1,8 @@
 import type { FileEntry } from '@zip.js/zip.js';
 import { publicationMime } from '@/domain/fileFormats';
 import { RASTER_LIMITS, rasterHeader } from '@/core/files/raster';
-import { blockedReason, extractFile } from './archive';
-import type { OfficePart, OfficeRow, OfficeTable, Paragraph } from './office';
+import { blockedReason, extractFile } from '../archive/archive';
+import type { OfficePart, OfficeRow, OfficeTable, Paragraph } from '../office/office';
 
 const elements = (node: Document | Element, tag: string) =>
   Array.from(node.getElementsByTagNameNS('*', tag));

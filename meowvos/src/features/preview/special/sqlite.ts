@@ -1,6 +1,6 @@
 import init, { type Database } from 'sql.js/dist/sql-wasm-browser.js';
 import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
-import type { OfficePart, OfficeTable } from './office';
+import type { OfficePart, OfficeTable } from '../office/office';
 
 function identifier(value: string) {
   if (!value || value.length > 255 || value.includes('\0')) throw new Error();

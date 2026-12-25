@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { escapeSearch } from './keyboard';
+import { escapeSearch } from '../shared/keyboard';
 import { computed, ref, watch, nextTick } from 'vue';
 import { defaultT as t } from '@/i18n';
-import PreviewToolbar from './PreviewToolbar.vue';
+import PreviewToolbar from '../shared/PreviewToolbar.vue';
 import { columnLabel, type OfficePart, type OfficeText, type Paragraph } from './office';
 
 const emit = defineEmits<{ 'image-ready': [] }>();

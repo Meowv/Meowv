@@ -4,7 +4,7 @@ import { effectScope } from 'vue';
 import type { Entry, FileEntry } from '@zip.js/zip.js';
 import { archiveTree, blockedReason, extractFile } from './archive';
 import ZipBrowser from './ZipBrowser.vue';
-import { usePreviewSession } from './usePreviewSession';
+import { usePreviewSession } from '../usePreviewSession';
 
 function file(filename: string, options: Partial<FileEntry> = {}) {
   return {

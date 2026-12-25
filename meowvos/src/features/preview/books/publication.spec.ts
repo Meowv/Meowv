@@ -2,7 +2,7 @@ import { it, expect, vi } from 'vitest';
 import type { FileEntry } from '@zip.js/zip.js';
 import { publicationMime } from '@/domain/fileFormats';
 import { readPublication } from './publication';
-import { comicPages } from './archive';
+import { comicPages } from '../archive/archive';
 
 const signal = new AbortController().signal;
 function file(filename: string, content = 'abc') {

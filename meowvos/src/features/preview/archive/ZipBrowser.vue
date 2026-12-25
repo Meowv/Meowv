@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { escapeSearch } from './keyboard';
+import { escapeSearch } from '../shared/keyboard';
 import { archiveName } from '@/domain/fileFormats';
 import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
 import { saveAs } from '@/core/files/browser';
 import { fileFailure } from '@/domain/file';
-import { fileSize } from './presentation';
+import { fileSize } from '../shared/presentation';
 import { blockedReason, extractFile, type ArchiveNode, type archiveTree } from './archive';
-import FileBadge from './FileBadge.vue';
+import FileBadge from '../shared/FileBadge.vue';
 const props = defineProps<{ tree: ReturnType<typeof archiveTree>; active: boolean }>();
 const emit = defineEmits<{ member: [file: File] }>();
 const folder = ref('');

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import PreviewToolbar from './PreviewToolbar.vue';
+import PreviewToolbar from '../shared/PreviewToolbar.vue';
 import { defaultT as t } from '@/i18n';
 
 const props = defineProps<{

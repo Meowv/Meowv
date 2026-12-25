@@ -1,5 +1,5 @@
 import type { LegacyFormat, PackedFormat } from '@/domain/fileFormats';
-import type { OfficePart } from './office';
+import type { OfficePart } from '../office/office';
 
 export interface PackedItem {
   index: number;

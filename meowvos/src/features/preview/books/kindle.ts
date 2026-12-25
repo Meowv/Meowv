@@ -1,5 +1,5 @@
 import { initKf8File, initMobiFile } from '@lingo-reader/mobi-parser';
-import type { OfficePart, Paragraph } from './office';
+import type { OfficePart, Paragraph } from '../office/office';
 
 // Worker 内仅生成文字段落，不创建 HTML 文档或加载书内引用的资源。
 export function kindleParagraphs(html: string): Paragraph[] {

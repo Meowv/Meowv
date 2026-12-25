@@ -1,6 +1,6 @@
 import { ArchiveReader, libarchiveWasm } from 'libarchive-wasm';
 import wasmUrl from 'libarchive-wasm/dist/libarchive.wasm?url';
-import type { PackedItem, SpecialTask } from './specialTask';
+import type { PackedItem, SpecialTask } from '../special/specialTask';
 
 const maxMember = 32 * 1024 ** 2;
 async function gunzip(file: File, max: number) {
