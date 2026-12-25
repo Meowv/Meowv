@@ -3,21 +3,28 @@ import type { UiIconName } from '@/shared/icons/types';
 import { tools } from '@/i18n/tools';
 import { pdfActions } from './modules/pdf/actions';
 import { imageActions } from './modules/image/actions';
-export const categories = ['全部', '文件', '开发', '语言', '实用', '趣味'];
+
+export type ToolCategoryId = 'file' | 'dev' | 'daily';
+export const categories: readonly { id: ToolCategoryId; labelKey: string }[] = [
+  { id: 'file', labelKey: 'tools.category.file' },
+  { id: 'dev', labelKey: 'tools.category.dev' },
+  { id: 'daily', labelKey: 'tools.category.daily' },
+];
+
 export type Tool = {
   id: string;
-  category: number;
+  category: ToolCategoryId;
   icon: UiIconName;
   aliases: string;
   title: string;
   load: () => Promise<{ default: Component }>;
   actions: readonly string[];
   heavy: boolean;
-  network: boolean;
 };
+
 function tool(
   id: keyof typeof tools,
-  category: number,
+  category: ToolCategoryId,
   icon: UiIconName,
   aliases: string,
   load: Tool['load'],
@@ -32,153 +39,85 @@ function tool(
     aliases,
     load,
     actions,
-    heavy: ['image', 'pdf', 'sqlite', 'cube-solver'].includes(name),
-    network: ['translation', 'prompt-enhancer'].includes(name),
+    heavy: name === 'image' || name === 'pdf',
   };
 }
-export const catalog = [
+
+export const catalog: readonly Tool[] = [
   tool(
     'tools.image',
-    1,
+    'file',
     'image',
-    'tupiangongju tpgj photo png jpeg webp',
+    'tupiangongju tpgj photo png jpeg webp 压缩 裁剪 水印',
     () => import('./modules/image/index.vue'),
     imageActions,
   ),
   tool(
     'tools.pdf',
-    1,
+    'file',
     'file-text',
-    'pdfgongju pdfgj',
+    'pdfgongju pdfgj 合并 拆分 页码',
     () => import('./modules/pdf/index.vue'),
     pdfActions,
   ),
   tool(
     'tools.json',
-    2,
+    'dev',
     'code',
-    'jsonbianjiqi jsonbjq jsonc 格式化',
+    'jsonbianjiqi jsonbjq jsonc 格式化 压缩 注释',
     () => import('./modules/json/index.vue'),
   ),
   tool(
     'tools.text-json-diff',
-    2,
+    'dev',
     'compare',
-    'wenbenduibi wbdb jsonduibi compare',
+    'wenbenduibi wbdb jsonduibi compare 差异 diff',
     () => import('./modules/text-json-diff/index.vue'),
   ),
   tool(
-    'tools.sqlite',
-    2,
-    'database',
-    'sql 数据库 shujuku sjk',
-    () => import('./modules/sqlite/index.vue'),
-  ),
-  tool(
     'tools.encoding-converter',
-    2,
-    'code',
-    'bianmazhuanhuan bmzh base64 url unicode html hex',
+    'dev',
+    'terminal',
+    'bianmazhuanhuan bmzh base64 url unicode html hex 编码 解码',
     () => import('./modules/encoding-converter/index.vue'),
   ),
   tool(
-    'tools.prompt-enhancer',
-    2,
-    'sparkles',
-    'zengqiangtishici zqtsc',
-    () => import('./modules/prompt-enhancer/index.vue'),
-  ),
-  tool(
-    'tools.translation',
-    3,
-    'language',
-    'zhongyingfanyi zyfy translate',
-    () => import('./modules/translation/index.vue'),
-  ),
-  tool(
     'tools.simplified-traditional-converter',
-    3,
+    'daily',
     'writing',
-    'fanjianhuzhuan fjhz 简繁',
+    'fanjianhuzhuan fjhz 简繁 简体 繁体',
     () => import('./modules/simplified-traditional-converter/index.vue'),
   ),
   tool(
-    'tools.chinese-pronunciation',
-    3,
-    'volume',
-    'hanzibiaozhunfayin hzbzfy pinyin 拼音',
-    () => import('./modules/chinese-pronunciation/index.vue'),
-  ),
-  tool(
-    'tools.chinese-stroke-order',
-    3,
-    'brush',
-    'hanzibishun hzbs strokes',
-    () => import('./modules/chinese-stroke-order/index.vue'),
-  ),
-  tool(
     'tools.color-picker',
-    4,
+    'daily',
     'palette',
-    'yansexuanzeqi ysxzq rgb hsl hsv cmyk 取色器',
+    'yansexuanzeqi ysxzq rgb hsl hsv cmyk 取色器 色值',
     () => import('./modules/color-picker/index.vue'),
   ),
   tool(
     'tools.qr-code',
-    4,
+    'daily',
     'qrcode',
-    'erweima ewm qrcode',
+    'erweima ewm qrcode 二维码生成 识别 扫码',
     () => import('./modules/qr-code/index.vue'),
   ),
   tool(
     'tools.special-symbols',
-    4,
+    'daily',
     'type',
-    'teshufuhao tsfh',
+    'teshufuhao tsfh 符号 数学 箭头 标点',
     () => import('./modules/special-symbols/index.vue'),
   ),
-  tool(
-    'tools.keyboard-visualizer',
-    4,
-    'keyboard',
-    'jianpankeshihua jpksh',
-    () => import('./modules/keyboard-visualizer/index.vue'),
-  ),
-  tool(
-    'tools.calculation-paper',
-    4,
-    'calculator',
-    'jisuangaozhi jsgz',
-    () => import('./modules/calculation-paper/index.vue'),
-  ),
-  tool(
-    'tools.answer-book',
-    5,
-    'notebook',
-    'daanzhishu dazs',
-    () => import('./modules/answer-book/index.vue'),
-  ),
-  tool(
-    'tools.cube-solver',
-    5,
-    'cube',
-    'mofanghuanyuan mfhy rubik',
-    () => import('./modules/cube-solver/index.vue'),
-  ),
-  tool(
-    'tools.emoji-match',
-    5,
-    'smile',
-    'biaoqingfuhaoxiaochu bqfhxc',
-    () => import('./modules/emoji-match/index.vue'),
-  ),
 ];
-export function search(query: string, category = 0) {
+
+export function search(query: string, category: ToolCategoryId | 'all' = 'all') {
   const q = query.toLowerCase().replace(/\s/g, '');
   return catalog
     .flatMap((tool) => {
       const row = { tool, action: '', label: tool.title, rank: 0 };
-      if (!q) return !category || tool.category === category ? [row] : [];
+      if (category !== 'all' && tool.category !== category) return [];
+      if (!q) return [row];
       const title = tool.title.toLowerCase().replace(/\s/g, '');
       if (title === q || tool.id === q) return [row];
       const hits = tool.actions.filter((a) => a.toLowerCase().replace(/\s/g, '').includes(q));

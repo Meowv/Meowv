@@ -1,5 +1,7 @@
 import type { FeatureApp } from '@/contracts/feature';
-import { centredRect } from '@/shared/windows/geometry';
+import { centredRect, clampWindowRect } from '@/shared/windows/geometry';
+import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
+import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
 
 import { shallowRef, type ShallowRef } from 'vue';
 import type { WindowGateway } from '@/contracts/windows';
@@ -18,6 +20,7 @@ export function editInTools(windows: WindowGateway, file: File, target: Delivery
   inbox(windows).value = { file, target };
 }
 
+const minimum = { width: 360, height: 340 };
 const guards = new WeakMap<object, () => boolean>();
 export const toolsFeature: FeatureApp = {
   id: 'tools',
@@ -28,8 +31,9 @@ export const toolsFeature: FeatureApp = {
       floating: true,
       desktopApp: true,
       placement: {
-        initialRect: (viewport) => centredRect(750, 490, viewport),
-        minimum: { width: 360, height: 320 },
+        initialRect: (viewport) =>
+          clampWindowRect(centredRect(880, 600, viewport), viewport, minimum),
+        minimum,
         aboveDock: true,
         maximizable: true,
         maximizeToFullscreen: true,
@@ -45,6 +49,15 @@ export const toolsFeature: FeatureApp = {
             guard ? guards.set(windows, guard) : guards.delete(windows),
         },
         beforeClose: () => guards.get(windows)?.() ?? true,
+        titleAction: {
+          component: SidebarAction,
+          props: {
+            state: windowSidebarState('tools'),
+            t,
+            controls: 'tools-app-sidebar',
+          },
+        },
+        titleActionStart: true,
       }),
     },
   ],
