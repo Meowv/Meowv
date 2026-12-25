@@ -31,7 +31,6 @@ export const common = {
   'window.restoreFromDock': '恢复 {title}',
   'window.fullscreen': '全屏',
   'window.restore': '还原窗口',
-  'window.previewBadge': '预览版',
   'common.reload': '重新加载',
   'common.aborted': '已取消本次操作。',
   'common.operationFailed': '操作未完成，请重试。',

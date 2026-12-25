@@ -54,8 +54,6 @@ const props = defineProps<{
   contentSized?: boolean;
   headerStyle?: CSSProperties;
   titleStyle?: CSSProperties;
-  /** 标题旁的状态标记，不随动态标题变化。 */
-  titleBadge?: string;
   /** 外框样式，用于传入窗口级 CSS 变量。 */
   frameStyle?: CSSProperties;
   /** 关闭动画进行中：用退场动画替换入场动画。 */
@@ -98,11 +96,6 @@ const displayedTitle = computed(() =>
   props.customTitle || !props.windowId
     ? props.title
     : (registry?.title(props.windowId) ?? props.title),
-);
-const titleSuffix = computed(() =>
-  props.titleBadge && displayedTitle.value !== props.title
-    ? displayedTitle.value.match(/\.[a-z0-9]{1,12}$/i)?.[0]
-    : undefined,
 );
 function runTitleCommand(id: string) {
   if (props.windowId) registry?.open(props.windowId)?.run(id, 'title');
@@ -408,20 +401,12 @@ onBeforeUnmount(() => {
       >
         <span
           class="desktop-app-title min-w-0 truncate text-center text-(length:--text-control-size) font-semibold"
-          :class="[tintedHeader ? '' : 'text-[var(--text-secondary)]', { flex: titleSuffix }]"
+          :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
           :style="titleStyle"
           :title="displayedTitle"
         >
-          <slot name="title"
-            ><template v-if="titleSuffix"
-              ><span class="truncate">{{ displayedTitle.slice(0, -titleSuffix.length) }}</span
-              ><span class="shrink-0">{{ titleSuffix }}</span></template
-            ><template v-else>{{ displayedTitle }}</template></slot
-          >
+          <slot name="title">{{ displayedTitle }}</slot>
         </span>
-        <span v-if="titleBadge" class="desktop-app-title-badge" data-window-title-badge>{{
-          titleBadge
-        }}</span>
       </div>
 
       <div
@@ -502,18 +487,6 @@ onBeforeUnmount(() => {
 .has-command-title > .col-start-1,
 .has-command-title > .col-start-3 {
   gap: 4px;
-}
-.desktop-app-title-badge {
-  flex: none;
-  padding: 1px 7px;
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--meowv-os-hover);
-  color: var(--text-secondary);
-  font-size: var(--text-micro-size);
-  font-weight: 400;
-  line-height: 1.4;
-  white-space: nowrap;
 }
 
 .stage-window-arranged {

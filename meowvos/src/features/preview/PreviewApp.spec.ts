@@ -2,6 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PreviewSource } from '@/contracts/files';
+import { WINDOW_COMMAND_BIND, type WindowCommandProvider } from '@/shared/windows/commands';
 import ImagePreview from './media/ImagePreview.vue';
 import PreviewApp from './PreviewApp.vue';
 
@@ -515,4 +516,81 @@ it('clears search before closing the inspector and respects IME composition', as
   expect(wrapper.find('.panel.info').exists()).toBe(true);
   await search.trigger('keydown', { key: 'Escape' });
   expect(wrapper.find('.panel.info').exists()).toBe(false);
+});
+
+it('places clear and pick commands in the title bar and keeps the mode switch beside search', async () => {
+  const providers: WindowCommandProvider[] = [];
+  const pick = vi.fn(async () => {});
+  const list = vi
+    .fn()
+    .mockResolvedValueOnce([
+      {
+        id: 'r1',
+        name: 'a.md',
+        size: 10,
+        lastOpenedAt: Date.now(),
+        canReopen: true,
+        appId: 'app-preview',
+      },
+    ])
+    .mockResolvedValue([]);
+  const clear = vi.fn(async () => ({ count: 1, undo: vi.fn(async () => 1) }));
+  const mountPoint = document.createElement('div');
+  document.body.append(mountPoint);
+  const wrapper = mount(PreviewApp, {
+    attachTo: mountPoint,
+    props: {
+      isForeground: () => true,
+      files: {
+        pick,
+        drop: vi.fn(),
+        receive: vi.fn(() => () => {}),
+        recentFiles: { list, clear, open: vi.fn(), remove: vi.fn() },
+      },
+    },
+    global: {
+      provide: {
+        [WINDOW_COMMAND_BIND]: (provider: WindowCommandProvider) => {
+          providers.push(provider);
+          return () => {};
+        },
+      },
+    },
+  });
+  cleanup.push(() => {
+    wrapper.unmount();
+    mountPoint.remove();
+  });
+  await flushPromises();
+
+  const commands = () => {
+    const provider = providers.find((item) =>
+      item.entries().some((entry) => entry.id === 'file.open'),
+    );
+    return provider?.entries() ?? [];
+  };
+  const find = (id: string) => commands().find((entry) => entry.id === id)!;
+  const trailingIds = () =>
+    commands()
+      .filter((entry) => entry.placement === 'trailing')
+      .map((entry) => entry.id);
+
+  expect(trailingIds()).toEqual(['file.clear-recent', 'file.open']);
+  expect(find('file.clear-recent').enabled).toBe(true);
+  expect(find('file.open').icon).toBe('files');
+  expect(find('file.open').label).toBe('打开文件…');
+
+  const modes = wrapper.findAll('.home header .modes button');
+  expect(modes).toHaveLength(2);
+  expect(wrapper.find('.home ul.tiles').exists()).toBe(true);
+  await modes[1]!.trigger('click');
+  expect(wrapper.find('.home ul.tiles').exists()).toBe(false);
+
+  find('file.clear-recent').invoke('title');
+  await flushPromises();
+  expect(clear).toHaveBeenCalledTimes(1);
+  expect(find('file.clear-recent').enabled).toBe(false);
+
+  await find('file.open').invoke('title');
+  expect(pick).toHaveBeenCalledTimes(1);
 });

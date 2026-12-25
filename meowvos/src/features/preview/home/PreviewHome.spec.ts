@@ -2,7 +2,11 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 import { expect, it, vi } from 'vitest';
 import PreviewHome from './PreviewHome.vue';
+import { showToast } from '@/shared/composables/useToast';
 import type { RecentFileItem } from '@/contracts/files';
+
+vi.mock('@/shared/composables/useToast', () => ({ showToast: vi.fn() }));
+
 function setup() {
   const row = {
     id: 'one',
@@ -16,11 +20,12 @@ function setup() {
     row,
     { ...row, id: 'two', name: 'two.pdf', canReopen: false },
   ]);
+  const change = () => ({ count: 1, undo: vi.fn(async () => 1) });
   const recentFiles = {
     list,
     open: vi.fn(async () => 'opened' as const),
-    clear: vi.fn(),
-    remove: vi.fn(),
+    clear: vi.fn(async () => change()),
+    remove: vi.fn(async () => change()),
   };
   const files = { recentFiles, pick: vi.fn(), drop: vi.fn(), receive: vi.fn() };
   return { files, recentFiles, row };
@@ -31,6 +36,7 @@ it('filters metadata without reading files, switches modes and reopens only auth
   await flushPromises();
   expect(view.findAll('.tiles li')).toHaveLength(2);
   expect(view.text()).not.toContain('folder/');
+  expect(view.find('header .meowv-os-primary-button').exists()).toBe(false);
   expect(recentFiles.open).not.toHaveBeenCalled();
   await view.findAll('.modes button')[1]!.trigger('click');
   expect(view.find('.tiles').exists()).toBe(false);
@@ -106,24 +112,80 @@ it('avoids flashing the welcome view and clears empty searches', async () => {
   await flushPromises();
   expect(view.find('.intro').exists()).toBe(false);
   await view.get('input').setValue('missing');
-  await view.get('[role=status] button').trigger('click');
+  await view.get('input').trigger('keydown', { key: 'Escape' });
   expect(view.findAll('li')).toHaveLength(1);
   view.unmount();
 });
 
-it('restores focus to the search field after clearing a no-result filter', async () => {
+it('centers a buttonless no-result hint and clears it with Escape while keeping focus', async () => {
   const { files } = setup();
   const view = mount(PreviewHome, { attachTo: document.body, props: { files, foreground: true } });
   try {
     await flushPromises();
     const search = view.get('input');
     await search.setValue('missing');
-    const clear = view.get('[role=status] button');
-    (clear.element as HTMLButtonElement).focus();
-    await clear.trigger('click');
+    const hint = view.get('.no-results');
+    expect(hint.text()).toBe('没有匹配的文件');
+    expect(hint.find('button').exists()).toBe(false);
+    (search.element as HTMLInputElement).focus();
+    await search.trigger('keydown', { key: 'Escape' });
+    expect((search.element as HTMLInputElement).value).toBe('');
     expect(document.activeElement).toBe(search.element);
     expect(view.findAll('li')).toHaveLength(2);
   } finally {
     view.unmount();
   }
+});
+
+it('explains entries that need reselection and shows grid times', async () => {
+  const { files } = setup();
+  const view = mount(PreviewHome, { props: { files, foreground: true } });
+  await flushPromises();
+  expect(view.findAll('.label small')).toHaveLength(1);
+  expect(view.find('.label small').text()).toBe('需重新选择本地文件');
+  expect(view.text()).not.toContain('可拖入多个文件');
+  expect(view.findAll('.tiles time')).toHaveLength(2);
+  expect(view.emitted('recentCountChange')?.at(-1)).toEqual([2]);
+  view.unmount();
+});
+
+it('formats timestamps with the year only when they are not from the current year', async () => {
+  const { files, recentFiles, row } = setup();
+  const year = new Date().getFullYear();
+  recentFiles.list.mockResolvedValueOnce([
+    { ...row, lastOpenedAt: new Date(year, 1, 3, 4, 5).getTime() },
+    { ...row, id: 'old', lastOpenedAt: new Date(year - 1, 1, 3, 4, 5).getTime() },
+  ]);
+  const view = mount(PreviewHome, { props: { files, foreground: true } });
+  await flushPromises();
+  const times = view.findAll('time');
+  expect(times[0]!.text()).not.toContain(String(year));
+  expect(times[1]!.text()).toContain(String(year - 1));
+  view.unmount();
+});
+
+it('removes and clears records from the home page without opening files and supports undo', async () => {
+  const { files, recentFiles } = setup();
+  const view = mount(PreviewHome, { props: { files, foreground: true } });
+  await flushPromises();
+
+  await view.findAll('li .remove')[1]!.trigger('click');
+  await flushPromises();
+  expect(recentFiles.remove).toHaveBeenCalledWith('two', expect.any(Function));
+  expect(recentFiles.open).not.toHaveBeenCalled();
+  expect(files.pick).not.toHaveBeenCalled();
+
+  await (view.vm as unknown as { clearRecent: () => Promise<void> }).clearRecent();
+  await flushPromises();
+  expect(recentFiles.clear).toHaveBeenCalledTimes(1);
+
+  const toastMock = vi.mocked(showToast);
+  expect(toastMock).toHaveBeenCalledTimes(2);
+  const undoRun = toastMock.mock.calls[1]![1]?.action?.run;
+  expect(undoRun).toBeTypeOf('function');
+  const listCalls = recentFiles.list.mock.calls.length;
+  undoRun!();
+  await flushPromises();
+  expect(recentFiles.list.mock.calls.length).toBeGreaterThan(listCalls);
+  view.unmount();
 });

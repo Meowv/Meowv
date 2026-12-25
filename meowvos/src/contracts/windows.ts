@@ -91,8 +91,6 @@ export interface DockEntry extends DockPin {
 
 export interface WindowView {
   title: string;
-  /** 标题栏的状态标记，与可变化的窗口标题分开显示。 */
-  titleBadge?: string;
   beforeClose?: () => void | boolean | Promise<void | boolean>;
   dock?: { key: string; icon: AppIconName | UiIconName; title: string; showUnpinned?: boolean };
   component: Component;
