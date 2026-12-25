@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
 import { meowvOSApi } from '@/core/api';
 import type { ChatMessage } from '@/core/api/types';
+import { toastItems } from '@/shared/composables/useToast';
 import ChatApp from './ChatApp.vue';
 
 const host = vi.hoisted(() => vi.fn());
@@ -371,7 +372,12 @@ it('双击正文回复，复制正文与编号相互独立，跨日单独分组'
   vi.stubGlobal('navigator', { clipboard: { writeText } });
   cleanups.push(() => vi.unstubAllGlobals());
   await wrapper.get('[aria-label="复制消息"]').trigger('click');
-  await wrapper.get('.message-id').trigger('click');
+  const idButton = wrapper.get('.message-id');
+  expect(idButton.attributes('title')).toBeUndefined();
+  expect(idButton.attributes('aria-label')).toBeUndefined();
+  const toastsBefore = toastItems.value.length;
+  await idButton.trigger('click');
+  expect(toastItems.value.length).toBe(toastsBefore);
   expect(writeText.mock.calls).toEqual([['今天好'], ['1']]);
 });
 
