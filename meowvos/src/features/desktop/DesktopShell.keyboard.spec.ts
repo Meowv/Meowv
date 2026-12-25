@@ -233,7 +233,7 @@ function mountReflowDesktop(items?: DesktopItem[]) {
     ...link(id),
     position: { col: 3 + (index % 2), row: Math.floor(index / 2) },
   }));
-  const { store, wrapper } = mountDesktop([items ?? [widget, ...icons], [...SYSTEM_APPS]]);
+  const { store, wrapper, pinia } = mountDesktop([items ?? [widget, ...icons], [...SYSTEM_APPS]]);
   const page = wrapper.get('[data-page-drop="0"]').element;
   const previousHit = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
   Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => page });
@@ -261,7 +261,7 @@ function mountReflowDesktop(items?: DesktopItem[]) {
       }),
     );
   };
-  return { store, wrapper, dispatch };
+  return { store, wrapper, dispatch, pinia };
 }
 
 let afterReflowTest: (() => void) | undefined;
@@ -352,6 +352,62 @@ it.each([
     await waitFor(() => expect(wrapper.find(`[data-window-id="${source}"]`).exists()).toBe(true));
   },
 );
+
+it('keeps a playing camera widget live when a drag is followed by the trailing click', async () => {
+  const camera: DesktopItem = {
+    id: 'camera',
+    type: 'widget',
+    title: '摄像头',
+    widgetType: 'camera',
+    widgetSize: 'large',
+    position: { col: 0, row: 0 },
+  };
+  const { store, wrapper, dispatch, pinia } = mountReflowDesktop([camera]);
+  useAuthStore(pinia).$patch({ profile: { id: 'test' }, status: 'authenticated' });
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  vi.spyOn(meowvOSApi.camera, 'access').mockResolvedValue({
+    status: 'authorized',
+    authorized: true,
+    serviceAvailable: true,
+  });
+  vi.spyOn(meowvOSApi.camera, 'devices').mockResolvedValue([
+    { deviceFingerprint: '012345abcdef', displayName: '客厅', model: 'test', isOnline: true },
+  ]);
+  const release = vi.fn(async () => {});
+  vi.spyOn(meowvOSApi.camera, 'start').mockResolvedValue({
+    initial: { status: 'ready', audioAvailable: true },
+    release,
+    playlist: '',
+    status: vi.fn(),
+    fastHlsEnabled: false,
+  } as Awaited<ReturnType<typeof meowvOSApi.camera.start>>);
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+
+  const toggle = await waitFor(() => wrapper.get('[data-item-id="camera"] .toggle'));
+  await toggle.trigger('click');
+  const video = await waitFor(() => wrapper.get('[data-item-id="camera"] video'));
+  await video.trigger('playing');
+  await nextTick();
+  expect(wrapper.get('[data-item-id="camera"] .camera-card').classes()).toContain('live');
+
+  dispatch('pointerdown', 0, tile(wrapper, 'camera'));
+  dispatch('pointermove', 3);
+  await waitFor(() => expect(wrapper.find('[data-drag-preview]').exists()).toBe(true));
+  dispatch('pointerup', 3);
+  // 浏览器在 pointerup 后补发 click，命中铺满卡片的打开预览按钮。
+  wrapper.get<HTMLElement>('[data-item-id="camera"] .open-video').element.click();
+  await nextTick();
+  expect(store.layout.pages[0]?.find(({ id }) => id === 'camera')?.position?.col).toBeGreaterThan(
+    0,
+  );
+  expect(wrapper.get('[data-item-id="camera"] .camera-card').classes()).toContain('live');
+  expect(wrapper.get('[data-item-id="camera"] header').text()).toBe('客厅');
+  expect(release).not.toHaveBeenCalled();
+  expect(wrapper.find('[data-window-id="camera"]').exists()).toBe(false);
+});
 
 it('renders the real widget card in the pointer drag preview', async () => {
   const calculator: DesktopItem = {
