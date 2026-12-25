@@ -112,7 +112,7 @@ let observer: ResizeObserver | undefined;
 
 const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
 const fileEntries = computed<MenuEntry[]>(() => [
-  { id: 'pick', label: t('files.pick'), icon: 'files' },
+  { id: 'pick', label: t('files.pick'), icon: 'folder-open' },
   recent.entry.value,
 ]);
 const leftMenu = computed(() => active.value === 'system' || active.value === 'files');
