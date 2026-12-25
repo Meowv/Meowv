@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   IMAGE_EXTENSIONS,
+  archiveName,
+  SQLITE_EXTENSIONS,
   VIDEO_EXTENSIONS,
   AUDIO_EXTENSIONS,
   sourceExtensions,
@@ -22,10 +24,11 @@ const icon = computed(() => {
       !['readme', 'license'].includes(props.name.toLowerCase()))
   )
     return 'code';
-  if (/^(PDF|EPUB|CBZ)$/.test(type)) return 'book-open';
-  if (/^(TSV|CSV|XLSX|ODS)$/.test(type)) return 'table';
+  if (/^(PDF|EPUB|CBZ|MOBI|AZW3)$/.test(type)) return 'book-open';
+  if (SQLITE_EXTENSIONS.some((x) => x === id) || /^(TSV|CSV|XLSX|XLS|ODS)$/.test(type))
+    return 'table';
   if (/^(JSONC?|JSONL|NDJSON|HTML|XML|CSS|SQL|PROPS|TARGETS|SLN)$/.test(type)) return 'code';
-  return type === 'ZIP' ? 'folder' : 'file-text';
+  return archiveName(props.name) ? 'folder' : 'file-text';
 });
 </script>
 <template>

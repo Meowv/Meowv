@@ -1,6 +1,11 @@
 export {};
 
 async function decode(blob: Blob, options: ImageBitmapOptions) {
+  if (blob.type === 'image/vnd.adobe.photoshop') {
+    const { psdPixels } = await import('./psd');
+    const { rgba, width, height } = psdPixels(new Uint8Array(await blob.arrayBuffer()));
+    return createImageBitmap(new ImageData(rgba, width, height));
+  }
   try {
     return await createImageBitmap(blob, options);
   } catch (error) {

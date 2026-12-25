@@ -5,7 +5,13 @@ import type { FileEntry } from '@zip.js/zip.js';
 export type OfficeText = { text: string };
 export type Paragraph = OfficeText & { tag: 'p' | 'h2' | 'h3' | 'h4' | 'li' };
 export type OfficeRow = { index: number; cells: Map<number, OfficeText> };
-export type OfficeTable = { tag: 'table'; rows: OfficeRow[]; columns: number[]; sparse: boolean };
+export type OfficeTable = {
+  labels?: string[];
+  tag: 'table';
+  rows: OfficeRow[];
+  columns: number[];
+  sparse: boolean;
+};
 export type OfficePart = {
   kind: 'docx' | 'xlsx' | 'pptx' | 'epub';
   name: string;

@@ -1,3 +1,5 @@
+import { inspectSpecial } from './special';
+import { psdHeader } from './psd';
 import { tiffHeader } from './tiff';
 import { bitmapHeader, iconFrame } from './windowsImages';
 import {
@@ -19,6 +21,7 @@ import {
   textExtensions,
   documentTypes,
   type ArchiveFormat,
+  type LegacyFormat,
 } from '@/domain/fileFormats';
 import { encodingOf, type TextEncoding } from '../text';
 import { jpegPhotoInfo, type PhotoInfo } from './exif';
@@ -52,6 +55,7 @@ export type PreviewInspection =
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
   | { kind: 'font' }
   | { kind: 'pdf' }
+  | { kind: 'special'; formatId: LegacyFormat }
   | { kind: 'archive'; formatId: ArchiveFormat }
   | { kind: 'text'; encoding: PreviewEncoding }
   | { kind: 'info'; reason: PreviewInfoReason };
@@ -289,7 +293,9 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       ))
   )
     return info('unsafe');
-  if (['doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps'].includes(ext)) return info('officeLegacy');
+  const special = await inspectSpecial(file, ext, mime, signal);
+  if (special) return special;
+  if (['dot', 'xlt', 'pot', 'pps'].includes(ext)) return info('officeLegacy');
   if (['docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'xlsb'].includes(ext))
     return info('officeMacro');
   if (ownKey(fontTypes, ext)) return inspectFont(file, ext, mime, signal);
@@ -334,6 +340,10 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   if (!alias && mime && mime !== 'application/octet-stream') {
     const declared = mime
       .replace(/^image\/(?:pjpeg|jpg)$/, 'image/jpeg')
+      .replace(
+        /^(?:image\/(?:psd|x-photoshop)|application\/photoshop)$/,
+        'image/vnd.adobe.photoshop',
+      )
       .replace(/^image\/vnd\.microsoft\.icon$/, 'image/x-icon')
       .replace(/^image\/x-ms-bmp$/, 'image/bmp')
       .replace(/^audio\/x-flac$/, 'audio/flac')
@@ -396,7 +406,11 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       }
     }
     const header =
-      image === 'image/bmp' ? bitmapHeader(data, file.size) : rasterHeader(image, data);
+      image === 'image/vnd.adobe.photoshop'
+        ? psdHeader(data)
+        : image === 'image/bmp'
+          ? bitmapHeader(data, file.size)
+          : rasterHeader(image, data);
     if (!header) return info('unrecognized');
     if (!withinImageBudget(header.width, header.height)) return info('limit');
     const photo = image === 'image/jpeg' ? jpegPhotoInfo(data) : undefined;

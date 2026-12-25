@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { archiveName } from '@/domain/fileFormats';
 import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
@@ -139,7 +140,7 @@ async function open(node: ArchiveNode, event: MouseEvent, save = false) {
           <span v-else class="spacer"></span>
           <button
             class="item"
-            :disabled="!!node.entry && (busy || !!reason || /\.zip$/i.test(node.name))"
+            :disabled="!!node.entry && (busy || !!reason || archiveName(node.name))"
             :title="node.path"
             @click="open(node, $event)"
           >
@@ -151,7 +152,7 @@ async function open(node: ArchiveNode, event: MouseEvent, save = false) {
                 ><bdi>{{ node.path }}</bdi></small
               >
               <small v-if="reason">{{ t('preview.' + reason) }}</small>
-              <small v-else-if="node.entry && /\.zip$/i.test(node.name)">{{
+              <small v-else-if="node.entry && archiveName(node.name)">{{
                 t('preview.archiveNested')
               }}</small>
             </span>

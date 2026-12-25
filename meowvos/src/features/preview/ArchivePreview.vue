@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { ArchiveFormat } from '@/domain/fileFormats';
+import { runTask } from './specialTask';
+import { isPacked, type ArchiveFormat } from '@/domain/fileFormats';
 import { nextTick, onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import OfficePreview from './OfficePreview.vue';
@@ -26,13 +27,15 @@ const extension = props.formatId;
 function isPublication(kind: ArchiveFormat): kind is 'epub' | 'odt' | 'ods' | 'odp' {
   return kind === 'epub' || kind === 'ods' || kind === 'odt' || kind === 'odp';
 }
-const reader = new ZipReader(
-  new BlobReader(props.file),
-  extension === 'zip' || extension === 'cbz' ? { strictness: 'strict' } : {},
-);
+const reader = isPacked(extension)
+  ? undefined
+  : new ZipReader(
+      new BlobReader(props.file),
+      extension === 'zip' || extension === 'cbz' ? { strictness: 'strict' } : {},
+    );
 onBeforeUnmount(() => {
   controller.abort();
-  void reader.close().catch(() => {});
+  void reader?.close().catch(() => {});
 });
 onMounted(async () => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,7 +46,29 @@ onMounted(async () => {
     }, 15000);
   }
   try {
-    const entries = await listEntries(reader, controller.signal);
+    if (isPacked(extension)) {
+      const file = props.file;
+      const list = await runTask({ kind: 'list', file, format: extension }, controller.signal);
+      tree.value = archiveTree(
+        list.map(({ filename, size, index, directory, encrypted }) => {
+          const base = { filename, externalFileAttributes: 0 };
+          if (directory) return { ...base, directory: true as const };
+          return {
+            ...base,
+            directory: false as const,
+            encrypted,
+            uncompressedSize: size,
+            compressedSize: file.size,
+            read: (signal: AbortSignal) =>
+              runTask({ kind: 'extract', format: extension, file, index }, signal),
+          };
+        }),
+      );
+      await nextTick();
+      if (!controller.signal.aborted) emit('ready');
+      return;
+    }
+    const entries = await listEntries(reader!, controller.signal);
     const files = entries.filter((entry) => !entry.directory);
     if (extension === 'cbz') {
       const list = comicPages(entries);
@@ -63,7 +88,7 @@ onMounted(async () => {
     error.value = t(
       reason instanceof RangeError
         ? 'preview.limit'
-        : extension === 'zip' || extension === 'cbz'
+        : isPacked(extension) || extension === 'zip' || extension === 'cbz'
           ? 'preview.archiveFailed'
           : isPublication(extension)
             ? 'preview.bookFailed'

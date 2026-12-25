@@ -25,6 +25,7 @@ const {
   source,
   currentIndex,
   archive,
+  archiveFormat,
   member,
   openMember,
   backToArchive,
@@ -93,7 +94,9 @@ const panelWidth = computed(() =>
   Math.max(11 * rem.value, Math.min(width.value / 4, 16 * rem.value)),
 );
 const minimum = computed(() =>
-  view.value?.kind === 'pdf' || view.value?.kind === 'archive' ? 560 : 480,
+  view.value?.kind === 'special' || view.value?.kind === 'pdf' || view.value?.kind === 'archive'
+    ? 560
+    : 480,
 );
 const narrow = computed(() => width.value - panelWidth.value < minimum.value);
 const lastPanel = ref<'info' | 'batch'>('info');
@@ -132,6 +135,7 @@ const overlay = computed(() => !!floating.value);
 const image = computed(() => (view.value?.kind === 'bitmap' ? view.value : undefined));
 const imageLimit = computed(() => {
   if (!image.value) return;
+  if (/\.psd$/i.test(name.value)) return t('preview.composite');
   if (/\.hei[cf]$/i.test(name.value)) return t('preview.primaryPhoto');
   if (image.value.animated && !image.value.gif)
     return t(/\.tiff?$/i.test(name.value) ? 'preview.firstTiffPage' : 'preview.firstFrame');
@@ -485,7 +489,7 @@ const inWindow = useWindowCommands(
               :is="renderers.archive"
               :key="archive.id"
               :file="archive.file"
-              format-id="zip"
+              :format-id="archiveFormat"
               :active="!member"
               @ready="markReady(archive)"
               @member="openMember"
@@ -513,9 +517,18 @@ const inWindow = useWindowCommands(
               @action="member ? backToArchive() : open()"
             />
             <component
-              v-else-if="view?.kind === 'archive' || view?.kind === 'pdf' || view?.kind === 'font'"
+              v-else-if="
+                view?.kind === 'special' ||
+                view?.kind === 'archive' ||
+                view?.kind === 'pdf' ||
+                view?.kind === 'font'
+              "
               :is="renderers[view.kind]"
-              v-bind="view.kind === 'archive' ? { formatId: view.formatId, foreground } : {}"
+              v-bind="
+                view.kind === 'special' || view.kind === 'archive'
+                  ? { formatId: view.formatId, foreground }
+                  : {}
+              "
               :key="source.id"
               :file="file"
               @ready="markReady(source)"

@@ -5,7 +5,12 @@ import PreviewToolbar from './PreviewToolbar.vue';
 import { columnLabel, type OfficePart, type OfficeText, type Paragraph } from './office';
 
 const emit = defineEmits<{ 'image-ready': [] }>();
-const props = defineProps<{ parts: OfficePart[]; odf?: boolean }>();
+const props = defineProps<{
+  parts: OfficePart[];
+  odf?: boolean;
+  hint?: string;
+  database?: boolean;
+}>();
 const current = ref(0);
 const part = computed(() => props.parts[current.value]);
 const pictures = ref<string[]>([]);
@@ -101,7 +106,17 @@ function step(delta: number) {
         <select
           class="parts"
           v-model="current"
-          :aria-label="t(book ? 'preview.chapter' : sheet ? 'preview.sheets' : 'preview.slides')"
+          :aria-label="
+            t(
+              database
+                ? 'preview.tables'
+                : book
+                  ? 'preview.chapter'
+                  : sheet
+                    ? 'preview.sheets'
+                    : 'preview.slides',
+            )
+          "
         >
           <option v-for="(title, i) in titles" :key="i" :value="i">{{ title }}</option>
         </select>
@@ -170,7 +185,9 @@ function step(delta: number) {
             <tbody>
               <template v-for="(row, i) in block.rows" :key="i">
                 <tr v-for="[col, cell] in row.cells" :key="col">
-                  <th scope="row">{{ columnLabel(col) }}{{ row.index }}</th>
+                  <th scope="row">
+                    {{ block.labels?.[col - 1] ?? columnLabel(col) }}{{ row.index }}
+                  </th>
                   <td :data-hit="match(cell)">{{ cell.text }}</td>
                 </tr>
               </template>
@@ -180,7 +197,9 @@ function step(delta: number) {
             <thead v-if="sheet">
               <tr>
                 <th>#</th>
-                <th v-for="col in block.columns" :key="col" scope="col">{{ columnLabel(col) }}</th>
+                <th v-for="col in block.columns" :key="col" scope="col">
+                  {{ block.labels?.[col - 1] ?? columnLabel(col) }}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -206,6 +225,7 @@ function step(delta: number) {
     </div>
     <footer>
       {{
+        hint ||
         t(
           book
             ? 'preview.bookHint'
