@@ -267,9 +267,9 @@ watch(
 async function copyMessage(item: ChatMessage, idOnly = false) {
   try {
     await navigator.clipboard.writeText(idOnly ? item.id : item.content);
-    showToast(t(idOnly ? 'chat.copiedId' : 'chat.copied'));
+    if (!idOnly) showToast(t('chat.copied'));
   } catch {
-    showToast(idOnly ? t('chat.messageId', { id: item.id }) : t('chat.copyFailed'));
+    if (!idOnly) showToast(t('chat.copyFailed'));
   }
 }
 function reply(item: ChatMessage) {
@@ -449,7 +449,7 @@ const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = us
                 <p v-if="chat.phase === 'connected'">{{ t('chat.first') }}</p>
               </div>
               <template
-                v-for="{ item, grouped, separator, time, clockTime } in messageRows"
+                v-for="{ item, grouped, separator, clockTime } in messageRows"
                 :key="item.id"
               >
                 <div v-if="separator" class="separator">{{ separator }}</div>
@@ -480,8 +480,6 @@ const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = us
                         <button
                           type="button"
                           class="message-id meowv-os-control-glow"
-                          :title="time + ' · ' + t('chat.copyId')"
-                          :aria-label="t('chat.copyId') + ' · ' + time"
                           @click="copyMessage(item, true)"
                         >
                           <time :datetime="item.createdAt">{{ clockTime }}</time>
