@@ -736,27 +736,6 @@ onBeforeUnmount(() => {
 .wallpaper-main {
   container-type: size;
 }
-.wallpaper-preference-group {
-  display: grid;
-  gap: 8px;
-}
-.wallpaper-group-title {
-  padding-inline: 3px;
-  font-size: var(--text-control-size);
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.wallpaper-group-panel {
-  padding-block: 4px;
-}
-.wallpaper-group-panel > :first-child {
-  border-start-start-radius: 12px;
-  border-start-end-radius: 12px;
-}
-.wallpaper-group-panel > :last-child {
-  border-end-start-radius: 12px;
-  border-end-end-radius: 12px;
-}
 .wallpaper-grid {
   display: grid;
   gap: 12px;
