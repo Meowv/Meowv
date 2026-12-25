@@ -6,8 +6,7 @@ import AppContentState from '@/shared/ui/AppContentState.vue';
 import OfficePreview from './OfficePreview.vue';
 import type { OfficePart } from './office';
 import { runTask } from './specialTask';
-import FileInfo from './FileInfo.vue';
-import { displayName } from './presentation';
+import PreviewFallback from './PreviewFallback.vue';
 
 const props = defineProps<{ file: File; formatId: LegacyFormat; foreground: boolean }>();
 const emit = defineEmits<{ ready: [] }>();
@@ -56,22 +55,6 @@ onMounted(async () => {
       )
     "
   />
-  <section v-else-if="message" class="fallback">
-    <AppContentState kind="empty" :label="t('preview.infoOnly')" :detail="message" />
-    <FileInfo
-      :name="displayName(file.name)"
-      :size="file.size"
-      :mime="file.type"
-      :last-modified="file.lastModified"
-    />
-  </section>
+  <PreviewFallback v-else-if="message" :file="file" :message="message" />
   <AppContentState v-else kind="loading" :label="t('preview.loading')" />
 </template>
-<style scoped>
-.fallback {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-</style>

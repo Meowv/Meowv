@@ -462,3 +462,37 @@ it('keeps the active file and restores both panels after resizing', async () => 
   expect(modes()).toEqual(['inline', 'inline']);
   expect(fixtures.inspect).toHaveBeenCalledOnce();
 });
+
+it('stops reading on search cancellation and keeps the just-read segment for paging', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  let finish!: () => void;
+  const readNext = vi
+    .fn()
+    .mockResolvedValueOnce({ text: 'first', done: false })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ text: 'second', done: false });
+        }),
+    )
+    .mockResolvedValueOnce({ text: 'third', done: true });
+  fixtures.reader.mockReturnValue({ readNext });
+  const { wrapper, deliver } = start();
+  deliver(entry('1', 'cancel.txt').item);
+  await flushPromises();
+  const input = wrapper.get('.text-tools input');
+  const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!;
+  await input.setValue('third');
+  await button('跨段查找').trigger('click');
+  await input.setValue('');
+  finish();
+  await flushPromises();
+  expect(readNext).toHaveBeenCalledTimes(2);
+  expect(wrapper.get('pre').text()).toBe('first');
+  await button('下一段').trigger('click');
+  expect(wrapper.get('pre').text()).toBe('second');
+  expect(readNext).toHaveBeenCalledTimes(2);
+  await button('下一段').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('pre').text()).toBe('third');
+});

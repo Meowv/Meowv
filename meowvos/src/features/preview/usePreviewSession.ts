@@ -150,20 +150,20 @@ export function usePreviewSession() {
       if (!signal.aborted) textLoading.value = false;
     }
   }
-  async function loadSegments() {
+  async function loadSegments(signal: AbortSignal) {
     const reader = textReader;
     if (!reader || textLoading.value || textError.value) return;
     textLoading.value = true;
     const pages = [...textPages.value];
     let status = textStatus.value;
     try {
-      while (!status?.done) {
+      while (!status?.done && !signal.aborted) {
         const result = await reader.readNext();
         if (reader !== textReader) return;
         status = result;
         if (result.text) pages.push(result.text);
       }
-      return pages;
+      if (!signal.aborted) return pages;
     } catch {
       if (reader === textReader) textError.value = true;
     } finally {

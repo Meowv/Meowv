@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { lazyPreview } from './lazyPreview';
-import { watch, computed, ref } from 'vue';
+import { watch, computed, ref, shallowRef, onBeforeUnmount } from 'vue';
+import { searchSegments } from './textSearch';
 import type { PreviewEncoding } from '@/core/files/preview';
 import TreeView from './TreeView.vue';
 import DataTable from './DataTable.vue';
@@ -12,7 +13,7 @@ import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 
 const RichTextPreview = lazyPreview(() => import('./RichTextPreview.vue'));
 const props = defineProps<{
-  loadSegments?: () => Promise<string[] | undefined>;
+  loadSegments?: (signal: AbortSignal) => Promise<string[] | undefined>;
   encoding: PreviewEncoding;
   encodingError?: boolean;
   name: string;
@@ -47,16 +48,19 @@ const tree = ref(!!structured.value?.lines);
 const plain = computed(
   () => raw.value || (!tree.value && !structured.value?.rows && !structured.value?.format),
 );
-const segments = ref<string[]>();
-const joined = computed(() => segments.value?.join(''));
+const segments = shallowRef<string[]>();
+let loading: AbortController | undefined;
+onBeforeUnmount(() => loading?.abort());
 async function searchAll() {
   if (segments.value) {
     segments.value = undefined;
     hit.value = 0;
     return;
   }
-  const result = await props.loadSegments?.();
-  if (query.value && result) {
+  const controller = new AbortController();
+  loading = controller;
+  const result = await props.loadSegments?.(controller.signal);
+  if (!controller.signal.aborted && query.value && result) {
     hit.value = 0;
     segments.value = result;
   }
@@ -71,18 +75,27 @@ watch(
 );
 
 const content = computed(() => (!raw.value && structured.value?.pretty) || props.currentText);
-const matches = computed(() => {
-  const offsets: number[] = [];
-  if (query.value) {
-    const text = joined.value ?? content.value;
-    for (
-      let i = text.indexOf(query.value);
-      i !== -1 && offsets.length < 10001;
-      i = text.indexOf(query.value, i + query.value.length)
-    )
-      offsets.push(i);
+const matches = shallowRef<number[]>([]);
+const searching = ref(false);
+watch([query, () => segments.value ?? content.value], ([needle, source], _, cleanup) => {
+  const scan = searchSegments(typeof source === 'string' ? [source] : source, needle);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => clearTimeout(timer));
+  matches.value = [];
+  function advance() {
+    // 每轮最多查四段，让输入、翻页及切换文件有机会中断旧搜索。
+    for (let i = 0; i < 4; i++) {
+      const step = scan.next();
+      if (step.done) {
+        matches.value = step.value;
+        searching.value = false;
+        return;
+      }
+    }
+    searching.value = true;
+    timer = setTimeout(advance, 0);
   }
-  return offsets;
+  advance();
 });
 const selection = computed(() => {
   let pos = matches.value[hit.value];
@@ -110,7 +123,10 @@ function step(delta: number) {
     hit.value = (hit.value + matches.value.length + delta) % matches.value.length;
 }
 watch(query, (value) => {
-  if (!value) segments.value = undefined;
+  if (!value) {
+    loading?.abort();
+    segments.value = undefined;
+  }
   if (value && structured.value) {
     tree.value = false;
     raw.value = true;
@@ -217,7 +233,8 @@ const lines = computed(() => {
       {{ t(textLoading ? 'preview.loading' : 'preview.allSegments') }}
     </button>
     <template v-if="query"
-      ><span role="status"
+      ><span v-if="searching" role="status">{{ t('preview.loading') }}</span
+      ><span v-else role="status"
         >{{ matches.length ? hit + 1 : 0 }} /
         {{ matches.length === 10001 ? '10000+' : matches.length }}</span
       >
