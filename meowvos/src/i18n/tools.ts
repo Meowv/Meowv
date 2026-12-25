@@ -3,7 +3,7 @@ export const tools = {
   'tools.editImage': '使用图片工具编辑',
   'tools.editText': '在工具中打开',
   'tools.title': '工具',
-  'tools.heading': '实用工具',
+  'tools.heading': '工具',
   'tools.subtitle': '快速完成日常文件处理与开发操作',
   'tools.search': '搜索工具或操作',
   'tools.home': '全部工具',

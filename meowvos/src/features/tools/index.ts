@@ -40,7 +40,7 @@ export const toolsFeature: FeatureApp = {
       desktopApp: true,
       placement: {
         initialRect: (viewport) =>
-          clampWindowRect(centredRect(880, 600, viewport), viewport, minimum),
+          clampWindowRect(centredRect(1180, 760, viewport), viewport, minimum),
         minimum,
         aboveDock: true,
         maximizable: true,
