@@ -1,3 +1,4 @@
+import { editInTools } from '@/features/tools';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 
@@ -18,7 +19,13 @@ export const previewFeature: FeatureApp = {
         maximizeToFullscreen: true,
       },
       load: () => import('./PreviewApp.vue'),
-      context: ({ files, isForeground }) => ({ props: { files, isForeground } }),
+      context: ({ files, isForeground, windows }) => ({
+        props: {
+          files,
+          isForeground,
+          edit: (file: File, target: 'image' | 'pdf') => editInTools(windows, file, target),
+        },
+      }),
     },
   ],
 };

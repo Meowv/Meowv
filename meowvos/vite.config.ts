@@ -34,6 +34,42 @@ export default defineConfig({
       },
     },
     {
+      name: 'tool-assets',
+      apply: 'build',
+      generateBundle() {
+        const data = new URL('./node_modules/hanzi-writer-data/', import.meta.url);
+        for (const name of readdirSync(data)) {
+          if (!(name.endsWith('.json') && Array.from(name.slice(0, -5)).length === 1)) continue;
+          this.emitFile({
+            type: 'asset',
+            fileName: 'assets/strokes/' + name,
+            source: readFileSync(new URL(name, data)),
+          });
+        }
+        for (const file of [
+          'hanzi-writer-data/ARPHICPL.TXT',
+          'pdf-lib/LICENSE.md',
+          'qrcode/license',
+          'jsqr/LICENSE',
+          'lossless-json/LICENSE.md',
+          'opencc-js/LICENSE',
+          'pinyin-pro/LICENSE',
+        ]) {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'assets/licenses/' + file.split('/')[0] + '.txt',
+            source: readFileSync(new URL('./node_modules/' + file, import.meta.url)),
+          });
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName: 'assets/licenses/cubing.txt',
+          source:
+            'cubing.js (MPL-2.0) · https://github.com/cubing/cubing.js · https://mozilla.org/MPL/2.0/',
+        });
+      },
+    },
+    {
       name: 'pdf-local-assets',
       apply: 'build',
       generateBundle() {

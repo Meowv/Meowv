@@ -82,6 +82,7 @@ export const APP_REGISTRY = [
     '计算',
   ]),
   app('app-music', 'music', 'Music', 'music.title', 'music', ['yinyue', 'yy', 'music', '歌曲']),
+  app('app-tools', 'tools', 'Tools', 'tools.title', 'tools', ['工具箱', 'gongju', 'gj', 'toolbox']),
   app('app-preview', 'preview', 'Preview', 'preview.title', 'preview', [
     'yulan',
     'yl',

@@ -4,6 +4,7 @@ declare module 'sql.js/dist/sql-wasm-browser.js' {
       query: string,
       params?: string[],
     ): { columns: string[]; values: (string | number | null | Uint8Array)[][] }[];
+    export(): Uint8Array;
     close(): void;
   }
   export default function init(
