@@ -1,0 +1,207 @@
+.toolbox {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  outline: none;
+  color: var(--text);
+  font-size: var(--text-body-size);
+  --accent: var(--meowv-os-accent);
+  --field: var(--meowv-os-input-bg);
+}
+.toolbox .directory,
+.toolbox .workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+  padding: 12px 16px;
+  flex: 1;
+  overflow: auto;
+}
+.toolbox .finder,
+.toolbox .bar,
+.toolbox nav {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.toolbox header {
+  padding: 8px 16px 0;
+}
+.toolbox .finder {
+  width: min(100%, 28rem);
+  margin: auto;
+  background: var(--field);
+  border-radius: var(--radius-control);
+  padding: 0 12px;
+  color: var(--text-secondary);
+}
+.toolbox .finder input {
+  background: transparent;
+  flex: 1;
+  height: 38px;
+  color: var(--text);
+}
+.toolbox nav {
+  justify-content: center;
+  gap: 3px;
+}
+.toolbox :is(button, input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  border-radius: var(--radius-control);
+  padding: 6px 10px;
+  background: var(--field);
+  font: inherit;
+  color: inherit;
+}
+.toolbox button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.toolbox nav button {
+  background: transparent;
+}
+.toolbox :is(button:hover, button:focus-visible, button[aria-pressed='true']) {
+  background: var(--meowv-os-selected);
+  color: var(--accent);
+}
+.toolbox button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.toolbox button.primary {
+  background: var(--accent);
+  color: var(--meowv-os-accent-ink);
+}
+.toolbox .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 12px 8px;
+  overflow: auto;
+  align-content: start;
+  flex: 1;
+}
+.toolbox .tiles button {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 92px;
+  padding: 6px 2px;
+  background: transparent;
+  font-size: var(--text-caption-size);
+  line-height: 1.3;
+  border-radius: var(--radius-card);
+}
+.toolbox .tiles button:hover,
+.toolbox .tiles button:focus-visible {
+  background: var(--meowv-os-selected);
+}
+.toolbox .tiles span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  color: color-mix(in srgb, var(--tone) 75%, var(--text));
+  border-radius: 14px;
+}
+.toolbox .tiles button > :is(small, svg) {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: var(--accent);
+}
+.toolbox small,
+.toolbox .hint {
+  color: var(--text-secondary);
+  font-size: var(--text-caption-size);
+}
+.toolbox textarea,
+.toolbox pre {
+  user-select: text;
+  flex: 1;
+  min-height: 90px;
+  resize: vertical;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+.toolbox .columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 150px;
+}
+.toolbox input[type='number'] {
+  width: 88px;
+}
+.toolbox input[type='color'] {
+  padding: 2px;
+  height: 34px;
+}
+.toolbox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.toolbox :is(canvas, img, video) {
+  max-width: 100%;
+  object-fit: contain;
+}
+.toolbox [role='alert'] {
+  color: #d6573a;
+  overflow-wrap: anywhere;
+}
+@container (width<600px) {
+  .toolbox .columns {
+    display: flex;
+    flex-direction: column;
+    min-height: 240px;
+  }
+  .toolbox nav button {
+    padding-inline: 6px;
+  }
+  .toolbox .workspace {
+    padding: 10px;
+  }
+}
+
+.toolbox .workspace > :is(.bar, small) {
+  flex-shrink: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toolbox fieldset {
+  min-inline-size: 0;
+}
+.toolbox .workspace > .bar {
+  max-width: 100%;
+}
+.toolbox .workspace > small:empty {
+  display: none;
+}
+@container (width<600px) {
+  .toolbox .workspace {
+    gap: 8px;
+  }
+  .toolbox .workspace .bar {
+    gap: 5px;
+  }
+  .toolbox .workspace :is(button, select) {
+    padding: 6px 8px;
+  }
+  .toolbox .workspace input[type='number'] {
+    width: 74px;
+  }
+}

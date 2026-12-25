@@ -1,3 +1,4 @@
+import { IconKeyboard, IconQrcode, IconGitCompare, IconMoodSmile } from '@tabler/icons-vue';
 import {
   IconAdjustmentsHorizontal,
   IconAlertTriangle,
@@ -362,6 +363,10 @@ export const UI_ICONS = {
   flag: IconFlag,
   hourglass: IconHourglass,
   backspace: IconBackspace,
+  keyboard: IconKeyboard,
+  qrcode: IconQrcode,
+  compare: IconGitCompare,
+  smile: IconMoodSmile,
   wrench: IconTool,
   dna: IconDna,
   'file-text': IconFileText,

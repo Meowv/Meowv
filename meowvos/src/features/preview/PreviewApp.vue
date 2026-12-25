@@ -19,7 +19,11 @@ import FileInfo from './shared/FileInfo.vue';
 
 import { usePreviewSession } from './usePreviewSession';
 
-const props = defineProps<{ files: PreviewWindowFiles; isForeground: () => boolean }>();
+const props = defineProps<{
+  edit?: (file: File, target: 'image' | 'pdf') => void;
+  files: PreviewWindowFiles;
+  isForeground: () => boolean;
+}>();
 const {
   files: batch,
   source,
@@ -339,6 +343,13 @@ onBeforeUnmount(() => {
   frame?.removeEventListener('keydown', onKey);
 });
 
+const editable = computed(() =>
+  view.value?.kind === 'pdf'
+    ? 'pdf'
+    : image.value && /^image\/(jpeg|png|webp|avif|bmp|gif)$/.test(file.value?.type ?? '')
+      ? 'image'
+      : undefined,
+);
 const inWindow = useWindowCommands(
   (): WindowCommand[] => [
     {
@@ -349,6 +360,19 @@ const inWindow = useWindowCommands(
       placement: 'trailing',
       invoke: open,
     },
+    ...(props.edit && editable.value
+      ? [
+          {
+            id: 'file.edit-tools',
+            section: 'file',
+            label: t(editable.value === 'pdf' ? 'tools.editPdf' : 'tools.editImage'),
+            icon: 'wrench',
+            invoke: () => {
+              if (file.value && editable.value) props.edit?.(file.value, editable.value);
+            },
+          } satisfies WindowCommand,
+        ]
+      : []),
     ...(source.value
       ? [
           {
