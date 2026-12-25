@@ -1,51 +1,204 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { inlineSpans } from '../text-json-diff/diff';
+
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ draft: Record<string, string> }>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
-const status = ref('');
-async function run(reverse = false) {
-  status.value = '';
+d.text ??= '';
+d.result ??= '';
+d.dir ??= 's2t';
+
+type ConverterFn = (input: string) => string;
+let cached: { s2t: ConverterFn; t2s: ConverterFn } | undefined;
+let loading: Promise<{ s2t: ConverterFn; t2s: ConverterFn }> | undefined;
+
+function getConverters() {
+  if (cached) return Promise.resolve(cached);
+  loading ??= import('opencc-js').then(({ Converter }) => {
+    cached = {
+      s2t: Converter({ from: 'cn', to: 'tw' }),
+      t2s: Converter({ from: 'tw', to: 'cn' }),
+    };
+    return cached;
+  });
+  return loading;
+}
+
+const output = ref(d.result || ''),
+  snapshot = ref(d.text),
+  busy = ref(false),
+  error = ref(''),
+  copied = ref(false),
+  highlight = ref(d.highlight !== '0');
+let timer: ReturnType<typeof setTimeout> | undefined,
+  seq = 0,
+  copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+const spans = computed(() =>
+  highlight.value && snapshot.value && output.value
+    ? inlineSpans(snapshot.value, output.value, 'character', {}).rightSpans
+    : [{ text: output.value, changed: false }],
+);
+
+async function run() {
+  const text = d.text,
+    dir = d.dir === 't2s' ? 't2s' : 's2t';
+  if (!text) {
+    output.value = '';
+    d.result = '';
+    error.value = '';
+    return;
+  }
+  const id = ++seq;
+  busy.value = true;
   try {
-    const { Converter } = await import('opencc-js');
-    d.result = Converter(reverse ? { from: 'tw', to: 'cn' } : { from: 'cn', to: 'tw' })(d.text);
+    const converters = await getConverters();
+    if (id !== seq) return;
+    const next = converters[dir](text);
+    output.value = next;
+    snapshot.value = text;
+    d.result = next;
+    error.value = '';
   } catch {
-    status.value = '加载失败，请重试';
+    if (id === seq) error.value = '本地词库加载失败，请稍后重试';
+  } finally {
+    if (id === seq) busy.value = false;
   }
 }
-async function copy() {
+
+watch(
+  () => [d.text, d.dir],
+  () => {
+    d.highlight = highlight.value ? '1' : '0';
+    emit('dirty', !!d.text);
+    clearTimeout(timer);
+    timer = setTimeout(() => void run(), 120);
+  },
+  { immediate: true },
+);
+watch(highlight, (value) => (d.highlight = value ? '1' : '0'));
+void run();
+
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  clearTimeout(copyTimer);
+  seq++;
+});
+
+function swap() {
+  d.dir = d.dir === 's2t' ? 't2s' : 's2t';
+  if (output.value) d.text = output.value;
+}
+function clear() {
+  d.text = '';
+  output.value = '';
+  snapshot.value = '';
+  d.result = '';
+}
+async function copyResult() {
+  if (!output.value) return;
   try {
-    await navigator.clipboard.writeText(d.result);
-    status.value = '已复制';
+    await navigator.clipboard.writeText(output.value);
+    copied.value = true;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copied.value = false), 1500);
   } catch {
-    status.value = '请手动复制';
+    error.value = '复制失败，请手动选择复制';
   }
 }
+
+const sourceChars = computed(() => Array.from(d.text).length),
+  resultChars = computed(() => Array.from(output.value).length);
 </script>
+
 <template>
-  <div class="bar">
-    <button class="primary" :disabled="!d.text" @click="run()">简转繁</button
-    ><button :disabled="!d.text" @click="run(true)">繁转简</button
-    ><button :disabled="!d.result" @click="copy">复制</button>{{ status }}
-  </div>
-  <div class="columns">
-    <textarea
-      v-model="d.text"
-      maxlength="5000"
-      placeholder="输入中文"
-      @input="
-        emit('dirty', !!d.text);
-        d.result = d.more = '';
-      "
-    /><textarea readonly :value="d.result" placeholder="结果" />
-  </div>
-  <div v-if="d.result" style="overflow-wrap: anywhere">
-    <span
-      v-for="(c, i) in Array.from(d.result)"
-      :key="i"
-      :style="{ color: c !== d.text[i] ? 'var(--accent)' : 'inherit' }"
-      >{{ c }}</span
+  <div style="display: flex; justify-content: center; flex: none">
+    <div
+      class="seg"
+      role="group"
+      aria-label="转换方向"
+      style="align-items: center; border-radius: 999px; padding: 3px"
     >
+      <button type="button" :aria-pressed="d.dir === 's2t'" @click="d.dir = 's2t'">简体</button>
+      <button
+        type="button"
+        title="交换方向并回填当前结果"
+        aria-label="交换简繁方向"
+        style="border-radius: 50% !important; padding: 4px 8px !important"
+        @click="swap"
+      >
+        ⇄
+      </button>
+      <button type="button" :aria-pressed="d.dir === 't2s'" @click="d.dir = 't2s'">繁体</button>
+    </div>
   </div>
+
+  <div class="columns">
+    <section class="tool-card text-area-card">
+      <div class="tool-card-head">
+        <span>{{ d.dir === 's2t' ? '简体中文输入' : '繁体中文输入' }}</span>
+        <div class="bar">
+          <button type="button" :disabled="!d.text" @click="clear">清空</button>
+        </div>
+      </div>
+      <textarea v-model="d.text" placeholder="输入中文，结果实时转换…" spellcheck="false" />
+      <small class="hint">{{ sourceChars }} 字</small>
+    </section>
+
+    <section class="tool-card text-area-card">
+      <div class="tool-card-head">
+        <span>{{ d.dir === 's2t' ? '繁体中文结果' : '简体中文结果' }}</span>
+        <div class="bar">
+          <label style="font-weight: normal; font-size: 12px">
+            <input v-model="highlight" type="checkbox" />标出差异字
+          </label>
+          <button type="button" :disabled="!output" @click="copyResult">
+            {{ copied ? '✓ 已复制' : '复制' }}
+          </button>
+        </div>
+      </div>
+      <div class="result-box" :class="{ placeholder: !output }" tabindex="0" aria-label="转换结果">
+        <template v-if="output">
+          <span v-for="(seg, i) in spans" :key="i" :class="{ changed: seg.changed && highlight }">{{
+            seg.text
+          }}</span>
+        </template>
+        <span v-else>结果实时显示</span>
+      </div>
+      <small class="hint">{{ resultChars }} 字{{ busy ? ' · 转换中…' : '' }}</small>
+    </section>
+  </div>
+
+  <footer class="tool-statusbar">
+    <span v-if="error" role="alert">{{ error }}</span>
+    <span v-else class="hint">OpenCC 本地词级转换 · 主题色标出发生变化的字词</span>
+    <span v-if="sourceChars > 50000" class="hint">长文本已实时转换，可分段校对</span>
+  </footer>
 </template>
+
+<style scoped>
+.result-box {
+  flex: 1;
+  min-height: 120px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--field) 75%, transparent);
+  overflow: auto;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.result-box.placeholder {
+  color: var(--text-muted);
+}
+.result-box .changed {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 2px;
+}
+</style>

@@ -8,4 +8,5 @@ export const pdfActions = [
   '拆分 PDF',
   '提取 PDF 页面',
   'PDF 转图片',
+  'PDF 元数据',
 ] as const;

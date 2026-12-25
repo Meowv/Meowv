@@ -1,40 +1,88 @@
 import { canvas, encode } from '../../shared/files';
 import { paint, type Asset } from './paint';
-export async function documentFrom(
-  items: Asset[],
-  a4: boolean,
-  margin: number,
-  signal: AbortSignal,
-) {
+
+export interface PdfExportOptions {
+  paper: 'auto' | 'a3' | 'a4' | 'a5' | 'letter';
+  orientation: 'auto' | 'portrait' | 'landscape';
+  fit: 'contain' | 'cover' | 'original';
+  marginMm: number;
+  quality: number;
+}
+
+const PAPER_PT: Record<Exclude<PdfExportOptions['paper'], 'auto'>, [number, number]> = {
+  a3: [841.89, 1190.55],
+  a4: [595.28, 841.89],
+  a5: [419.53, 595.28],
+  letter: [612, 792],
+};
+
+export async function documentFrom(items: Asset[], options: PdfExportOptions, signal: AbortSignal) {
   const { PDFDocument } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
+  const margin = (options.marginMm * 72) / 25.4;
+  if (margin < 0 || margin > 150) throw new Error('边距范围为 0–150 mm');
   for (const item of items) {
     signal.throwIfAborted();
-    const c = await paint(item);
-    const image = await pdf.embedPng(await (await encode(c)).arrayBuffer());
-    const page = pdf.addPage(
-      a4
-        ? c.width > c.height
-          ? [842, 595]
-          : [595, 842]
-        : [c.width + 2 * margin, c.height + 2 * margin],
-    );
-    const { width: w, height: h } = page.getSize();
-    const { width, height } = image.scaleToFit(w - 2 * margin, h - 2 * margin);
-    page.drawImage(image, { width, height, x: (w - width) / 2, y: (h - height) / 2 });
+    const c = await paint(item, true);
+    const bytes = await (await encode(c, 'image/jpeg', options.quality)).arrayBuffer();
+    const image = await pdf.embedJpg(bytes);
+    let pageW: number, pageH: number;
+    if (options.paper === 'auto') {
+      pageW = Math.max(1, (c.width * 72) / 96 + margin * 2);
+      pageH = Math.max(1, (c.height * 72) / 96 + margin * 2);
+    } else {
+      [pageW, pageH] = PAPER_PT[options.paper];
+    }
+    const landscape =
+      options.orientation === 'auto' ? c.width > c.height : options.orientation === 'landscape';
+    if (options.paper !== 'auto') {
+      if (landscape && pageW < pageH) [pageW, pageH] = [pageH, pageW];
+      else if (!landscape && pageW > pageH) [pageW, pageH] = [pageH, pageW];
+    }
+    const page = pdf.addPage([pageW, pageH]);
+    const availW = Math.max(1, pageW - 2 * margin),
+      availH = Math.max(1, pageH - 2 * margin);
+    let width: number, height: number;
+    if (options.fit === 'original') {
+      const ratio = Math.min(1, availW / ((c.width * 72) / 96), availH / ((c.height * 72) / 96));
+      width = ((c.width * 72) / 96) * ratio;
+      height = ((c.height * 72) / 96) * ratio;
+    } else {
+      const scale =
+        options.fit === 'cover'
+          ? Math.max(availW / image.width, availH / image.height)
+          : Math.min(availW / image.width, availH / image.height);
+      width = image.width * scale;
+      height = image.height * scale;
+    }
+    page.drawImage(image, {
+      width,
+      height,
+      x: (pageW - width) / 2,
+      y: (pageH - height) / 2,
+    });
   }
   return new File([new Uint8Array(await pdf.save())], 'images.pdf', { type: 'application/pdf' });
 }
+
 export async function animate(
   items: Asset[],
   video: HTMLVideoElement | undefined,
-  options: { start: number; end: number; fps: number; side: number; loop: boolean; bg: string },
+  options: {
+    start: number;
+    end: number;
+    fps: number;
+    side: number;
+    loop: boolean;
+    loopCount?: number;
+    bg: string;
+  },
   signal: AbortSignal,
   progress: (s: string) => void,
 ) {
   const { createGifAnimationEncoder } = await import('./gif');
   const { start, end, fps, side, loop, bg } = options;
-  const count = video ? Math.ceil((end - start) * fps) : items.length;
+  const count = video ? Math.floor((end - start) * fps) + 1 : items.length;
   if (
     !(
       fps >= 1 &&
@@ -44,10 +92,22 @@ export async function animate(
       side >= 1 &&
       side <= 720
     ) ||
-    (video && (!(start >= 0) || end > video.duration))
+    (video && (!(start >= 0) || !(end > start) || end > video.duration + 0.05))
   )
-    throw Error('检查片段和尺寸，视频最多 180 帧，图片最多 50 帧');
-  const first = video ?? (await paint(items[0], false, side));
+    throw Error('请检查片段时长与尺寸：视频需结束晚于开始且最多 180 帧，图片最多 50 帧');
+
+  const loopValue =
+    options.loopCount !== undefined
+      ? options.loopCount <= 0
+        ? 0
+        : options.loopCount === 1
+          ? null
+          : Math.max(0, Math.round(options.loopCount) - 1)
+      : loop
+        ? 0
+        : null;
+
+  const first = video ?? (await paint(items[0]!, false, side));
   const w = video?.videoWidth ?? first.width,
     h = video?.videoHeight ?? first.height;
   const s = side / Math.max(w, h);
@@ -58,14 +118,14 @@ export async function animate(
     width,
     height,
     delayMs: 1000 / fps,
-    loop: loop ? 0 : null,
+    loop: loopValue,
     profile: video ? 'video' : 'image-sequence',
     signal,
   });
   for (let i = 0; i < count; i++) {
     signal.throwIfAborted();
     progress('编码 ' + (i + 1) + ' / ' + count);
-    if (video)
+    if (video) {
       await new Promise<void>((resolve, reject) => {
         const done = () => {
           clearTimeout(timer);
@@ -82,9 +142,10 @@ export async function animate(
           resolve();
         };
         signal.addEventListener('abort', fail);
-        video.currentTime = start + i / fps;
+        video.currentTime = Math.min(video.duration || end, start + i / fps);
       });
-    const frame = video ?? (await paint(items[i], false, side));
+    }
+    const frame = video ?? (await paint(items[i]!, false, side));
     const fw = video?.videoWidth ?? frame.width,
       fh = video?.videoHeight ?? frame.height;
     const scale = Math.min(width / fw, height / fh);

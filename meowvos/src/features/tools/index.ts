@@ -5,7 +5,15 @@ import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
 
 import { shallowRef, type ShallowRef } from 'vue';
 import type { WindowGateway } from '@/contracts/windows';
-export type Delivery = { file: File; target: 'pdf' | 'image' };
+export type DeliveryTarget =
+  | 'pdf'
+  | 'image'
+  | 'json'
+  | 'text-json-diff'
+  | 'encoding-converter'
+  | 'simplified-traditional-converter'
+  | 'qr-code';
+export type Delivery = { file: File; target: DeliveryTarget };
 const deliveries = new WeakMap<WindowGateway, ShallowRef<Delivery | undefined>>();
 function inbox(windows: WindowGateway) {
   let channel = deliveries.get(windows);

@@ -101,6 +101,7 @@ export const catalog: readonly Tool[] = [
     'qrcode',
     'erweima ewm qrcode 二维码生成 识别 扫码',
     () => import('./modules/qr-code/index.vue'),
+    ['生成二维码', '二维码识别'],
   ),
   tool(
     'tools.special-symbols',

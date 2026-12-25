@@ -1,42 +1,297 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import {
+  categoryLabels,
+  formatCodePoint,
+  htmlEntityOf,
+  loadSymbolCategory,
+  specialSymbolCategoryIds,
+  type CharacterItem,
+  type SpecialSymbolCategoryId,
+} from './categories';
+import { buildIndex, filterSymbols, type IndexedSymbol } from './search';
 import { useCopy } from '../../shared/useCopy';
+
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ draft: Record<string, string> }>();
-
+const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
-d.text ??= '';
-d.group ??= '全部';
-const groups: Record<string, string[]> = {
-  数学: [...'±×÷≈≠≤≥∞π√∑∫∏∂∇∈∩∪∅⊂⊆∴∵°‰℃²³'],
-  箭头: [...'←↑→↓↔↕↖↗↘↙⇐⇒⇔➜➤'],
-  标点: [...'「」『』【】《》〈〉•…—·§¶※№™®©￥€£¥₿'],
-  图形: [...'★☆●○■□◆◇▲△▼▽✓✗♡♥♣♠♦☀☁☂☃♫♪'],
-  组合: ['❤️', '👩‍💻', '🏳️‍🌈', '1️⃣', '👍🏻', '👨‍👩‍👧', 'é'],
+
+const legacyGroups: Record<string, SpecialSymbolCategoryId> = {
+  全部: 'Popular',
+  数学: 'Math',
+  箭头: 'Arrows',
+  标点: 'Punctuation',
+  图形: 'Symbols',
+  组合: 'Emoji',
 };
-const symbols = computed(() =>
-  Object.entries(groups).flatMap(([name, items]) =>
-    d.group === '全部' || name === d.group ? items.filter((s) => (name + s).includes(d.text)) : [],
-  ),
+if (!specialSymbolCategoryIds.includes(d.group as SpecialSymbolCategoryId)) {
+  d.group = legacyGroups[d.group ?? ''] ?? 'Popular';
+}
+d.text ??= '';
+d.copyMode ??= 'char';
+
+const loaded = ref<Partial<Record<SpecialSymbolCategoryId, IndexedSymbol[]>>>({}),
+  loading = ref(false),
+  loadError = ref(''),
+  hovered = ref<IndexedSymbol>(),
+  copiedLabel = ref(''),
+  allRequested = ref(false);
+
+let loadSeq = 0,
+  copyTimer: ReturnType<typeof setTimeout> | undefined;
+const { copy } = useCopy();
+
+const searching = computed(() => d.text.trim().length > 0);
+const visible = computed(() => {
+  const index = specialSymbolCategoryIds.flatMap((id) => loaded.value[id] ?? []);
+  return filterSymbols(index, d.text, {
+    category: searching.value ? 'all' : (d.group as SpecialSymbolCategoryId),
+    limit: 800,
+  });
+});
+const totalInView = computed(() =>
+  specialSymbolCategoryIds
+    .filter((id) => searching.value || id === d.group)
+    .reduce((sum, id) => sum + (loaded.value[id]?.length ?? 0), 0),
 );
-const { copy, status, fallback } = useCopy();
+const truncated = computed(
+  () => !searching.value && totalInView.value > 800 && visible.value.length >= 800,
+);
+
+async function ensureCategory(id: SpecialSymbolCategoryId) {
+  if (loaded.value[id]) return;
+  const items = await loadSymbolCategory(id);
+  loaded.value = { ...loaded.value, [id]: buildIndex(id, items) };
+}
+async function loadCurrent() {
+  const id = loadSeq++;
+  loading.value = true;
+  loadError.value = '';
+  try {
+    await ensureCategory(d.group as SpecialSymbolCategoryId);
+  } catch {
+    if (id === loadSeq) loadError.value = '符号数据加载失败，请点击重试';
+  } finally {
+    if (id === loadSeq) loading.value = false;
+  }
+}
+async function loadAllForSearch() {
+  if (allRequested.value) return;
+  allRequested.value = true;
+  try {
+    await Promise.all(specialSymbolCategoryIds.map(ensureCategory));
+  } catch {
+    allRequested.value = false;
+  }
+}
+watch(
+  () => d.group,
+  () => {
+    if (!searching.value) void loadCurrent();
+  },
+);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => d.text,
+  (value) => {
+    emit('dirty', false);
+    clearTimeout(searchTimer);
+    if (value.trim()) searchTimer = setTimeout(() => void loadAllForSearch(), 80);
+  },
+);
+onMounted(() => {
+  void loadCurrent();
+  if (searching.value) void loadAllForSearch();
+});
+
+function payloadOf(item: CharacterItem, mode: string) {
+  if (mode === 'html') return htmlEntityOf(item) || formatCodePoint(item.value);
+  if (mode === 'code') return formatCodePoint(item.value);
+  return item.value;
+}
+async function selectItem(entry: IndexedSymbol) {
+  hovered.value = entry;
+  const payload = payloadOf(entry.item, d.copyMode);
+  await copy(payload);
+  copiedLabel.value = payload;
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => (copiedLabel.value = ''), 2000);
+}
+const detailText = computed(() => {
+  const entry = hovered.value;
+  if (!entry) return '点击符号复制 · 悬停查看名称、Unicode 码点与 HTML 实体';
+  const entity = htmlEntityOf(entry.item) || '—';
+  return `${categoryLabels[entry.category]} · ${entry.item.name} · ${formatCodePoint(entry.item.value)} · ${entity}`;
+});
 </script>
+
 <template>
-  <div class="bar">
-    <select v-model="d.group" aria-label="分类">
-      <option>全部</option>
-      <option v-for="(_, g) in groups" :key="g">{{ g }}</option></select
-    ><input v-model="d.text" placeholder="搜索分类或符号" />
-  </div>
-  <div class="bar">
-    <button v-for="s in symbols" :key="s" style="font-size: 21px; min-width: 44px" @click="copy(s)">
-      {{ s }}
+  <div class="cat-strip" role="group" aria-label="符号分类">
+    <button
+      v-for="id in specialSymbolCategoryIds"
+      :key="id"
+      type="button"
+      class="cat-pill"
+      :aria-pressed="d.group === id"
+      @click="d.group = id"
+    >
+      {{ categoryLabels[id] }}
     </button>
   </div>
-  <small v-if="status" role="status">{{ status }}</small><input
-    v-if="fallback"
-    readonly
-    :value="fallback"
-    @focus="($event.target as HTMLInputElement).select()"
-  />
+
+  <div class="bar search-bar" style="flex: none">
+    <input
+      v-model="d.text"
+      class="search-input"
+      type="search"
+      placeholder="搜索符号、中文/拼音/英文名称、U+ 码点或 HTML 实体…"
+      aria-label="搜索特殊符号"
+    />
+    <div class="seg" role="group" aria-label="复制格式">
+      <button type="button" :aria-pressed="d.copyMode === 'char'" @click="d.copyMode = 'char'">
+        字符
+      </button>
+      <button type="button" :aria-pressed="d.copyMode === 'html'" @click="d.copyMode = 'html'">
+        HTML 实体
+      </button>
+      <button type="button" :aria-pressed="d.copyMode === 'code'" @click="d.copyMode = 'code'">
+        U+ 码点
+      </button>
+    </div>
+  </div>
+
+  <div class="symbol-scroll">
+    <div v-if="loadError" class="empty-state">
+      <p role="alert">{{ loadError }}</p>
+      <button type="button" @click="loadCurrent">重试</button>
+    </div>
+    <div v-else-if="!visible.length && loading" class="empty-state hint">正在加载分类数据…</div>
+    <div v-else-if="!visible.length" class="empty-state hint">
+      <span v-if="searching">跨 10 个分类未找到匹配 “{{ d.text }}” 的符号</span>
+      <span v-else>该分类暂无符号</span>
+      <button v-if="d.text" type="button" @click="d.text = ''">清空搜索</button>
+    </div>
+    <div v-else class="symbol-grid">
+      <button
+        v-for="(entry, i) in visible"
+        :key="entry.category + ':' + entry.value + ':' + i"
+        type="button"
+        class="symbol-cell"
+        :title="`${entry.item.name} · ${formatCodePoint(entry.item.value)}${entry.item.html ? ' · ' + entry.item.html : ''}`"
+        :aria-label="`${entry.item.name} ${formatCodePoint(entry.item.value)}`"
+        @click="selectItem(entry)"
+        @mouseenter="hovered = entry"
+        @focus="hovered = entry"
+      >
+        <span class="symbol-glyph">{{ entry.item.value }}</span>
+        <span class="symbol-code">{{ formatCodePoint(entry.item.value).replace('U+', '') }}</span>
+      </button>
+    </div>
+  </div>
+
+  <footer class="tool-statusbar">
+    <span class="detail-line" :class="{ copied: copiedLabel }" role="status">
+      <template v-if="copiedLabel">✓ 已复制 {{ copiedLabel }}</template>
+      <template v-else>{{ detailText }}</template>
+    </span>
+    <span class="hint">
+      <template v-if="searching">跨分类搜索 · 匹配 {{ visible.length }} 项</template>
+      <template v-else
+        >{{ categoryLabels[d.group as SpecialSymbolCategoryId] }} · 已载入 {{ totalInView }} 项{{
+          truncated ? '（仅显示前 800 项，可搜索缩小范围）' : ''
+        }}</template
+      >
+    </span>
+  </footer>
 </template>
+
+<style scoped>
+.cat-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  flex: none;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.cat-pill {
+  flex: none;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 999px !important;
+  background: var(--meowv-os-tile) !important;
+  font-size: 12px;
+}
+.cat-pill[aria-pressed='true'] {
+  background: var(--meowv-os-selected) !important;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent) !important;
+  font-weight: 600;
+}
+.search-input {
+  flex: 1;
+  min-width: 160px;
+}
+.symbol-scroll {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  padding: 4px 2px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--field) 55%, transparent);
+}
+.symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 5px;
+  padding: 6px;
+}
+.symbol-cell {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  height: 52px;
+  min-width: 0 !important;
+  padding: 2px !important;
+  border: 1px solid transparent;
+  border-radius: 8px !important;
+  background: transparent !important;
+}
+.symbol-cell:hover,
+.symbol-cell:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
+  background: var(--meowv-os-selected) !important;
+}
+.symbol-glyph {
+  font-size: 21px;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+}
+.symbol-code {
+  font-size: 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-muted);
+  line-height: 1;
+}
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 120px;
+}
+.detail-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-line.copied {
+  color: var(--accent);
+  font-weight: 600;
+}
+</style>
