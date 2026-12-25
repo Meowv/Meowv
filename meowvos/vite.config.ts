@@ -12,21 +12,6 @@ export default defineConfig({
     tailwindcss(),
     wallpaperCatalog(),
     {
-      name: 'hanzi-stroke-assets',
-      apply: 'build',
-      generateBundle() {
-        const data = new URL('./node_modules/hanzi-writer-data/', import.meta.url);
-        for (const name of readdirSync(data)) {
-          if (!(name.endsWith('.json') && Array.from(name.slice(0, -5)).length === 1)) continue;
-          this.emitFile({
-            type: 'asset',
-            fileName: 'assets/strokes/' + name,
-            source: readFileSync(new URL(name, data)),
-          });
-        }
-      },
-    },
-    {
       name: 'pdf-local-assets',
       apply: 'build',
       generateBundle() {
