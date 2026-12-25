@@ -7,6 +7,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import { defaultT as t } from '@/i18n';
 import PreviewToolbar from '../shared/PreviewToolbar.vue';
+import { UiIcon } from '@/shared/icons';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { drawPdfPage, flattenOutline, printPdf } from './pdfTools';
 
@@ -288,10 +289,11 @@ onBeforeUnmount(() => {
     <PreviewToolbar v-else-if="pages" ref="toolbar">
       <button
         :aria-label="t('preview.prevPage')"
+        :title="t('preview.prevPage')"
         :disabled="current <= 1"
         @click="jump(current - 1)"
       >
-        ‹
+        <UiIcon name="chevron-left" :size="16" />
       </button>
       <label
         ><input
@@ -307,10 +309,11 @@ onBeforeUnmount(() => {
       >
       <button
         :aria-label="t('preview.nextPage')"
+        :title="t('preview.nextPage')"
         :disabled="current >= pages"
         @click="jump(current + 1)"
       >
-        ›
+        <UiIcon name="chevron-right" :size="16" />
       </button>
       <select v-model="zoom" :aria-label="t('preview.zoom')">
         <option value="page-width">{{ t('preview.width') }}</option>
@@ -330,9 +333,19 @@ onBeforeUnmount(() => {
       />
       <template v-if="query"
         ><span role="status">{{ matches }}</span
-        ><button :aria-label="t('preview.findPrev')" @click="find(true, true)">↑</button
-        ><button :aria-label="t('preview.findNext')" @click="find(true)">↓</button></template
-      >
+        ><button
+          :aria-label="t('preview.findPrev')"
+          :title="t('preview.findPrev')"
+          @click="find(true, true)"
+        >
+          <UiIcon name="chevron-up" :size="16" /></button
+        ><button
+          :aria-label="t('preview.findNext')"
+          :title="t('preview.findNext')"
+          @click="find(true)"
+        >
+          <UiIcon name="chevron-down" :size="16" /></button
+      ></template>
       <template #more
         ><button :aria-pressed="panel === 'thumbs'" @click="toggle('thumbs')">
           {{ t('preview.thumbs') }}

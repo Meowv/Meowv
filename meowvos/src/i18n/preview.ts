@@ -108,7 +108,6 @@ export const preview = {
   'preview.emptyFolder': '空文件夹',
   'preview.emptyArchive': '空压缩包',
   'preview.limit': '文件超出本地预览的资源限制。',
-  'preview.localReadOnly': '仅本地 · 只读',
   'preview.name': '文件名',
   'preview.size': '大小',
   'preview.declaredType': '浏览器类型声明',

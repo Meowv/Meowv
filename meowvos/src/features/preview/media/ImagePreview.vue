@@ -214,14 +214,14 @@ onBeforeUnmount(() => {
         <option :value="0">{{ t('preview.fit') }}</option>
         <option v-for="value in levels" :key="value" :value="value">{{ value }}%</option>
       </select>
-      <button type="button" class="meowv-os-secondary-button" @click="zoom = zoom ? 0 : 100">
+      <button type="button" @click="zoom = zoom ? 0 : 100">
         {{ t(zoom ? 'preview.fit' : 'preview.actualSize') }}
       </button>
       <button
         v-for="tool in tools.slice(0, 2)"
         :key="tool"
         type="button"
-        class="meowv-os-secondary-button transform"
+        class="transform"
         :data-tool="tool"
         :aria-label="t('preview.' + tool)"
         :title="t('preview.' + tool)"
@@ -232,7 +232,6 @@ onBeforeUnmount(() => {
       <button
         v-if="gif && !unavailable"
         type="button"
-        class="meowv-os-secondary-button"
         :disabled="checking"
         @click="toggleAnimation"
       >
@@ -244,7 +243,7 @@ onBeforeUnmount(() => {
           v-for="tool in tools.slice(2)"
           :key="tool"
           type="button"
-          class="meowv-os-secondary-button transform"
+          class="transform"
           :data-tool="tool"
           :aria-label="t('preview.' + tool)"
           :title="t('preview.' + tool)"

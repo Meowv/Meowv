@@ -9,6 +9,7 @@ import DataTable from './DataTable.vue';
 import { defaultT as t } from '@/i18n';
 import { structuredText } from './structured';
 import PreviewToolbar from '../shared/PreviewToolbar.vue';
+import { UiIcon } from '@/shared/icons';
 
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 
@@ -177,7 +178,6 @@ const lines = computed(() => {
   <PreviewToolbar class="text-tools">
     <button
       v-if="structured"
-      class="meowv-os-secondary-button"
       @click="
         tree = !!structured.lines;
         raw = !raw;
@@ -200,7 +200,6 @@ const lines = computed(() => {
     </button>
     <button
       type="button"
-      class="meowv-os-secondary-button"
       v-if="pagedText && !segments"
       :disabled="textIndex < 1"
       @click="emit('previous')"
@@ -209,7 +208,6 @@ const lines = computed(() => {
     </button>
     <button
       type="button"
-      class="meowv-os-secondary-button"
       v-if="pagedText && !segments"
       :disabled="!canReadNext || textLoading"
       @click="emit('next')"
@@ -239,18 +237,26 @@ const lines = computed(() => {
         >{{ matches.length ? hit + 1 : 0 }} /
         {{ matches.length === 10001 ? '10000+' : matches.length }}</span
       >
-      <button :aria-label="t('preview.findPrev')" :disabled="!matches.length" @click="step(-1)">
-        ↑
+      <button
+        :aria-label="t('preview.findPrev')"
+        :title="t('preview.findPrev')"
+        :disabled="!matches.length"
+        @click="step(-1)"
+      >
+        <UiIcon name="chevron-up" :size="16" />
       </button>
-      <button :aria-label="t('preview.findNext')" :disabled="!matches.length" @click="step(1)">
-        ↓
-      </button></template
-    >
+      <button
+        :aria-label="t('preview.findNext')"
+        :title="t('preview.findNext')"
+        :disabled="!matches.length"
+        @click="step(1)"
+      >
+        <UiIcon name="chevron-down" :size="16" /></button
+    ></template>
     <template #more>
       <button
         v-if="plain"
         type="button"
-        class="meowv-os-secondary-button"
         :aria-pressed="wrap"
         @click="
           wrap = !wrap;

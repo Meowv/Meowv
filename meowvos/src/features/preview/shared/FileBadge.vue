@@ -10,7 +10,7 @@ import {
 } from '@/domain/fileFormats';
 import { computed } from 'vue';
 import { UiIcon } from '@/shared/icons';
-const props = defineProps<{ name: string; thumbnail?: string }>();
+const props = defineProps<{ name: string; thumbnail?: string; compact?: boolean }>();
 const ext = computed(() => props.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase());
 const icon = computed(() => {
   const type = ext.value ?? '';
@@ -41,10 +41,12 @@ const tone = computed(() => {
 });
 </script>
 <template>
-  <span class="badge" :data-icon="icon" :data-tone="tone" aria-hidden="true">
+  <span class="badge" :class="{ compact }" :data-icon="icon" :data-tone="tone" aria-hidden="true">
     <img v-if="thumbnail" :src="thumbnail" alt="" draggable="false" />
     <template v-else
-      ><UiIcon :name="icon" :size="20" /><small v-if="ext">{{ ext }}</small></template
+      ><UiIcon :name="icon" :size="compact ? 18 : 20" /><small v-if="ext && !compact">{{
+        ext
+      }}</small></template
     >
   </span>
 </template>
@@ -62,6 +64,12 @@ const tone = computed(() => {
   border-radius: 9px;
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.badge.compact {
+  width: 30px;
+  height: 32px;
+  border-radius: 8px;
+  gap: 0;
 }
 .badge[data-icon='image'],
 .badge[data-icon='player-play'] {

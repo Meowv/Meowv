@@ -584,3 +584,20 @@ it('places only the pick command in the title bar and keeps the mode switch besi
   await find('file.open').invoke('title');
   expect(pick).toHaveBeenCalledTimes(1);
 });
+
+it('shows the bottom bar only when batch navigation or extra status is needed', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'plain-text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({ readNext: async () => ({ text: 'hello', done: true }) });
+  const { wrapper, deliver } = start();
+  deliver(entry('1', 'a.txt', 'batch-1').item);
+  await flushPromises();
+  expect(wrapper.find('footer.status').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('仅本地');
+
+  deliver(entry('2', 'b.txt', 'batch-1').item);
+  await flushPromises();
+  const footer = wrapper.get('footer.status');
+  expect(footer.text()).toContain('1 / 2');
+  expect(footer.text()).toContain('上个文件');
+  expect(footer.text()).toContain('下个文件');
+});
