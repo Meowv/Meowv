@@ -356,7 +356,7 @@ const inWindow = useWindowCommands(
       id: 'file.open',
       section: 'file',
       label: t('files.pick'),
-      icon: 'files',
+      icon: 'folder-open',
       placement: 'trailing',
       invoke: open,
     },

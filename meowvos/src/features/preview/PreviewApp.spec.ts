@@ -572,7 +572,7 @@ it('places only the pick command in the title bar and keeps the mode switch besi
       .map((entry) => entry.id);
 
   expect(trailingIds()).toEqual(['file.open']);
-  expect(find('file.open').icon).toBe('files');
+  expect(find('file.open').icon).toBe('folder-open');
   expect(find('file.open').label).toBe('打开文件…');
 
   const modes = wrapper.findAll('.home header .modes button');
