@@ -16,6 +16,7 @@ function select(files?: FileList | null) {
   if (files?.length) emit('files', [...files]);
   if (picker.value) picker.value.value = '';
 }
+defineExpose({ open: () => picker.value?.click() });
 </script>
 <template>
   <input

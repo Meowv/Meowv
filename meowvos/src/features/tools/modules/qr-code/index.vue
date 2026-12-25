@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
+import { useToolCommands } from '../../session/commands';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { canvas, download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
@@ -6,6 +8,8 @@ import { useCopy } from '../../shared/useCopy';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
+  id?: string;
+  shown?: boolean;
   draft: Record<string, string>;
   action?: string;
   active?: boolean;
@@ -65,7 +69,7 @@ async function regenerate() {
     const options = {
       errorCorrectionLevel: d.level,
       width: Number(d.size) || 512,
-      margin: Number(d.margin) || 4,
+      margin: Math.max(4, Number(d.margin) || 4),
     };
     const [png, svg] = await Promise.all([
       qrcode.toDataURL(text, options),
@@ -73,6 +77,7 @@ async function regenerate() {
     ]);
     if (id !== requestId) return;
     d.src = png;
+    if (d.tab === 'generate') track('生成二维码');
     svgText.value = svg;
     genError.value = '';
   } catch {
@@ -86,11 +91,16 @@ async function regenerate() {
 watch(
   () => [d.text, d.level, d.size, d.margin],
   () => {
+    requestId++;
+    d.src = '';
+    svgText.value = '';
+    genError.value = '';
+    copyStatus.value = '';
     clearTimeout(timer);
     timer = setTimeout(() => void regenerate(), 150);
     emit('dirty', !!d.text || !!d.scanResult);
   },
-  { immediate: true },
+  { immediate: true, flush: 'sync' },
 );
 
 function downloadPng() {
@@ -108,7 +118,8 @@ function downloadSvg() {
   );
 }
 function saveCurrent() {
-  if (d.format === 'svg' && svgText.value) downloadSvg();
+  if (!d.src || !svgText.value) return;
+  if (d.format === 'svg') downloadSvg();
   else downloadPng();
 }
 
@@ -158,6 +169,8 @@ async function read(files: File[]) {
     setPreview(file);
     status.value = '识别成功';
     emit('dirty', true);
+    track('二维码识别');
+    return true;
   } catch (error) {
     status.value = error instanceof Error ? error.message : String(error);
   } finally {
@@ -170,7 +183,6 @@ function useResult() {
   if (!d.scanResult) return;
   d.text = d.scanResult;
   d.tab = 'generate';
-  void regenerate();
 }
 
 function onPaste(e: ClipboardEvent) {
@@ -191,9 +203,7 @@ watch(
   async (file) => {
     if (!file) return;
     d.tab = 'scan';
-    const before = d.scanResult;
-    await read([file]);
-    emit('received', d.scanResult !== before || !!d.scanResult);
+    emit('received', !!(await read([file])));
   },
   { immediate: true },
 );
@@ -204,6 +214,23 @@ onBeforeUnmount(() => {
   window.removeEventListener('paste', globalPaste);
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
 });
+const track = useToolCommands(props, () => [
+  ['生成二维码', () => (d.tab = 'generate')],
+  ['识别二维码', () => (d.tab = 'scan')],
+  ['导出 ' + d.format.toUpperCase(), saveCurrent, d.tab === 'generate' && !!d.src, 'file'],
+  ['复制图片', copyImage, d.tab === 'generate' && !!d.src, 'edit'],
+]);
+async function copyImage() {
+  const id = requestId;
+  try {
+    const blob = await (await fetch(d.src)).blob();
+    if (id !== requestId) return;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    if (id === requestId) copyStatus.value = '已复制图片';
+  } catch {
+    copyStatus.value = '无法复制图片，请导出后使用';
+  }
+}
 </script>
 
 <template>
@@ -220,7 +247,7 @@ onBeforeUnmount(() => {
   </div>
 
   <template v-if="d.tab === 'generate'">
-    <div class="columns qr-columns">
+    <div class="qr-columns">
       <section class="tool-card text-area-card">
         <div class="tool-card-head">
           <span>二维码内容</span>
@@ -236,7 +263,7 @@ onBeforeUnmount(() => {
               </option>
             </select>
           </label>
-          <label>
+          <label v-if="d.format === 'png'">
             PNG 尺寸
             <select v-model="d.size" aria-label="PNG 尺寸">
               <option v-for="s in sizes" :key="s" :value="s">{{ s }} × {{ s }} px</option>
@@ -245,7 +272,6 @@ onBeforeUnmount(() => {
           <label>
             静区边距
             <select v-model="d.margin" aria-label="静区边距">
-              <option value="2">窄（2 模块）</option>
               <option value="4">标准（4 模块）</option>
               <option value="8">宽（8 模块）</option>
             </select>
@@ -264,23 +290,30 @@ onBeforeUnmount(() => {
         <div class="tool-card-head">
           <span>实时预览</span>
           <div class="bar">
-            <button type="button" :disabled="!d.src" @click="downloadPng">下载 PNG</button>
-            <button type="button" class="primary" :disabled="!svgText" @click="downloadSvg">
-              下载 SVG
+            <button :disabled="!d.src" @click="copyImage">复制图片</button>
+            <button class="primary" :disabled="!d.src || !svgText" @click="saveCurrent">
+              导出 {{ d.format.toUpperCase() }}
             </button>
           </div>
         </div>
         <div class="qr-canvas-box">
           <img v-if="d.src" :src="d.src" :alt="'二维码预览'" class="qr-image" />
-          <span v-else class="hint">{{ genError || '输入内容后自动生成二维码' }}</span>
+          <span v-else class="qr-empty hint"
+            ><UiIcon name="qrcode" :size="42" />{{
+              genError || (d.text ? '正在生成…' : '输入内容后自动生成二维码')
+            }}</span
+          >
         </div>
-        <small class="hint">{{ d.size }} px · 纠错 {{ d.level }} · 本地生成，不上传内容</small>
+        <small v-if="d.src" class="hint"
+          >{{ d.format === 'png' ? d.size + ' px' : 'SVG' }} · 纠错 {{ d.level }} ·
+          本地生成，不上传内容</small
+        >
       </section>
     </div>
   </template>
 
   <template v-else>
-    <div class="columns qr-columns">
+    <div class="qr-columns">
       <section
         class="tool-card drop-zone"
         :class="{ dragging }"
@@ -341,16 +374,22 @@ onBeforeUnmount(() => {
     aria-label="手动复制识别结果"
     @focus="($event.target as HTMLInputElement).select()"
   />
-
-  <footer v-if="d.tab === 'generate'" class="tool-statusbar">
-    <span v-if="genError" role="alert">{{ genError }}</span>
-    <span v-else class="hint">参数变化自动重绘 · 所见即所得，保存的就是当前预览</span>
-  </footer>
 </template>
 
 <style scoped>
 .qr-columns {
-  min-height: 240px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 360px;
+}
+@container (max-width:620px) {
+  .qr-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(340px, auto);
+    flex: none;
+  }
 }
 .qr-options {
   display: grid;
@@ -375,10 +414,16 @@ onBeforeUnmount(() => {
   min-height: 200px;
   padding: 14px;
   border-radius: var(--radius-control);
-  background: #ffffff;
+  background: var(--field);
   border: 1px solid var(--meowv-os-divider);
 }
+.qr-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
 .qr-image {
+  background: white;
   width: min(100%, 300px);
   aspect-ratio: 1;
   image-rendering: pixelated;

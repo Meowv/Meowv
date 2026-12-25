@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { imageActions as ops } from './actions';
-import { useFileCommands } from '../../session/commands';
+import { OPEN_PREVIEW } from '@/contracts/files';
+import { UiIcon } from '@/shared/icons';
+import ToolActionMenu from '../../components/ToolActionMenu.vue';
+import {
+  useFileCommands,
+  useToolCommands,
+  confirmationKey,
+  type Action,
+} from '../../session/commands';
 import MarkImage from '../../components/MarkImage.vue';
 import { hex, rgbToHsl } from '../../shared/colors';
 import { historyOf } from '../../session/history';
@@ -23,7 +31,15 @@ import FileDrop from '../../components/FileDrop.vue';
 import ImportFiles from '../../components/ImportFiles.vue';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ action: string; active: boolean; shown?: boolean; incoming?: File }>();
+const props = defineProps<{
+  id?: string;
+  action: string;
+  active: boolean;
+  shown?: boolean;
+  incoming?: File;
+}>();
+const picker = ref<InstanceType<typeof ImportFiles>>();
+const confirmTool = inject(confirmationKey, async () => false);
 const emit = defineEmits<{ dirty: [boolean]; received: [boolean]; handoff: [File] }>();
 
 const {
@@ -44,6 +60,8 @@ const index = ref(0),
   keepFormat = ref(true),
   pickedFormat = ref('hex');
 
+const zoom = ref(0),
+  space = ref(false);
 const stage = ref<HTMLElement>(),
   origCanvas = ref<HTMLCanvasElement>(),
   cropOverlay = ref<HTMLElement>(),
@@ -160,7 +178,10 @@ watch(
 watch(
   () => props.active,
   (active) => {
-    if (!active) video.value?.pause();
+    if (!active) {
+      video.value?.pause();
+      space.value = false;
+    }
   },
 );
 watch(items, (list) => {
@@ -239,7 +260,7 @@ async function add(files: File[]) {
         throw Error('请拆批：单个文件限 128 MiB，最多 50 张、合计 256 MiB');
       }
       if (rawFile.type.startsWith('video/')) {
-        if (url.value && !confirm('替换当前视频？')) continue;
+        if (url.value && !(await confirmTool('替换当前视频？'))) continue;
         if (url.value) URL.revokeObjectURL(url.value);
         url.value = URL.createObjectURL(rawFile);
         mode.value = 11;
@@ -276,7 +297,11 @@ async function add(files: File[]) {
   } catch (e) {
     status.value = String(e);
   } finally {
-    if (!task.signal.aborted && list.length > items.value.length) commit(list);
+    if (!task.signal.aborted && list.length > items.value.length) {
+      if (mode.value === 11 && !url.value) mode.value = 0;
+      commit(list);
+      track(ops[mode.value]);
+    }
     busy.value = false;
   }
 }
@@ -285,9 +310,10 @@ watch(
   () => props.incoming,
   async (file) => {
     if (file) {
-      const before = items.value.length;
+      const before = items.value.length,
+        oldUrl = url.value;
       await add([file]);
-      emit('received', items.value.length > before);
+      emit('received', items.value.length > before || oldUrl !== url.value);
     }
   },
   { immediate: true },
@@ -329,6 +355,9 @@ function edited() {
   const targets = new Set(batch.value);
   return items.value.map((a) => (targets.has(a) ? { ...a, recipe: { ...a.recipe, ...delta } } : a));
 }
+watch([edit, quality, format, keepFormat, layout, mergeCanvas, gif, pdfOpts], () => {
+  if (items.value.length || url.value) emit('dirty', true);
+});
 function applyToBatch() {
   try {
     const next = edited();
@@ -351,7 +380,21 @@ function mergeOptions() {
 }
 
 watch(
-  [items, mode, layout, format, quality, keepFormat, mergeCanvas, () => props.active, edit, index],
+  [
+    items,
+    picked,
+    all,
+    () => !!zoom.value,
+    mode,
+    layout,
+    format,
+    quality,
+    keepFormat,
+    mergeCanvas,
+    () => props.active,
+    edit,
+    index,
+  ],
   async (_, __, cleanup) => {
     const id = ++generation;
     let stale = false;
@@ -372,6 +415,7 @@ watch(
         const target = origCanvas.value;
         if (target) {
           const c = await drawOriginal(current.value);
+          if (stale || id !== generation) return;
           target.width = c.width;
           target.height = c.height;
           target.getContext('2d')!.drawImage(c, 0, 0);
@@ -384,18 +428,21 @@ watch(
       }
       const previewItems = edited();
       const batchSet = new Set(batch.value.map((b) => b.file));
-      const previewList =
-        mode.value === 5
-          ? previewItems.filter((a) => batchSet.has(a.file))
-          : previewItems.filter((a) => batchSet.has(a.file));
+      const previewList = previewItems.filter((a) => batchSet.has(a.file));
       const active = previewItems.find((a) => a.file === current.value?.file) ?? previewItems[0]!;
       const jpeg =
         format.value === 'jpeg' ||
         (mode.value === 7 && keepFormat.value && /jpe?g/i.test(active.file.type));
       const c =
         mode.value === 5
-          ? await combine(previewList, layout.value, jpeg, 1100, mergeOptions())
-          : await paint(active, jpeg, 1100);
+          ? await combine(
+              previewList,
+              layout.value,
+              jpeg,
+              zoom.value ? Infinity : 1100,
+              mergeOptions(),
+            )
+          : await paint(active, jpeg, zoom.value ? Infinity : 1100);
       if (stale || id !== generation) return;
       stage.value?.replaceChildren(c);
       swatches.value = paletteStats(c);
@@ -412,14 +459,13 @@ watch(
           mode.value === 7 && keepFormat.value
             ? mimeFor(previewItem.file.type).format
             : format.value;
-        const mime = fmt === 'ico' || fmt === 'svg' ? 'image/png' : `image/${fmt}`;
-        const blob = await encode(
-          await paint(previewItem, mime === 'image/jpeg'),
-          mime,
+        const { blob } = await encodeCanvas(
+          await paint(previewItem, fmt === 'jpeg'),
+          fmt,
           quality.value,
         );
         if (id === generation) {
-          size.value += ` → 预计导出 ${Math.ceil(blob.size / 1024)} KB`;
+          size.value += ` → 预计导出 ${Math.ceil(blob.size / 1024)} KB · ${blob.size <= active.file.size ? '减少' : '增加'}${Math.round(Math.abs(1 - blob.size / Math.max(1, active.file.size)) * 100)}%`;
         }
       }
     } catch (e) {
@@ -432,7 +478,7 @@ watch(
 );
 
 async function drawOriginal(a: Asset) {
-  const maxSide = 1100;
+  const maxSide = zoom.value && a.w * a.h <= 24000000 ? Infinity : 1100;
   const scale = Math.min(1, maxSide / Math.max(a.w, a.h));
   const ctx = canvas(a.w * scale, a.h * scale);
   const bitmap = await createImageBitmap(a.file);
@@ -550,7 +596,7 @@ async function renderLiveMerge(list: Asset[]) {
   const id = ++generation;
   try {
     const jpeg = format.value === 'jpeg';
-    const c = await combine(list, layout.value, jpeg, 1100, mergeOptions());
+    const c = await combine(list, layout.value, jpeg, zoom.value ? Infinity : 1100, mergeOptions());
     if (id === generation) stage.value?.replaceChildren(c);
   } catch {
     // 拖动过程中尺寸暂时越界时忽略
@@ -667,7 +713,7 @@ async function previewGif() {
   }
 }
 
-async function save(handoff = false) {
+async function save(handoff = false, preview = false) {
   if (busy.value) return;
   busy.value = true;
   task = new AbortController();
@@ -716,8 +762,14 @@ async function save(handoff = false) {
         }
       }
       signal.throwIfAborted();
+      if (preview && openPreview && files[0]) {
+        const { blob, name } = files[0];
+        await openPreview(new File([blob], name, { type: blob.type }));
+        return;
+      }
       await saveFiles(files, 'images', signal);
     }
+    track(ops[mode.value]);
     status.value = '已开始下载';
     if (selected.length === items.value.length && !url.value) emit('dirty', false);
   } catch (e) {
@@ -756,6 +808,91 @@ onBeforeUnmount(() => {
   for (const u of thumbMap.values()) URL.revokeObjectURL(u);
   thumbMap.clear();
 });
+const openPreview = inject(OPEN_PREVIEW, undefined);
+const ready = computed(() => (mode.value === 11 ? !!url.value : !!current.value));
+const inspector = ref(false),
+  original = ref(false),
+  pan = reactive({ x: 0, y: 0 });
+const canPreview = computed(
+  () =>
+    !!openPreview &&
+    mode.value < 9 &&
+    (mode.value === 5 ? batch.value.length > 0 : batch.value.length === 1) &&
+    !busy.value,
+);
+function scale(n: number) {
+  zoom.value = Math.max(0, Math.min(4, n));
+  pan.x = pan.y = 0;
+}
+watch([mode, index], () => {
+  scale(0);
+  original.value = false;
+});
+function drag(e: PointerEvent) {
+  if (!space.value) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const el = e.currentTarget as HTMLElement;
+  el.setPointerCapture(e.pointerId);
+  el.onpointermove = (p) => {
+    pan.x += p.movementX;
+    pan.y += p.movementY;
+  };
+  el.onlostpointercapture = () => {
+    el.onpointermove = null;
+  };
+}
+function spaceKey(e: KeyboardEvent) {
+  if (e.code !== 'Space') return;
+  if (e.type === 'keyup') {
+    space.value = false;
+    return;
+  }
+  if (
+    !props.active ||
+    !current.value ||
+    mode.value === 11 ||
+    (e.target as HTMLElement)?.closest?.('input,textarea,button,select,[contenteditable]')
+  )
+    return;
+  e.preventDefault();
+  space.value = true;
+}
+function release() {
+  space.value = false;
+}
+window.addEventListener('keydown', spaceKey);
+window.addEventListener('keyup', spaceKey);
+window.addEventListener('blur', release);
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', spaceKey);
+  window.removeEventListener('keyup', spaceKey);
+  window.removeEventListener('blur', release);
+});
+const groups = [
+  ['编辑', [0, 1, 2, 3, 4]],
+  ['转换', [7, 8, 9]],
+  ['合成', [5, 10, 11]],
+  ['分析', [6]],
+] as const;
+function choose(i: number) {
+  mode.value = i;
+  track(ops[i]);
+}
+const actions = () => ops.map((op, i): Action => [op, () => choose(i), !busy.value]);
+const track = useToolCommands(props, () => [
+  ...actions(),
+  ['添加文件', () => picker.value?.open(), !busy.value, 'file'],
+  ['在预览中打开', () => save(false, true), canPreview.value, 'file'],
+  ...(
+    [
+      ['放大', () => scale((zoom.value || 1) + 0.25)],
+      ['缩小', () => scale(Math.max(0.25, (zoom.value || 1) - 0.25))],
+      ['实际尺寸', () => scale(1)],
+      ['适应窗口', () => scale(0)],
+    ] as Action[]
+  ).map(([label, fn]): Action => [label, fn, !!current.value && mode.value !== 11, 'view']),
+]);
 useFileCommands(
   props,
   busy,
@@ -766,21 +903,53 @@ useFileCommands(
 </script>
 
 <template>
-  <div class="bar" style="flex: none">
+  <nav class="img-op-nav bar tool-toolbar" aria-label="图片操作">
+    <button
+      v-for="i in [0, 1, 7, 8]"
+      :key="i"
+      :aria-pressed="mode === i"
+      :disabled="busy"
+      @click="choose(i)"
+    >
+      <UiIcon
+        :name="i === 0 ? 'crop' : i === 1 ? 'resize' : i === 7 ? 'compress' : 'convert'"
+        :size="18"
+      />{{ shortLabels[i] }}
+    </button>
+    <ToolActionMenu
+      :label="[0, 1, 7, 8].includes(mode) ? '更多' : shortLabels[mode]!"
+      :items="
+        groups.flatMap(([label, ids]) =>
+          ids.map((i): Action => [label + ' · ' + shortLabels[i], () => choose(i), !busy]),
+        )
+      "
+    />
+    <span style="flex: 1" />
     <ImportFiles
-      label="选择图片或视频"
+      v-if="ready"
+      ref="picker"
+      label="添加"
+      :primary="false"
       accept="image/*,video/*,.svg,.heic,.heif,.tif,.tiff"
       multiple
       :disabled="busy"
       @files="add"
     />
-    <template v-if="past.length || future.length">
-      <button :disabled="busy || !past.length" @click="undo">撤销</button>
-      <button :disabled="busy || !future.length" @click="redo">重做</button>
-    </template>
-    <span style="flex: 1" />
+    <button
+      v-if="ready"
+      class="inspector-toggle"
+      :aria-expanded="inspector"
+      @click="inspector = !inspector"
+    >
+      参数
+    </button>
     <button v-if="busy" @click="task.abort()">取消</button>
-    <button v-else class="primary" :disabled="mode === 11 ? !url : !batch.length" @click="save()">
+    <button
+      v-else-if="ready"
+      class="primary"
+      :disabled="mode === 11 ? !url : !batch.length"
+      @click="save()"
+    >
       导出{{
         mode >= 10
           ? ' GIF'
@@ -789,23 +958,9 @@ useFileCommands(
             : ' ' + (mode === 7 && keepFormat ? '图片' : format.toUpperCase())
       }}
     </button>
-  </div>
-
-  <div class="img-workspace">
-    <nav class="img-op-nav" aria-label="图片操作">
-      <button
-        v-for="(label, i) in shortLabels"
-        :key="ops[i]"
-        type="button"
-        :aria-pressed="mode === i"
-        :disabled="busy"
-        @click="mode = i"
-      >
-        {{ label }}
-      </button>
-    </nav>
-
-    <div class="img-main">
+  </nav>
+  <div class="img-workspace" :class="{ unloaded: !ready }">
+    <div class="img-main" :class="{ empty: !ready }">
       <div class="img-preview-col">
         <div v-if="items.length && mode !== 11" class="strip">
           <div
@@ -848,7 +1003,12 @@ useFileCommands(
 
         <div
           class="stage"
-          :class="{ 'drop-border': !items.length && !url }"
+          :style="{ '--pan': 'translate(' + pan.x + 'px,' + pan.y + 'px)', '--zoom': zoom || 1 }"
+          :class="[{ 'drop-border': !ready, actual: zoom > 0, compare: original, panning: space }]"
+          @keydown.space.self.prevent="space = true"
+          @keyup.space="space = false"
+          @blur="space = false"
+          @pointerdown.capture="drag"
           tabindex="0"
           @dragover.prevent.stop
           @drop.prevent.stop="add(Array.from($event.dataTransfer?.files ?? []))"
@@ -908,19 +1068,45 @@ useFileCommands(
             @click="sample"
             @pointerdown="startLayerDrag"
           />
-          <FileDrop v-else type="image" />
+          <FileDrop v-else :type="mode === 11 ? 'video' : 'image'"
+            ><ImportFiles
+              ref="picker"
+              :label="mode === 11 ? '选择视频' : '选择图片'"
+              :accept="mode === 11 ? 'video/*' : 'image/*,.heic,.heif,.tif,.tiff'"
+              multiple
+              :disabled="busy"
+              @files="add"
+          /></FileDrop>
+          <img
+            v-if="original && current"
+            class="original"
+            :src="thumbMap.get(current.file)"
+            alt="原图"
+          />
 
           <!-- stage 在非裁剪模式直接替换子元素，裁剪画布通过独立挂载保持 -->
         </div>
 
-        <footer class="tool-statusbar">
+        <div v-if="ready && mode !== 11" class="bar">
+          <button title="缩小" @click="scale(Math.max(0.25, (zoom || 1) - 0.25))">−</button>
+          <button title="实际尺寸" @click="scale(1)">
+            {{ zoom ? Math.round(zoom * 100) + '%' : '1:1' }}
+          </button>
+          <button title="放大" @click="scale((zoom || 1) + 0.25)">＋</button>
+          <button @click="scale(0)">适应窗口</button
+          ><button :aria-pressed="original" @click="original = !original">原图</button>
+          <button v-if="canPreview" @click="save(false, true)">在预览中打开</button>
+        </div>
+        <footer v-if="ready || status" class="tool-statusbar">
           <span class="status-text" role="status">{{ status }}</span>
-          <span class="hint">{{ size }}</span>
-          <span class="hint">处理 {{ batch.length }} / {{ items.length || 1 }} 张</span>
+          <span v-if="ready && mode !== 11" class="hint">{{ size }}</span>
+          <span v-if="items.length && mode !== 11" class="hint"
+            >已选择 {{ batch.length }} / {{ items.length }} 张</span
+          >
         </footer>
       </div>
 
-      <aside class="img-params">
+      <aside v-if="ready" class="img-params" :class="{ expanded: inspector }">
         <fieldset
           v-if="mode === 11 ? url : items.length"
           :disabled="busy"
@@ -1421,9 +1607,6 @@ useFileCommands(
             </div>
           </template>
         </fieldset>
-        <div v-else class="tool-card hint-card">
-          <small class="hint">选择或拖入{{ mode === 11 ? '视频' : '图片' }}后显示参数</small>
-        </div>
       </aside>
     </div>
   </div>
@@ -1431,33 +1614,56 @@ useFileCommands(
 
 <style scoped>
 .img-workspace {
-  display: grid;
-  grid-template-columns: 124px minmax(0, 1fr);
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
-}
-.img-op-nav {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-self: start;
-  padding: 4px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: var(--radius-card);
-  background: var(--meowv-os-tile);
+  flex: 1;
+  min-height: 260px;
 }
-.img-op-nav button {
-  justify-content: flex-start !important;
-  padding: 6px 9px !important;
-  font-size: 12.5px;
-  border-radius: var(--radius-control-compact) !important;
-  background: transparent !important;
+.img-main {
+  flex: 1;
 }
-.img-op-nav button[aria-pressed='true'] {
-  background: var(--meowv-os-selected) !important;
-  color: var(--accent) !important;
-  font-weight: 600;
+.unloaded,
+.unloaded .img-preview-col,
+.unloaded .stage {
+  min-height: 156px;
+}
+.img-main.empty .stage {
+  background: none;
+}
+.img-main.empty .img-preview-col {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.strip {
+  order: 1;
+}
+.stage :is(.painting, .crop-stage, .original) {
+  transform: var(--pan) scale(var(--zoom));
+}
+.stage.panning {
+  cursor: grabbing;
+}
+.stage.compare :is(.painting, .crop-stage) {
+  visibility: hidden;
+}
+.original {
+  position: absolute;
+  max-height: 100%;
+}
+.stage.actual .painting :deep(canvas),
+.stage.actual .original {
+  max-width: none;
+  max-height: none;
+}
+.stage.actual .crop-box-wrap {
+  width: auto !important;
+  max-width: none;
+  max-height: none;
+}
+.stage.actual canvas.orig-canvas {
+  width: auto;
+  max-width: none;
 }
 .img-main {
   display: flex;
@@ -1713,71 +1919,38 @@ video {
   max-width: 60%;
   overflow-wrap: anywhere;
 }
-@media (min-width: 1px) {
-  .img-workspace {
-    grid-template-columns: 124px minmax(0, 1fr);
-  }
-}
-</style>
 
-<style scoped>
-@container (min-width: 760px) {
-  .img-workspace {
-    grid-template-columns: 120px minmax(0, 1fr);
-  }
-  .img-main {
+.img-params {
+  display: flex;
+  min-height: 0;
+  overflow: auto;
+}
+.params-card {
+  flex: 1;
+  min-height: 0;
+}
+@container (min-width:760px) {
+  .img-main:not(.empty) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 284px;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) 280px;
   }
-  .img-params {
-    display: flex;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .params-card,
-  .hint-card {
-    flex: 1;
-    min-height: 0;
+  .img-op-nav .inspector-toggle {
+    display: none;
   }
 }
-@container (max-width: 759px) {
-  .img-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    overflow: auto;
-    align-content: start;
+@container (max-width:759px) {
+  .img-params {
+    display: none;
   }
-  .img-op-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .img-main {
+  .img-params.expanded {
     display: flex;
-    flex-direction: column;
-    overflow: visible;
-    flex: none;
-  }
-  .img-preview-col {
-    flex: none;
-    height: auto;
-    min-height: 0;
-  }
-  .stage {
-    flex: none;
-    height: 170px;
-    min-height: 170px;
-  }
-  .crop-stage {
-    min-height: 160px;
-  }
-  .params-card,
-  .hint-card {
-    overflow: visible;
-    max-height: none;
-    flex: none;
-  }
-  .painting :deep(canvas) {
-    max-height: 160px;
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    width: min(100%, 300px);
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+    border-radius: 12px;
   }
 }
 </style>

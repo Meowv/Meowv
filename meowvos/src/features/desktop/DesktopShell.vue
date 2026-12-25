@@ -103,6 +103,7 @@ import type {
   WindowViewSource,
 } from '@/contracts/windows';
 import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget';
+import { OPEN_PREVIEW } from '@/contracts/files';
 import { useFileCenter } from '@/features/file-center';
 import { previewHandler, launcherApps } from '@/app/registry';
 import WindowHost from '@/app/windows/WindowHost.vue';
@@ -1525,6 +1526,7 @@ const files = useFileCenter({
     !context.value &&
     !blankMenu.value,
 });
+provide(OPEN_PREVIEW, files.openPreview);
 watch(() => auth.userId, files.dispose, { flush: 'sync' });
 
 watch(mainPanelOpen, (open) => {

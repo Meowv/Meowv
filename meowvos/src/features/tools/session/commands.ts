@@ -1,5 +1,5 @@
-import { useWindowCommands } from '@/shared/windows/commands';
-import type { Ref } from 'vue';
+import { useWindowCommands, type WindowCommand } from '@/shared/windows/commands';
+import { inject, type InjectionKey, type Ref } from 'vue';
 export function useFileCommands(
   props: { shown?: boolean },
   busy: Ref<boolean>,
@@ -34,4 +34,34 @@ export function useFileCommands(
         ]
       : [],
   );
+}
+
+export type Action = [
+  label: string,
+  invoke: () => unknown,
+  enabled?: boolean,
+  section?: WindowCommand['section'],
+];
+export const confirmationKey: InjectionKey<(message: string) => Promise<boolean>> =
+  Symbol('tools-confirm');
+export const activityKey: InjectionKey<(id: string, action: string) => void> =
+  Symbol('tools-activity');
+export function useToolCommands(props: { shown?: boolean; id?: string }, actions: () => Action[]) {
+  const track = inject(activityKey, undefined);
+  useWindowCommands(() =>
+    props.shown
+      ? actions().map(([label, run, enabled, section = 'tools']) => ({
+          id: section + '.tools-' + label,
+          section,
+          label,
+          enabled,
+          invoke: async () => {
+            await run();
+          },
+        }))
+      : [],
+  );
+  return (action = '') => {
+    if (props.id && props.shown) track?.(props.id, action);
+  };
 }

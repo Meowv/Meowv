@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import DiffInput from '../../components/DiffInput.vue';
+import ToolSplitView from '../../components/ToolSplitView.vue';
+import ToolActionMenu from '../../components/ToolActionMenu.vue';
+import { useToolCommands, type Action } from '../../session/commands';
 import { compareJson, compareText, type DiffRow, type StructuralDifference } from './diff';
 import { useCopy } from '../../shared/useCopy';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string> }>();
+const props = defineProps<{
+  id?: string;
+  shown?: boolean;
+  action?: string;
+  draft: Record<string, string>;
+}>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
 
@@ -21,7 +30,7 @@ d.right ??= '';
 d.jsonLeft ??= '';
 d.jsonRight ??= '';
 d.mode ??= savedPrefs.mode || 'text';
-d.view ??= savedPrefs.view || 'split';
+d.view = 'split';
 d.granularity ??= savedPrefs.granularity || 'line';
 d.optCase ??= savedPrefs.optCase || '0';
 d.optWs ??= savedPrefs.optWs || '0';
@@ -65,8 +74,11 @@ const rows = shallowRef<DiffRow[]>([]),
   statusKind = ref<'info' | 'error'>('info'),
   cursor = ref(0),
   showRules = ref(false),
-  showJsonPanel = ref(true),
+  showJsonPanel = ref(false),
   activePointer = ref('');
+const leftInput = ref<InstanceType<typeof DiffInput>>(),
+  rightInput = ref<InstanceType<typeof DiffInput>>();
+const direct = computed(() => d.view === 'split' || !rows.value.length);
 const resultBox = ref<HTMLElement>();
 const expandedFolds = ref(new Set<string>());
 const { copy, status: copyStatus, fallback } = useCopy();
@@ -131,9 +143,14 @@ function runCompare() {
     try {
       const json = compareJson(leftModel.value, rightModel.value, d.sort === '1');
       structural.value = { differences: json.differences, summary: json.summary };
-      const textResult = compareText(json.leftText, json.rightText, { granularity, ignore });
-      rows.value = textResult.rows;
-      changeIndexes.value = textResult.changeIndexes;
+      const textResult =
+        d.view === 'split'
+          ? compareText(leftModel.value, rightModel.value, { granularity, ignore })
+          : compareText(json.leftText, json.rightText, { granularity, ignore });
+      rows.value = json.differences.length
+        ? textResult.rows
+        : textResult.rows.map((row) => ({ ...row, type: 'equal' }));
+      changeIndexes.value = json.differences.length ? textResult.changeIndexes : [];
       cursor.value = 0;
       status.value = json.differences.length ? '' : 'JSON 结构一致';
       if (!json.differences.length) statusKind.value = 'info';
@@ -185,6 +202,7 @@ watch(
     leftModel.value,
     rightModel.value,
     d.mode,
+    d.view,
     d.granularity,
     d.optCase,
     d.optWs,
@@ -194,6 +212,9 @@ watch(
   () => {
     emit('dirty', !!(d.text || d.right || d.jsonLeft || d.jsonRight));
     clearTimeout(timer);
+    rows.value = [];
+    changeIndexes.value = [];
+    structural.value = undefined;
     timer = setTimeout(runCompare, 250);
   },
   { immediate: true },
@@ -213,11 +234,24 @@ function jump(step: number) {
 async function scrollToRow(rowIndex: number) {
   if (rowIndex < 0) return;
   await nextTick();
+  if (direct.value) {
+    const row = rows.value[rowIndex];
+    if (row?.leftLine) leftInput.value?.reveal(row.leftLine);
+    if (row?.rightLine) rightInput.value?.reveal(row.rightLine);
+    return;
+  }
   resultBox.value
     ?.querySelector(`[data-row="${rowIndex}"]`)
     ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
-function locatePointer(diff: StructuralDifference) {
+async function locatePointer(diff: StructuralDifference) {
+  if (direct.value) {
+    d.view = 'inline';
+    await nextTick();
+    clearTimeout(timer);
+    runCompare();
+    await nextTick();
+  }
   activePointer.value = diff.pointer;
   const line = diff.originalLine ?? diff.modifiedLine ?? 1;
   const idx =
@@ -259,6 +293,36 @@ function toggleFold(key: string) {
   else next.add(key);
   expandedFolds.value = next;
 }
+const extras = (): Action[] => [
+  ['示例', loadSample],
+  ['复制左侧', () => copy(leftModel.value), !!leftModel.value],
+  ['复制右侧', () => copy(rightModel.value), !!rightModel.value],
+  [
+    '清空内容',
+    () => {
+      leftModel.value = '';
+      rightModel.value = '';
+    },
+    !!(leftModel.value || rightModel.value),
+    'edit',
+  ],
+];
+const track = useToolCommands(props, () => [
+  ['交换内容', swapSides],
+  ['上一个差异', () => jump(-1), !!changeIndexes.value.length],
+  ['下一个差异', () => jump(1), !!changeIndexes.value.length],
+  ...extras(),
+]);
+watch(
+  () => props.action,
+  (a) => {
+    if (a) d.mode = a === 'JSON 模式' ? 'json' : 'text';
+  },
+  { immediate: true },
+);
+watch([leftModel, rightModel], () => {
+  if (leftModel.value || rightModel.value) track(d.mode === 'json' ? 'JSON 模式' : '文本模式');
+});
 </script>
 
 <template>
@@ -297,28 +361,17 @@ function toggleFold(key: string) {
       </div>
       <div class="seg" role="group" aria-label="结果布局">
         <button type="button" :aria-pressed="d.view === 'split'" @click="d.view = 'split'">
-          并排
+          双栏编辑
         </button>
         <button type="button" :aria-pressed="d.view === 'inline'" @click="d.view = 'inline'">
-          行内
+          行内预览
         </button>
       </div>
       <button type="button" :aria-expanded="showRules" @click="showRules = !showRules">规则</button>
     </div>
     <div class="bar">
       <button type="button" title="交换左右两侧内容" @click="swapSides">交换</button>
-      <button type="button" @click="loadSample">示例</button>
-      <button type="button" :disabled="!leftModel" @click="copy(leftModel)">复制左</button>
-      <button type="button" :disabled="!rightModel" @click="copy(rightModel)">复制右</button>
-      <button
-        type="button"
-        @click="
-          leftModel = '';
-          rightModel = '';
-        "
-      >
-        清空
-      </button>
+      <ToolActionMenu label="更多" compact :items="extras()" />
     </div>
   </div>
 
@@ -342,21 +395,6 @@ function toggleFold(key: string) {
     >
   </div>
 
-  <div class="columns editor-columns">
-    <textarea
-      v-model="leftModel"
-      :placeholder="d.mode === 'json' ? '左侧 JSON（独立草稿）' : '左侧原文（独立草稿）'"
-      aria-label="左侧对比内容"
-      spellcheck="false"
-    />
-    <textarea
-      v-model="rightModel"
-      :placeholder="d.mode === 'json' ? '右侧 JSON（独立草稿）' : '右侧内容（独立草稿）'"
-      aria-label="右侧对比内容"
-      spellcheck="false"
-    />
-  </div>
-
   <div class="bar result-bar" style="flex: none">
     <div class="bar">
       <button type="button" :disabled="!changeIndexes.length" @click="jump(-1)">上一个</button>
@@ -370,17 +408,6 @@ function toggleFold(key: string) {
       </span>
     </div>
     <div class="bar">
-      <span class="hint mono"
-        >+{{
-          structural ? structural.summary.added : rows.filter((r) => r.type === 'add').length
-        }}
-        −{{
-          structural ? structural.summary.removed : rows.filter((r) => r.type === 'remove').length
-        }}
-        ~{{
-          structural ? structural.summary.modified : rows.filter((r) => r.type === 'change').length
-        }}</span
-      >
       <button v-if="structural" type="button" @click="showJsonPanel = !showJsonPanel">
         {{ showJsonPanel ? '收起结构差异' : '展开结构差异' }}
       </button>
@@ -388,7 +415,22 @@ function toggleFold(key: string) {
   </div>
 
   <div class="diff-body" :class="{ withPanel: structural && showJsonPanel }">
+    <ToolSplitView v-if="direct" sync
+      ><DiffInput
+        ref="leftInput"
+        v-model="leftModel"
+        :current="currentChangeRow"
+        :rows="rows"
+        side="left" /><template #right
+        ><DiffInput
+          ref="rightInput"
+          v-model="rightModel"
+          :current="currentChangeRow"
+          :rows="rows"
+          side="right" /></template
+    ></ToolSplitView>
     <div
+      v-else
       ref="resultBox"
       class="diff-scroll"
       :class="{ inline: d.view === 'inline' }"
@@ -501,26 +543,21 @@ function toggleFold(key: string) {
     >
       {{ status || copyStatus }}
     </span>
-    <span class="hint">250ms 自动对比 · 偏好自动保存在本机，正文不写入存储</span>
+    <span class="hint mono"
+      >+{{
+        structural ? structural.summary.added : rows.filter((r) => r.type === 'add').length
+      }}
+      −{{
+        structural ? structural.summary.removed : rows.filter((r) => r.type === 'remove').length
+      }}
+      ~{{
+        structural ? structural.summary.modified : rows.filter((r) => r.type === 'change').length
+      }}</span
+    >
   </footer>
 </template>
 
 <style scoped>
-.editor-columns {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px;
-  flex: none;
-  min-height: 0 !important;
-}
-.editor-columns textarea {
-  min-height: 64px;
-  max-height: 112px;
-  height: 96px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  resize: none;
-}
 .rules-card {
   padding: 8px 12px;
   border: 1px solid var(--meowv-os-divider);
@@ -535,7 +572,7 @@ function toggleFold(key: string) {
 .diff-body {
   display: flex;
   flex: 1;
-  min-height: 140px;
+  min-height: 220px;
   gap: 10px;
   overflow: hidden;
 }
@@ -678,6 +715,14 @@ function toggleFold(key: string) {
 }
 .error {
   color: #d65945;
+}
+@container (max-width:600px) {
+  .diff-body {
+    min-height: 430px;
+  }
+  .diff-body.withPanel {
+    min-height: 620px;
+  }
 }
 @container (max-width: 760px) {
   .diff-body.withPanel {

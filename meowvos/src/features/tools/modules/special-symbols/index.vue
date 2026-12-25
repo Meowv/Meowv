@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { useToolCommands } from '../../session/commands';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   categoryLabels,
   formatCodePoint,
@@ -13,7 +14,7 @@ import { buildIndex, filterSymbols, type IndexedSymbol } from './search';
 import { useCopy } from '../../shared/useCopy';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ draft: Record<string, string> }>();
+const props = defineProps<{ id?: string; shown?: boolean; draft: Record<string, string> }>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
 
@@ -36,28 +37,32 @@ const loaded = ref<Partial<Record<SpecialSymbolCategoryId, IndexedSymbol[]>>>({}
   loadError = ref(''),
   hovered = ref<IndexedSymbol>(),
   copiedLabel = ref(''),
+  copiedValue = ref(''),
   allRequested = ref(false);
 
 let loadSeq = 0,
   copyTimer: ReturnType<typeof setTimeout> | undefined;
-const { copy } = useCopy();
+const { copy, status, fallback } = useCopy();
 
 const searching = computed(() => d.text.trim().length > 0);
-const visible = computed(() => {
+const details = ref(false),
+  recent = ref(false);
+const history = ref<IndexedSymbol[]>(JSON.parse(d.recent || '[]'));
+const matches = computed(() => {
+  if (recent.value && !searching.value) return history.value;
   const index = specialSymbolCategoryIds.flatMap((id) => loaded.value[id] ?? []);
   return filterSymbols(index, d.text, {
     category: searching.value ? 'all' : (d.group as SpecialSymbolCategoryId),
-    limit: 800,
+    limit: 801,
   });
 });
+const visible = computed(() => matches.value.slice(0, 800));
 const totalInView = computed(() =>
   specialSymbolCategoryIds
     .filter((id) => searching.value || id === d.group)
     .reduce((sum, id) => sum + (loaded.value[id]?.length ?? 0), 0),
 );
-const truncated = computed(
-  () => !searching.value && totalInView.value > 800 && visible.value.length >= 800,
-);
+const truncated = computed(() => matches.value.length > 800);
 
 async function ensureCategory(id: SpecialSymbolCategoryId) {
   if (loaded.value[id]) return;
@@ -65,7 +70,7 @@ async function ensureCategory(id: SpecialSymbolCategoryId) {
   loaded.value = { ...loaded.value, [id]: buildIndex(id, items) };
 }
 async function loadCurrent() {
-  const id = loadSeq++;
+  const id = ++loadSeq;
   loading.value = true;
   loadError.value = '';
   try {
@@ -88,7 +93,7 @@ async function loadAllForSearch() {
 watch(
   () => d.group,
   () => {
-    if (!searching.value) void loadCurrent();
+    void loadCurrent();
   },
 );
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -114,7 +119,12 @@ async function selectItem(entry: IndexedSymbol) {
   hovered.value = entry;
   const payload = payloadOf(entry.item, d.copyMode);
   await copy(payload);
+  if (fallback.value) return;
+  track();
+  history.value = [entry, ...history.value.filter((r) => r.value !== entry.value)].slice(0, 24);
+  d.recent = JSON.stringify(history.value);
   copiedLabel.value = payload;
+  copiedValue.value = entry.value;
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedLabel.value = ''), 2000);
 }
@@ -122,24 +132,37 @@ const detailText = computed(() => {
   const entry = hovered.value;
   if (!entry) return '点击符号复制 · 悬停查看名称、Unicode 码点与 HTML 实体';
   const entity = htmlEntityOf(entry.item) || '—';
-  return `${categoryLabels[entry.category]} · ${entry.item.name} · ${formatCodePoint(entry.item.value)} · ${entity}`;
+  const zh = entry.extra.match(/[一-鿿]+/)?.[0] || categoryLabels[entry.category];
+  return `点击复制 · ${zh} · ${entry.item.name} · ${formatCodePoint(entry.item.value)} · ${entity}`;
+});
+const track = useToolCommands(props, () => [
+  ['复制字符', () => (d.copyMode = 'char')],
+  ['复制 HTML 实体', () => (d.copyMode = 'html')],
+  ['复制码点', () => (d.copyMode = 'code')],
+  ['显示码点', () => (details.value = !details.value)],
+]);
+function navigate(e: KeyboardEvent, i: number) {
+  const el = e.currentTarget as HTMLElement,
+    grid = el.parentElement!;
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  const offset: Record<string, number> = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowDown: cols,
+    ArrowUp: -cols,
+  };
+  if (!offset[e.key]) return;
+  e.preventDefault();
+  (grid.children[i + offset[e.key]] as HTMLElement | undefined)?.focus();
+}
+onBeforeUnmount(() => {
+  clearTimeout(copyTimer);
+  clearTimeout(searchTimer);
+  loadSeq++;
 });
 </script>
 
 <template>
-  <div class="cat-strip" role="group" aria-label="符号分类">
-    <button
-      v-for="id in specialSymbolCategoryIds"
-      :key="id"
-      type="button"
-      class="cat-pill"
-      :aria-pressed="d.group === id"
-      @click="d.group = id"
-    >
-      {{ categoryLabels[id] }}
-    </button>
-  </div>
-
   <div class="bar search-bar" style="flex: none">
     <input
       v-model="d.text"
@@ -159,6 +182,34 @@ const detailText = computed(() => {
         U+ 码点
       </button>
     </div>
+    <label><input v-model="details" type="checkbox" />显示码点</label>
+  </div>
+
+  <div class="cat-strip" role="group" aria-label="符号分类">
+    <button
+      class="cat-pill"
+      :aria-pressed="recent"
+      @click="
+        recent = true;
+        d.text = '';
+      "
+    >
+      最近复制
+    </button>
+    <button
+      v-for="id in specialSymbolCategoryIds"
+      :key="id"
+      type="button"
+      class="cat-pill"
+      :aria-pressed="!recent && d.group === id"
+      @click="
+        recent = false;
+        d.group = id;
+        d.text = '';
+      "
+    >
+      {{ categoryLabels[id] }}
+    </button>
   </div>
 
   <div class="symbol-scroll">
@@ -178,26 +229,44 @@ const detailText = computed(() => {
         :key="entry.category + ':' + entry.value + ':' + i"
         type="button"
         class="symbol-cell"
+        @keydown="navigate($event, i)"
         :title="`${entry.item.name} · ${formatCodePoint(entry.item.value)}${entry.item.html ? ' · ' + entry.item.html : ''}`"
         :aria-label="`${entry.item.name} ${formatCodePoint(entry.item.value)}`"
         @click="selectItem(entry)"
         @mouseenter="hovered = entry"
         @focus="hovered = entry"
       >
-        <span class="symbol-glyph">{{ entry.item.value }}</span>
-        <span class="symbol-code">{{ formatCodePoint(entry.item.value).replace('U+', '') }}</span>
+        <span v-if="copiedLabel && copiedValue === entry.value">✓</span
+        ><span v-else class="symbol-glyph">{{ entry.item.value }}</span>
+        <span v-if="details" class="symbol-code">{{
+          formatCodePoint(entry.item.value).replace('U+', '')
+        }}</span>
       </button>
     </div>
   </div>
 
+  <input
+    v-if="fallback"
+    readonly
+    :value="fallback"
+    :aria-label="status"
+    @focus="($event.target as HTMLInputElement).select()"
+  />
   <footer class="tool-statusbar">
     <span class="detail-line" :class="{ copied: copiedLabel }" role="status">
       <template v-if="copiedLabel">✓ 已复制 {{ copiedLabel }}</template>
-      <template v-else>{{ detailText }}</template>
+      <template v-else
+        ><strong style="font-size: 22px">{{ hovered?.value }}</strong> {{ detailText }}</template
+      >
     </span>
     <span class="hint">
-      <template v-if="searching">跨分类搜索 · 匹配 {{ visible.length }} 项</template>
-      <template v-else
+      <template v-if="searching">{{
+        truncated
+          ? '匹配超过 800 项，仅显示前 800 项，请缩小范围'
+          : '匹配 ' + visible.length + ' 项'
+      }}</template>
+      <template v-else-if="recent">最近复制 · {{ history.length }} 项</template
+      ><template v-else
         >{{ categoryLabels[d.group as SpecialSymbolCategoryId] }} · 已载入 {{ totalInView }} 项{{
           truncated ? '（仅显示前 800 项，可搜索缩小范围）' : ''
         }}</template
