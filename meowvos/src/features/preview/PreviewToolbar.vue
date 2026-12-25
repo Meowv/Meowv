@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { ref } from 'vue';
 import { defaultT as t } from '@/i18n';
 const expanded = ref(false);
 const trigger = ref<HTMLButtonElement>();
-function escape(event: KeyboardEvent) {
-  if (!expanded.value || !trigger.value?.getClientRects().length) return;
-  event.stopPropagation();
+function collapse() {
   expanded.value = false;
+}
+defineExpose({ collapse });
+function escape(event: KeyboardEvent) {
+  if (!expanded.value || !trigger.value?.getClientRects().length || !isPopupEscape(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  collapse();
   trigger.value?.focus();
 }
 </script>

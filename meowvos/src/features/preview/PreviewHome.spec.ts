@@ -110,3 +110,20 @@ it('avoids flashing the welcome view and clears empty searches', async () => {
   expect(view.findAll('li')).toHaveLength(1);
   view.unmount();
 });
+
+it('restores focus to the search field after clearing a no-result filter', async () => {
+  const { files } = setup();
+  const view = mount(PreviewHome, { attachTo: document.body, props: { files, foreground: true } });
+  try {
+    await flushPromises();
+    const search = view.get('input');
+    await search.setValue('missing');
+    const clear = view.get('[role=status] button');
+    (clear.element as HTMLButtonElement).focus();
+    await clear.trigger('click');
+    expect(document.activeElement).toBe(search.element);
+    expect(view.findAll('li')).toHaveLength(2);
+  } finally {
+    view.unmount();
+  }
+});

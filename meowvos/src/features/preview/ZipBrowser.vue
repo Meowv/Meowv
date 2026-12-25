@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { escapeSearch } from './keyboard';
 import { archiveName } from '@/domain/fileFormats';
 import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue';
 import { defaultT as t } from '@/i18n';
@@ -113,7 +114,7 @@ async function open(node: ArchiveNode, event: MouseEvent, save = false) {
         maxlength="256"
         :aria-label="t('preview.archiveSearch')"
         :placeholder="t('preview.archiveSearch')"
-        @keydown.esc.stop="query = ''"
+        @keydown.esc="query = escapeSearch($event, query)"
       />
     </header>
     <div class="listing desktop-scrollbar" ref="list">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { escapeSearch } from './keyboard';
 import { ref, computed } from 'vue';
 import { defaultT as t } from '@/i18n';
 const props = defineProps<{ rows: string[][]; name: string }>();
@@ -30,6 +31,7 @@ function sort(index: number) {
     <input
       type="search"
       v-model="filter"
+      @keydown.esc="filter = escapeSearch($event, filter)"
       :placeholder="t('preview.filter')"
       :aria-label="t('preview.filter')"
     /><span role="status">{{ t('preview.tableSize', { rows: visible.length, cols }) }}</span>

@@ -496,3 +496,23 @@ it('stops reading on search cancellation and keeps the just-read segment for pag
   await flushPromises();
   expect(wrapper.get('pre').text()).toBe('third');
 });
+
+it('clears search before closing the inspector and respects IME composition', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({ readNext: async () => ({ text: 'hello', done: true }) });
+  const { wrapper, deliver } = start();
+  deliver(entry('1', 'kbd.txt').item);
+  await flushPromises();
+  await wrapper.trigger('keydown', { key: 'i' });
+  const search = wrapper.get<HTMLInputElement>('.text-tools input');
+  await search.setValue('hello');
+  await search.trigger('keydown', { key: 'Escape', isComposing: true });
+  expect(search.element.value).toBe('hello');
+  await search.trigger('keydown', { key: 'Escape' });
+  expect(search.element.value).toBe('');
+  expect(wrapper.find('.panel.info').exists()).toBe(true);
+  await search.trigger('keydown', { key: 'Escape', repeat: true });
+  expect(wrapper.find('.panel.info').exists()).toBe(true);
+  await search.trigger('keydown', { key: 'Escape' });
+  expect(wrapper.find('.panel.info').exists()).toBe(false);
+});
