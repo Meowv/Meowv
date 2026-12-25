@@ -1,6 +1,7 @@
 // 文件名分类和应用声明共用后缀，内容解码仍由各功能单独校验。
 export const MERMAID_EXTENSIONS = ['mmd', 'mermaid'] as const;
 export const imageMime = {
+  psd: 'image/vnd.adobe.photoshop',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
@@ -16,7 +17,7 @@ export const imageMime = {
 } as const;
 
 export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mkd', 'mdown'] as const;
-export const IMAGE_EXTENSIONS = [...Object.keys(imageMime), 'psd', 'svg'] as const;
+export const IMAGE_EXTENSIONS = [...Object.keys(imageMime), 'svg'] as const;
 export const OFFICE_EXTENSIONS = ['csv', 'docx', 'pptx', 'xlsx'] as const;
 export const SQLITE_EXTENSIONS = ['db', 'sqlite', 'sqlite3', 'db3'] as const;
 
@@ -159,7 +160,7 @@ export const documentTypes = {
   zip: ['application/zip', 'application/x-zip-compressed'],
 };
 
-export type ArchiveFormat = keyof typeof documentTypes;
+export type ArchiveFormat = keyof typeof documentTypes | PackedFormat;
 export const TEXT_EXTENSIONS = [...textExtensions, 'html', 'htm', 'env', 'key', 'webmanifest'];
 const mediaEntries = Object.entries(mediaKind);
 export const AUDIO_EXTENSIONS = mediaEntries
@@ -169,3 +170,42 @@ export const VIDEO_EXTENSIONS = [
   ...mediaEntries.filter(([, v]) => v.media === 'video').map(([name]) => name),
   'ogv',
 ];
+
+export const packedTypes = {
+  tar: ['application/x-tar'],
+  gz: ['application/gzip', 'application/x-gzip'],
+  tgz: [
+    'application/gzip',
+    'application/x-gzip',
+    'application/x-compressed-tar',
+    'application/x-tar',
+  ],
+  '7z': ['application/x-7z-compressed'],
+  rar: ['application/vnd.rar', 'application/x-rar-compressed', 'application/x-rar'],
+};
+export type PackedFormat = keyof typeof packedTypes;
+export function isPacked(format: string): format is PackedFormat {
+  return Object.hasOwn(packedTypes, format);
+}
+export function archiveName(name: string) {
+  const ext = name.toLowerCase().split('.').pop()!;
+  return name.includes('.') && (ext === 'zip' || isPacked(ext));
+}
+export const legacyTypes = {
+  doc: ['application/msword'],
+  xls: ['application/vnd.ms-excel'],
+  ppt: ['application/vnd.ms-powerpoint'],
+  mobi: ['application/x-mobipocket-ebook', 'application/vnd.amazon.ebook'],
+  azw3: [
+    'application/vnd.amazon.ebook',
+    'application/x-mobipocket-ebook',
+    'application/x-mobi8-ebook',
+  ],
+  sqlite: [
+    'application/vnd.sqlite3',
+    'application/x-sqlite3',
+    'application/x-sqlite',
+    'application/sqlite3',
+  ],
+};
+export type LegacyFormat = keyof typeof legacyTypes;

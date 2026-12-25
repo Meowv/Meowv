@@ -15,5 +15,6 @@ export const renderers = {
   'plain-text': TextPreview,
   font: lazyPreview(() => import('./FontPreview.vue')),
   pdf: lazyPreview(() => import('./PdfPreview.vue')),
+  special: lazyPreview(() => import('./SpecialPreview.vue')),
   archive: lazyPreview(() => import('./ArchivePreview.vue')),
 } satisfies Record<ContentKind, Component>;

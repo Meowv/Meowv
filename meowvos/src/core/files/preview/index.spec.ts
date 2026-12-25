@@ -120,7 +120,6 @@ describe('inspectPreview', () => {
     ['.env.local', 'unsafe'],
     ['example.dotx', 'office'],
     ['example.xlsm', 'officeMacro'],
-    ['old.doc', 'officeLegacy'],
   ] as const)('leaves %s as metadata without reading its content', async (name, reason) => {
     const file = new File(['placeholder'], name);
     const slice = vi.spyOn(file, 'slice');

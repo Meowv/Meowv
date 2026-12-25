@@ -1,3 +1,4 @@
+import { archiveName, isPacked, type ArchiveFormat } from '@/domain/fileFormats';
 import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
 import { decodeBitmap } from '@/core/files/preview/bitmap';
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
@@ -31,6 +32,7 @@ export function usePreviewSession() {
   const selectedId = shallowRef<string>();
   const selected = computed(() => files.value.find((item) => item.id === selectedId.value));
   const archive = shallowRef<PreviewSource>();
+  const archiveFormat = shallowRef<ArchiveFormat>('zip');
   const member = shallowRef<PreviewSource>();
   const source = computed(() => member.value ?? selected.value);
   let serial = 0;
@@ -44,7 +46,7 @@ export function usePreviewSession() {
   );
   function openMember(file: File) {
     const parent = archive.value;
-    if (!parent || parent.signal.aborted || source.value !== parent || /\.zip$/i.test(file.name))
+    if (!parent || parent.signal.aborted || source.value !== parent || archiveName(file.name))
       return;
     // 子文件只活在当前预览中，不进入文件批次或最近记录。
     member.value = {
@@ -219,7 +221,7 @@ export function usePreviewSession() {
       textError.value = false;
       if (!item) return;
       if (item === archive.value) {
-        view.value = { kind: 'archive', formatId: 'zip' };
+        view.value = { kind: 'archive', formatId: archiveFormat.value };
         return;
       }
       const live = () =>
@@ -229,8 +231,14 @@ export function usePreviewSession() {
         try {
           const decision = await inspectPreview(file, generation.signal);
           if (!live()) return;
-          if (decision.kind === 'archive' && decision.formatId === 'zip' && item === selected.value)
+          if (
+            decision.kind === 'archive' &&
+            (decision.formatId === 'zip' || isPacked(decision.formatId)) &&
+            item === selected.value
+          ) {
+            archiveFormat.value = decision.formatId;
             archive.value = item;
+          }
           if (decision.kind === 'image') {
             try {
               bitmap = await decodeBitmap(file, decision, generation.signal);
@@ -292,6 +300,7 @@ export function usePreviewSession() {
     source,
     selectedId,
     archive,
+    archiveFormat,
     member,
     openMember,
     backToArchive,

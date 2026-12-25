@@ -15,10 +15,19 @@ export default defineConfig({
       name: 'preview-decoder-notices',
       apply: 'build',
       generateBundle() {
-        for (const path of ['libheif-js/libheif-wasm', 'tiff']) {
+        for (const path of [
+          'libheif-js/libheif-wasm',
+          'tiff',
+          'cfb',
+          'sql.js',
+          '@lingo-reader/mobi-parser',
+        ]) {
           this.emitFile({
             type: 'asset',
-            fileName: 'assets/licenses/' + path.split('/')[0] + '.txt',
+            fileName:
+              'assets/licenses/' +
+              (path.startsWith('@') ? path.split('/')[1] : path.split('/')[0]) +
+              '.txt',
             source: readFileSync(new URL('./node_modules/' + path + '/LICENSE', import.meta.url)),
           });
         }

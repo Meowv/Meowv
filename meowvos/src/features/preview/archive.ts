@@ -3,11 +3,23 @@ import { safeName } from '@/core/files/browser';
 import { displayName } from './presentation';
 
 const maxSize = 32 * 1024 ** 2;
+export interface LocalEntry {
+  filename: string;
+  directory: false;
+  externalFileAttributes: number;
+  uncompressedSize: number;
+  compressedSize: number;
+  encrypted: boolean;
+  read: (signal: AbortSignal) => Promise<Blob>;
+}
+type Member = FileEntry | LocalEntry;
+type TreeEntry =
+  Entry | LocalEntry | { directory: true; filename: string; externalFileAttributes: number };
 export type ArchiveNode = {
   name: string;
   path: string;
   children: ArchiveNode[];
-  entry?: FileEntry;
+  entry?: Member;
 };
 export async function listEntries(reader: ZipReader<Blob>, signal: AbortSignal) {
   const entries: Entry[] = [];
@@ -22,7 +34,7 @@ export async function listEntries(reader: ZipReader<Blob>, signal: AbortSignal) 
   return entries;
 }
 
-function partsOf(entry: Entry) {
+function partsOf(entry: TreeEntry) {
   const path = entry.directory ? entry.filename.replace(/\/$/, '') : entry.filename;
   const parts = path.split('/');
   const type = (entry.externalFileAttributes >>> 16) & 0xf000;
@@ -37,7 +49,7 @@ function partsOf(entry: Entry) {
   return parts;
 }
 
-export function archiveTree(entries: Entry[]) {
+export function archiveTree(entries: TreeEntry[]) {
   const root: ArchiveNode = { name: '', path: '', children: [] };
   const nodes = new Map<string, ArchiveNode>();
   let blocked = 0;
@@ -73,7 +85,7 @@ export function archiveTree(entries: Entry[]) {
   sort(root);
   return { root, nodes, blocked };
 }
-export function blockedReason(entry: FileEntry) {
+export function blockedReason(entry: Member) {
   if (entry.encrypted) return 'archiveEncrypted';
   const { uncompressedSize: size, compressedSize: packed } = entry;
   if (
@@ -86,11 +98,17 @@ export function blockedReason(entry: FileEntry) {
   )
     return 'archiveLimit';
 }
-export async function extractFile(entry: FileEntry, signal: AbortSignal) {
+export async function extractFile(entry: Member, signal: AbortSignal) {
   signal.throwIfAborted();
   const name = partsOf(entry)?.at(-1);
   if (!name || blockedReason(entry)) throw new Error();
   const expected = entry.uncompressedSize;
+  if ('read' in entry) {
+    const blob = await entry.read(signal);
+    signal.throwIfAborted();
+    if (blob.size !== expected) throw new Error();
+    return new File([blob], name, { lastModified: 0 });
+  }
   const chunks: BlobPart[] = [];
   let bytes = 0;
   await entry.getData(
@@ -117,6 +135,7 @@ export function comicPages(entries: Entry[]) {
     const file = node.entry;
     if (
       !file ||
+      'read' in file ||
       blockedReason(file) ||
       !/[.](?:png|jpe?g|webp|avif)$/i.test(node.name) ||
       file.filename.split('/').some((part) => part.startsWith('.') || part === '__MACOSX')
