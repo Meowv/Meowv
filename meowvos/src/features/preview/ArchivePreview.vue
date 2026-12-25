@@ -3,6 +3,7 @@ import { runTask } from './specialTask';
 import { isPacked, type ArchiveFormat } from '@/domain/fileFormats';
 import { nextTick, onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import AppContentState from '@/shared/ui/AppContentState.vue';
+import PreviewFallback from './PreviewFallback.vue';
 import OfficePreview from './OfficePreview.vue';
 import ZipBrowser from './ZipBrowser.vue';
 import { readOffice, type OfficePart } from './office';
@@ -33,17 +34,24 @@ const reader = isPacked(extension)
       new BlobReader(props.file),
       extension === 'zip' || extension === 'cbz' ? { strictness: 'strict' } : {},
     );
-onBeforeUnmount(() => {
+let timer: ReturnType<typeof setTimeout> | undefined;
+function stop() {
+  clearTimeout(timer);
+  if (controller.signal.aborted) return;
   controller.abort();
   void reader?.close().catch(() => {});
-});
+}
+onBeforeUnmount(stop);
 onMounted(async () => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  if (isPublication(extension)) {
-    timer = setTimeout(() => {
-      error.value = t('preview.limit');
-      controller.abort();
-    }, 15000);
+  // 非 ZIP 格式由独立 Worker 控制超时。目录加载完成后，包内浏览不受此计时器影响。
+  if (reader) {
+    timer = setTimeout(
+      () => {
+        error.value = t('preview.limit');
+        stop();
+      },
+      isPublication(extension) ? 15000 : 20000,
+    );
   }
   try {
     if (isPacked(extension)) {
@@ -77,9 +85,13 @@ onMounted(async () => {
       return;
     }
     if (extension === 'zip') tree.value = archiveTree(entries);
-    else if (isPublication(extension))
-      parts.value = await readPublication(files, extension, controller.signal);
-    else parts.value = await readOffice(files, extension, controller.signal);
+    else {
+      const result = isPublication(extension)
+        ? await readPublication(files, extension, controller.signal)
+        : await readOffice(files, extension, controller.signal);
+      if (controller.signal.aborted) return;
+      parts.value = result;
+    }
     await nextTick();
     if (!controller.signal.aborted && (!parts.value || parts.value.some((p) => p.blocks.length)))
       emit('ready');
@@ -100,7 +112,13 @@ onMounted(async () => {
 });
 </script>
 <template>
-  <ComicPreview v-if="pages" :pages="pages" :foreground="!!foreground" @ready="emit('ready')" />
+  <PreviewFallback v-if="error" :file="file" :message="error" />
+  <ComicPreview
+    v-else-if="pages"
+    :pages="pages"
+    :foreground="!!foreground"
+    @ready="emit('ready')"
+  />
   <OfficePreview
     v-else-if="parts"
     :odf="extension.startsWith('od')"
@@ -113,9 +131,5 @@ onMounted(async () => {
     :active="active !== false"
     @member="emit('member', $event)"
   />
-  <AppContentState
-    v-else
-    :kind="error ? 'error' : 'loading'"
-    :label="error || t('preview.loading')"
-  />
+  <AppContentState v-else kind="loading" :label="t('preview.loading')" />
 </template>
