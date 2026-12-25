@@ -125,7 +125,6 @@ function drop(event: DragEvent) {
 
 const area = ref<HTMLElement>();
 const closeBatchButton = ref<HTMLButtonElement>();
-const closeInfoButton = ref<HTMLButtonElement>();
 const invalidVisual = ref<string>();
 const invalidMedia = ref<string>();
 const foreground = computed(() => props.isForeground());
@@ -208,7 +207,7 @@ function toggleInfo() {
   lastPanel.value = 'info';
   infoVisible.value = true;
   if (floating.value === 'info')
-    void nextTick(() => closeInfoButton.value?.focus({ preventScroll: true }));
+    void nextTick(() => infoPanel.value?.focus({ preventScroll: true }));
 }
 function toggleBatch() {
   if (suspended.value === 'batch') suspended.value = undefined;
@@ -652,19 +651,11 @@ const inWindow = useWindowCommands(
           :inert="!infoVisible || undefined"
           :data-sidebar-motion="panelMode('info', infoVisible)"
           class="panel info"
+          tabindex="-1"
           :aria-label="t('preview.fileInfo')"
         >
           <header>
             <strong>{{ t('preview.fileInfo') }}</strong>
-            <button
-              ref="closeInfoButton"
-              :aria-label="t('preview.hideInfo')"
-              class="meowv-os-secondary-button"
-              type="button"
-              @click="closeInfo()"
-            >
-              <UiIcon name="close" :size="16" />
-            </button>
           </header>
           <FileBadge class="inspector-icon" :name="name" :thumbnail="thumbnails.get(source.id)" />
           <FileInfo
@@ -758,6 +749,9 @@ const inWindow = useWindowCommands(
   background: var(--meowv-os-tile);
   padding: var(--space-3);
   overflow: auto;
+}
+.panel.info:focus {
+  outline: none;
 }
 .panel header {
   display: flex;
