@@ -10,7 +10,6 @@ import FileBadge from '../shared/FileBadge.vue';
 import { displayName, fileSize } from '../shared/presentation';
 
 const props = defineProps<{ files: PreviewWindowFiles; foreground: boolean }>();
-const emit = defineEmits<{ recentCountChange: [count: number] }>();
 const grid = useLocalPreference('preview-grid', true, (v) => typeof v === 'boolean');
 const rows = shallowRef<RecentFileItem[]>([]);
 const query = ref('');
@@ -47,13 +46,6 @@ function formatDate(timestamp: number) {
 }
 const filtered = computed(() =>
   rows.value.filter((row) => row.name.toLowerCase().includes(query.value.trim().toLowerCase())),
-);
-watch(
-  rows,
-  (list) => {
-    emit('recentCountChange', list.length);
-  },
-  { immediate: true },
 );
 let version = 0;
 let disposed = false;
@@ -120,36 +112,31 @@ async function reopen(row: RecentFileItem) {
     busy.value = false;
   }
 }
-async function forget(clear: boolean, id?: string) {
+async function removeRow(id: string) {
   const actions = props.files.recentFiles;
   if (busy.value || mutating.value || !actions || !props.foreground) return;
   mutating.value = true;
   const current = () => !disposed && props.foreground && props.files.recentFiles === actions;
   try {
-    const change = clear ? await actions.clear(current) : await actions.remove(id ?? '', current);
+    const change = await actions.remove(id, current);
     if (change?.count) {
-      showToast(
-        clear
-          ? t('files.cleared', { count: change.count })
-          : t('files.removedRecord', { count: change.count }),
-        {
-          duration: 8000,
-          action: {
-            label: t('files.undo'),
-            run: () => {
-              void change.undo().then(
-                (count) => {
-                  if (count) showToast(t('files.recordsRestored', { count }));
-                  if (!disposed && props.files.recentFiles === actions) void refresh();
-                },
-                () => {
-                  /* 文件中心已提示可见的存储错误。 */
-                },
-              );
-            },
+      showToast(t('files.removedRecord'), {
+        duration: 8000,
+        action: {
+          label: t('files.undo'),
+          run: () => {
+            void change.undo().then(
+              (count) => {
+                if (count) showToast(t('files.recordsRestored', { count }));
+                if (!disposed && props.files.recentFiles === actions) void refresh();
+              },
+              () => {
+                /* 文件中心已提示可见的存储错误。 */
+              },
+            );
           },
         },
-      );
+      });
     }
     if (current()) {
       await refresh();
@@ -162,7 +149,6 @@ async function forget(clear: boolean, id?: string) {
     if (current()) mutating.value = false;
   }
 }
-defineExpose({ clearRecent: () => forget(true) });
 </script>
 <template>
   <div class="home desktop-scrollbar" tabindex="-1" ref="initialFocus">
@@ -230,7 +216,7 @@ defineExpose({ clearRecent: () => forget(true) });
             :disabled="busy || mutating"
             :aria-label="t('files.remove', { name: row.name })"
             :title="t('files.remove', { name: row.name })"
-            @click="forget(false, row.id)"
+            @click="removeRow(row.id)"
           >
             <UiIcon name="close" :size="14" />
           </button>

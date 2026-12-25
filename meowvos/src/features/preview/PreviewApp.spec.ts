@@ -518,23 +518,19 @@ it('clears search before closing the inspector and respects IME composition', as
   expect(wrapper.find('.panel.info').exists()).toBe(false);
 });
 
-it('places clear and pick commands in the title bar and keeps the mode switch beside search', async () => {
+it('places only the pick command in the title bar and keeps the mode switch beside search', async () => {
   const providers: WindowCommandProvider[] = [];
   const pick = vi.fn(async () => {});
-  const list = vi
-    .fn()
-    .mockResolvedValueOnce([
-      {
-        id: 'r1',
-        name: 'a.md',
-        size: 10,
-        lastOpenedAt: Date.now(),
-        canReopen: true,
-        appId: 'app-preview',
-      },
-    ])
-    .mockResolvedValue([]);
-  const clear = vi.fn(async () => ({ count: 1, undo: vi.fn(async () => 1) }));
+  const list = vi.fn(async () => [
+    {
+      id: 'r1',
+      name: 'a.md',
+      size: 10,
+      lastOpenedAt: Date.now(),
+      canReopen: true,
+      appId: 'app-preview',
+    },
+  ]);
   const mountPoint = document.createElement('div');
   document.body.append(mountPoint);
   const wrapper = mount(PreviewApp, {
@@ -545,7 +541,7 @@ it('places clear and pick commands in the title bar and keeps the mode switch be
         pick,
         drop: vi.fn(),
         receive: vi.fn(() => () => {}),
-        recentFiles: { list, clear, open: vi.fn(), remove: vi.fn() },
+        recentFiles: { list, clear: vi.fn(), open: vi.fn(), remove: vi.fn() },
       },
     },
     global: {
@@ -575,8 +571,7 @@ it('places clear and pick commands in the title bar and keeps the mode switch be
       .filter((entry) => entry.placement === 'trailing')
       .map((entry) => entry.id);
 
-  expect(trailingIds()).toEqual(['file.clear-recent', 'file.open']);
-  expect(find('file.clear-recent').enabled).toBe(true);
+  expect(trailingIds()).toEqual(['file.open']);
   expect(find('file.open').icon).toBe('files');
   expect(find('file.open').label).toBe('打开文件…');
 
@@ -585,11 +580,6 @@ it('places clear and pick commands in the title bar and keeps the mode switch be
   expect(wrapper.find('.home ul.tiles').exists()).toBe(true);
   await modes[1]!.trigger('click');
   expect(wrapper.find('.home ul.tiles').exists()).toBe(false);
-
-  find('file.clear-recent').invoke('title');
-  await flushPromises();
-  expect(clear).toHaveBeenCalledTimes(1);
-  expect(find('file.clear-recent').enabled).toBe(false);
 
   await find('file.open').invoke('title');
   expect(pick).toHaveBeenCalledTimes(1);
