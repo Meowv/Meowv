@@ -20,7 +20,7 @@ import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
 import { useWindowCommands } from '@/shared/windows/commands';
 import type { Translate } from '@/i18n';
-import { catalog, categories, search, type Tool } from './catalog';
+import { catalog, search, type Tool } from './catalog';
 import { recordRecent, toggleFavorite, useToolUsage } from './session/usage';
 import './styles/tools.css';
 
@@ -73,22 +73,8 @@ const favoriteTools = computed(() => catalog.filter((tool) => favorites.value.ha
 const isSearching = computed(() => searchActive.value && query.value.trim().length > 0);
 const results = computed(() => search(query.value));
 const matchedIds = computed(() => new Set(results.value.map((row) => row.tool.id)));
-const navGroups = computed(() =>
-  categories
-    .map((group) => ({
-      ...group,
-      tools: catalog.filter(
-        (tool) =>
-          tool.category === group.id && (!isSearching.value || matchedIds.value.has(tool.id)),
-      ),
-    }))
-    .filter((group) => group.tools.length),
-);
-const browseGroups = computed(() =>
-  categories.map((group) => ({
-    ...group,
-    tools: catalog.filter((tool) => tool.category === group.id),
-  })),
+const sidebarTools = computed(() =>
+  catalog.filter((tool) => !isSearching.value || matchedIds.value.has(tool.id)),
 );
 const sessions = computed(() =>
   [heavy.value, light.value, pending.value].filter((item): item is Session => !!item),
@@ -373,27 +359,25 @@ useWindowCommands(
             <span class="min-w-0 flex-1 truncate">{{ t('tools.favorites') }}</span>
           </DesktopSidebarItem>
 
-          <template v-for="group in navGroups" :key="group.id">
-            <h2 class="tools-nav-heading">{{ t(group.labelKey) }}</h2>
-            <DesktopSidebarItem
-              v-for="tool in group.tools"
-              :key="tool.id"
-              class="tools-nav-item tools-tool-nav"
-              :data-tool-id="tool.id"
-              :selected="page === 'tool' && active === tool.id && !isSearching"
-              @click="open(tool)"
-            >
-              <UiIcon :name="tool.icon" :size="17" />
-              <span class="min-w-0 flex-1 truncate">{{ tool.title }}</span>
-              <span
-                v-if="dirty.has(tool.id)"
-                class="tools-dirty-dot"
-                aria-label="未保存"
-                title="有未保存的内容"
-              />
-            </DesktopSidebarItem>
-          </template>
-          <p v-if="isSearching && !navGroups.length" class="desktop-caption tools-nav-empty">
+          <div class="tools-nav-sep" aria-hidden="true" />
+          <DesktopSidebarItem
+            v-for="tool in sidebarTools"
+            :key="tool.id"
+            class="tools-nav-item tools-tool-nav"
+            :data-tool-id="tool.id"
+            :selected="page === 'tool' && active === tool.id && !isSearching"
+            @click="open(tool)"
+          >
+            <UiIcon :name="tool.icon" :size="17" />
+            <span class="min-w-0 flex-1 truncate">{{ tool.title }}</span>
+            <span
+              v-if="dirty.has(tool.id)"
+              class="tools-dirty-dot"
+              aria-label="未保存"
+              title="有未保存的内容"
+            />
+          </DesktopSidebarItem>
+          <p v-if="isSearching && !sidebarTools.length" class="desktop-caption tools-nav-empty">
             {{ t('tools.emptySearch') }}
           </p>
         </nav>
@@ -461,46 +445,43 @@ useWindowCommands(
             </header>
 
             <template v-if="page === 'home'">
-              <section v-for="group in browseGroups" :key="group.id" class="tools-section">
-                <h2 class="tools-group-title">{{ t(group.labelKey) }}</h2>
-                <div class="tools-grid">
-                  <div v-for="tool in group.tools" :key="tool.id" class="tools-card">
-                    <button
-                      type="button"
-                      class="tools-card-open"
-                      :data-card-tool="tool.id"
-                      @click="open(tool)"
-                    >
-                      <span class="tools-card-icon"><UiIcon :name="tool.icon" :size="20" /></span>
-                      <span class="tools-card-text">
-                        <strong>
-                          {{ tool.title }}
-                          <span v-if="dirty.has(tool.id)" class="tools-continue">{{
-                            t('tools.continue')
-                          }}</span>
-                        </strong>
-                        <small>{{ t('tools.desc.' + tool.id) }}</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      class="tools-fav-btn"
-                      :aria-pressed="isFavorite(tool.id)"
-                      :aria-label="
-                        (isFavorite(tool.id) ? t('tools.removeFavorite') : t('tools.addFavorite')) +
-                        '：' +
-                        tool.title
-                      "
-                      :title="
-                        isFavorite(tool.id) ? t('tools.removeFavorite') : t('tools.addFavorite')
-                      "
-                      @click="toggleFav(tool.id)"
-                    >
-                      <UiIcon :name="isFavorite(tool.id) ? 'star-filled' : 'star'" :size="15" />
-                    </button>
-                  </div>
+              <div class="tools-grid">
+                <div v-for="tool in catalog" :key="tool.id" class="tools-card">
+                  <button
+                    type="button"
+                    class="tools-card-open"
+                    :data-card-tool="tool.id"
+                    @click="open(tool)"
+                  >
+                    <span class="tools-card-icon"><UiIcon :name="tool.icon" :size="20" /></span>
+                    <span class="tools-card-text">
+                      <strong>
+                        {{ tool.title }}
+                        <span v-if="dirty.has(tool.id)" class="tools-continue">{{
+                          t('tools.continue')
+                        }}</span>
+                      </strong>
+                      <small>{{ t('tools.desc.' + tool.id) }}</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="tools-fav-btn"
+                    :aria-pressed="isFavorite(tool.id)"
+                    :aria-label="
+                      (isFavorite(tool.id) ? t('tools.removeFavorite') : t('tools.addFavorite')) +
+                      '：' +
+                      tool.title
+                    "
+                    :title="
+                      isFavorite(tool.id) ? t('tools.removeFavorite') : t('tools.addFavorite')
+                    "
+                    @click="toggleFav(tool.id)"
+                  >
+                    <UiIcon :name="isFavorite(tool.id) ? 'star-filled' : 'star'" :size="15" />
+                  </button>
                 </div>
-              </section>
+              </div>
             </template>
 
             <template v-else>
