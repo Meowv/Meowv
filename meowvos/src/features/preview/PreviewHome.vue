@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { escapeSearch } from './keyboard';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PreviewWindowFiles, RecentFileItem } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
@@ -11,6 +12,11 @@ const props = defineProps<{ files: PreviewWindowFiles; foreground: boolean }>();
 const grid = useLocalPreference('preview-grid', true, (v) => typeof v === 'boolean');
 const rows = shallowRef<RecentFileItem[]>([]);
 const query = ref('');
+const search = ref<HTMLInputElement>();
+function clearSearch() {
+  query.value = '';
+  search.value?.focus({ preventScroll: true });
+}
 const initialFocus = ref<HTMLElement>();
 const pending = ref(false);
 const slow = ref(false);
@@ -119,7 +125,9 @@ async function reopen(row: RecentFileItem) {
         <h3>{{ t('files.recent') }}</h3>
         <label
           ><UiIcon name="search" :size="15" /><input
+            ref="search"
             v-model="query"
+            @keydown.esc="query = escapeSearch($event, query)"
             type="search"
             :placeholder="t('preview.search')"
             :aria-label="t('preview.search')"
@@ -143,7 +151,7 @@ async function reopen(row: RecentFileItem) {
       </header>
       <p v-if="!filtered.length" role="status">
         {{ t('preview.noResults') }}
-        <button class="meowv-os-secondary-button" @click="query = ''">
+        <button class="meowv-os-secondary-button" @click="clearSearch">
           {{ t('preview.clearSearch') }}
         </button>
       </p>

@@ -8,9 +8,38 @@ const mocks = vi.hoisted(() => ({ getDocument: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({
   getDocument: mocks.getDocument,
   GlobalWorkerOptions: {},
+  AnnotationMode: { DISABLE: 0 },
+  AnnotationEditorType: { DISABLE: -1 },
   PasswordResponses: { INCORRECT_PASSWORD: 2 },
 }));
-vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({}));
+vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({
+  EventBus: class extends EventTarget {
+    on(name: string, fn: (data: unknown) => void) {
+      this.addEventListener(name, (e) => fn((e as CustomEvent).detail));
+    }
+    dispatch(name: string, detail: unknown) {
+      this.dispatchEvent(new CustomEvent(name, { detail }));
+    }
+  },
+  PDFLinkService: class {
+    setViewer() {}
+    setDocument() {}
+    goToDestination() {}
+  },
+  PDFFindController: class {},
+  ScrollMode: { PAGE: 3, VERTICAL: 0 },
+  PDFViewer: class {
+    constructor(
+      private options: { eventBus: { dispatch: (name: string, data?: unknown) => void } },
+    ) {}
+    setDocument() {
+      this.options.eventBus.dispatch('pagesinit');
+    }
+    set currentPageNumber(pageNumber: number) {
+      this.options.eventBus.dispatch('pagechanging', { pageNumber });
+    }
+  },
+}));
 
 it('prompts again without retaining a password and destroys the pending worker on close', async () => {
   const task = {
@@ -87,4 +116,59 @@ it('rejects unbounded print jobs before rendering', async () => {
       RangeError,
     );
   expect(getPage).not.toHaveBeenCalled();
+});
+
+it('turns single pages at scroll boundaries and closes only an overlay outline', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  mocks.getDocument.mockReturnValueOnce({
+    promise: Promise.resolve({
+      numPages: 3,
+      getPage: async () => ({}),
+      getOutline: async () => [{ title: 'Chapter', dest: 'chapter' }],
+    }),
+    destroy: async () => {},
+  });
+  const view = mount(PdfPreview, {
+    attachTo: document.body,
+    props: { file: new File(['demo'], 'sample.pdf') },
+  });
+  try {
+    const button = (title: string) => view.findAll('button').find((b) => b.text() === title)!;
+    await vi.waitFor(() => expect(button('目录')).toBeDefined());
+    const area = view.get<HTMLElement>('.pdf-scroll');
+    const page = () => view.get<HTMLInputElement>('.page-input').element.value;
+    Object.defineProperties(area.element, {
+      scrollHeight: { value: 900 },
+      clientHeight: { value: 300 },
+    });
+    area.element.scrollTop = 600;
+    await area.trigger('keydown', { key: 'PageDown' });
+    expect(page()).toBe('1');
+    await button('单页').trigger('click');
+    area.element.scrollTop = 200;
+    await area.trigger('keydown', { key: 'PageDown' });
+    expect(page()).toBe('1');
+    area.element.scrollTop = 600;
+    await area.trigger('keydown', { key: 'PageDown' });
+    expect(page()).toBe('2');
+    area.element.scrollTop = 0;
+    await area.trigger('keydown', { key: 'PageUp' });
+    expect(page()).toBe('1');
+    await button('目录').trigger('click');
+    await button('Chapter').trigger('click');
+    expect(view.find('.outline').exists()).toBe(true);
+    view.get<HTMLElement>('.outline').element.style.position = 'absolute';
+    await button('Chapter').trigger('click');
+    expect(view.find('.outline').exists()).toBe(false);
+    expect(document.activeElement).toBe(area.element);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
 });

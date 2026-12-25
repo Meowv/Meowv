@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { escapeSearch } from './keyboard';
 import { lazyPreview } from './lazyPreview';
 import { watch, computed, ref, shallowRef, onBeforeUnmount } from 'vue';
 import { searchSegments } from './textSearch';
@@ -222,7 +223,7 @@ const lines = computed(() => {
       :placeholder="t('preview.findText')"
       :aria-label="t('preview.findText')"
       @keydown.enter.prevent="step($event.shiftKey ? -1 : 1)"
-      @keydown.esc.stop="query = ''"
+      @keydown.esc="query = escapeSearch($event, query)"
     />
     <button
       v-if="query && pagedText"

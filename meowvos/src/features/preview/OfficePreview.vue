@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { escapeSearch } from './keyboard';
 import { computed, ref, watch, nextTick } from 'vue';
 import { defaultT as t } from '@/i18n';
 import PreviewToolbar from './PreviewToolbar.vue';
@@ -147,7 +148,7 @@ function step(delta: number) {
         maxlength="256"
         v-model="query"
         @keydown.enter.prevent="step($event.shiftKey ? -1 : 1)"
-        @keydown.esc.stop="query = ''"
+        @keydown.esc="query = escapeSearch($event, query)"
       />
       <template v-if="query.trim()">
         <span role="status">{{ results.length ? active + 1 : 0 }} / {{ results.length }}</span>

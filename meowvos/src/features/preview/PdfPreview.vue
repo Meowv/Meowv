@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { escapeSearch } from './keyboard';
 import { nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'pdfjs-dist';
 import type { PDFViewer, EventBus, PDFLinkService } from 'pdfjs-dist/web/pdf_viewer.mjs';
@@ -6,10 +7,12 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import { defaultT as t } from '@/i18n';
 import PreviewToolbar from './PreviewToolbar.vue';
+import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { drawPdfPage, flattenOutline, printPdf } from './pdfTools';
 
 const props = defineProps<{ file: File }>();
 const emit = defineEmits<{ ready: []; failed: [] }>();
+const toolbar = ref<InstanceType<typeof PreviewToolbar>>();
 const container = ref<HTMLDivElement>();
 const pages = ref(0),
   current = ref(1),
@@ -48,6 +51,35 @@ function jump(page: number) {
   if (viewer && Number.isInteger(page) && page >= 1 && page <= pages.value)
     viewer.currentPageNumber = page;
 }
+function pageKey(event: KeyboardEvent) {
+  const area = container.value;
+  if (
+    !area ||
+    (event.target !== area &&
+      !(event.target instanceof Element && event.target.matches('.textLayer'))) ||
+    !single.value ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  // 高倍率时先在当前页内滚动，到达边界后才翻页。
+  const forward = event.key === 'PageDown';
+  if (!forward && event.key !== 'PageUp') return;
+  if (forward ? area.scrollTop + area.clientHeight < area.scrollHeight - 1 : area.scrollTop > 1)
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (forward && current.value < pages.value) jump(current.value + 1);
+  else if (!forward && current.value > 1) {
+    jump(current.value - 1);
+    area.scrollTop = area.scrollHeight;
+  }
+}
 function changePage(event: Event) {
   const input = event.target as HTMLInputElement;
   jump(input.valueAsNumber);
@@ -71,9 +103,18 @@ watch(zoom, () => {
   if (viewer) viewer.currentScaleValue = zoom.value;
 });
 function closePanel(event: KeyboardEvent) {
-  if (!panel.value) return;
+  if (!panel.value || !isPopupEscape(event)) return;
+  event.preventDefault();
   event.stopPropagation();
   panel.value = undefined;
+  container.value?.focus({ preventScroll: true });
+}
+function finishNavigation(event: MouseEvent) {
+  // 只有覆盖正文的浮层需要收起，宽窗下保留并排目录。
+  const nav = (event.currentTarget as HTMLElement).closest('nav');
+  if (!nav || getComputedStyle(nav).position !== 'absolute') return;
+  panel.value = undefined;
+  toolbar.value?.collapse();
   container.value?.focus({ preventScroll: true });
 }
 function toggle(name: typeof panel.value) {
@@ -154,7 +195,8 @@ onMounted(async () => {
     }
     const bus = new web.EventBus();
     events = bus;
-    const linkService = new web.PDFLinkService({ eventBus: bus });
+    // 目录只负责定位，保留工具栏选定的缩放，避免窄窗收起目录时重复重绘文本层。
+    const linkService = new web.PDFLinkService({ eventBus: bus, ignoreDestinationZoom: true });
     links = linkService;
     linkService.externalLinkEnabled = false;
     const findController = new web.PDFFindController({ eventBus: bus, linkService });
@@ -243,7 +285,7 @@ onBeforeUnmount(() => {
       /></label>
       <button class="meowv-os-secondary-button">{{ t('preview.unlock') }}</button>
     </form>
-    <PreviewToolbar v-else-if="pages">
+    <PreviewToolbar v-else-if="pages" ref="toolbar">
       <button
         :aria-label="t('preview.prevPage')"
         :disabled="current <= 1"
@@ -284,7 +326,7 @@ onBeforeUnmount(() => {
         :placeholder="t('preview.findPdf')"
         :aria-label="t('preview.findPdf')"
         @keydown.enter.prevent="find(true, $event.shiftKey)"
-        @keydown.esc.stop="query = ''"
+        @keydown.esc="query = escapeSearch($event, query)"
       />
       <template v-if="query"
         ><span role="status">{{ matches }}</span
@@ -343,7 +385,10 @@ onBeforeUnmount(() => {
           v-for="n in Math.min(8, pages - start + 1)"
           :key="start + n"
           :aria-current="current === start + n - 1 ? 'page' : undefined"
-          @click="jump(start + n - 1)"
+          @click="
+            jump(start + n - 1);
+            finishNavigation($event);
+          "
         >
           <canvas />{{ start + n - 1 }}
         </button>
@@ -359,7 +404,10 @@ onBeforeUnmount(() => {
           :key="i"
           :style="{ paddingInlineStart: 8 + Math.min(6, item.depth) * 10 + 'px' }"
           :disabled="!item.dest"
-          @click="item.dest && links?.goToDestination(item.dest)"
+          @click="
+            item.dest && links?.goToDestination(item.dest);
+            finishNavigation($event);
+          "
         >
           {{ item.title }}
         </button>
@@ -368,6 +416,7 @@ onBeforeUnmount(() => {
         <div
           ref="container"
           class="pdf-scroll desktop-scrollbar"
+          @keydown="pageKey"
           tabindex="0"
           :aria-label="file.name"
         >
