@@ -2,6 +2,7 @@
 import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { ref } from 'vue';
 import { defaultT as t } from '@/i18n';
+import { UiIcon } from '@/shared/icons';
 const expanded = ref(false);
 const trigger = ref<HTMLButtonElement>();
 function collapse() {
@@ -20,8 +21,16 @@ function escape(event: KeyboardEvent) {
   <div class="preview-tools" @keydown.esc="escape" role="group" :aria-label="t('preview.tools')">
     <slot />
     <template v-if="$slots.more">
-      <button class="more" ref="trigger" :aria-expanded="expanded" @click="expanded = !expanded">
-        {{ t('preview.more') }}
+      <button
+        type="button"
+        class="more"
+        ref="trigger"
+        :aria-label="t('preview.more')"
+        :title="t('preview.more')"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
+        <UiIcon name="more" :size="18" />
       </button>
       <div class="secondary" :class="{ expanded }"><slot name="more" /></div>
     </template>
@@ -35,66 +44,86 @@ function escape(event: KeyboardEvent) {
   gap: 6px;
   flex-wrap: wrap;
   flex: none;
-  padding: 6px 8px;
+  padding: 4px 8px;
   font-size: var(--text-control-size);
   font-variant-numeric: tabular-nums;
   border-bottom: 1px solid var(--meowv-os-divider);
-  background: var(--surface);
-}
-.preview-tools :slotted(button),
-.preview-tools :slotted(select) {
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: var(--radius-control);
-  font-size: var(--text-control-size);
-  background: var(--meowv-os-hover);
   color: var(--text);
 }
+.preview-tools :slotted(button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--text);
+  font-size: var(--text-control-size);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.preview-tools :slotted(button:hover:not(:disabled)) {
+  background-color: var(--meowv-os-hover);
+}
 .preview-tools :slotted(button[aria-pressed='true']) {
-  background: var(--meowv-os-selected);
-  border-color: var(--meowv-os-accent);
+  background-color: var(--meowv-os-selected);
+  border-color: transparent;
 }
 .preview-tools :slotted(button:disabled) {
   opacity: 0.45;
 }
-@media (pointer: coarse) {
-  .preview-tools :slotted(button),
-  .preview-tools :slotted(select) {
-    min-height: 44px;
-  }
+.preview-tools :slotted(select),
+.preview-tools :slotted(input[type='search']) {
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--meowv-os-hover);
+  color: var(--text);
+  font-size: var(--text-control-size);
 }
-.more {
+.preview-tools :slotted(input[type='search']) {
+  width: 9em;
+  min-width: 0;
+}
+.preview-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.preview-tools .more {
   display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  min-height: 28px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+}
+.preview-tools .more:hover {
+  background: var(--meowv-os-hover);
+  color: var(--text);
+}
+.preview-tools .more[aria-expanded='true'] {
+  background: var(--meowv-os-selected);
+  color: var(--text);
 }
 .secondary {
   display: contents;
 }
-@container (max-width:850px) {
-  .preview-tools {
-    justify-content: safe center;
-    flex-wrap: nowrap;
-    overflow: auto;
-    max-width: 100%;
-    white-space: nowrap;
-  }
-  .preview-tools :slotted(*) {
-    flex-shrink: 0;
-  }
-  .more {
-    display: block;
-    position: sticky;
-    right: 0;
-    background: var(--surface);
-    color: var(--meowv-os-accent);
-    padding: 6px 10px;
-    border-radius: var(--radius-control);
+@container (max-width: 850px) {
+  .preview-tools .more {
+    display: inline-flex;
   }
   .secondary {
     display: none;
-  }
-  .preview-tools:has(.expanded) {
-    flex-wrap: wrap;
-    max-height: 35cqh;
   }
   .secondary.expanded {
     display: flex;
@@ -103,6 +132,12 @@ function escape(event: KeyboardEvent) {
     justify-content: center;
     gap: 6px;
     flex-wrap: wrap;
+  }
+}
+@media (pointer: coarse) {
+  .preview-tools :slotted(button),
+  .preview-tools :slotted(select) {
+    min-height: 44px;
   }
 }
 </style>

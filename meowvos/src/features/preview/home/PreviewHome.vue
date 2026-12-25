@@ -450,6 +450,8 @@ li:focus-within .remove {
   top: 6px;
   inset-inline-end: 6px;
   margin: 0;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.1);
 }
 @container (max-width: 520px) {
   li .open {

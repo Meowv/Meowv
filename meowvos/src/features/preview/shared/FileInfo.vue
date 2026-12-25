@@ -76,18 +76,24 @@ const declaredMime = computed(() =>
 <style scoped>
 .file-info {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
   user-select: text;
-  gap: var(--space-2) var(--space-3);
+  column-gap: var(--space-3);
+  row-gap: 8px;
   margin: 0;
-  font-size: var(--text-body-size, 14px);
+  font-size: var(--text-control-size);
+  font-variant-numeric: tabular-nums;
 }
 .file-info dt {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
+  text-align: end;
+  white-space: nowrap;
 }
 .file-info dd {
-  margin: -4px 0 6px;
+  margin: 0;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 </style>

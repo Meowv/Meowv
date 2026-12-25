@@ -139,6 +139,13 @@ const imageLimit = computed(() => {
   if (image.value.animated && !image.value.gif)
     return t(/\.tiff?$/i.test(name.value) ? 'preview.firstTiffPage' : 'preview.firstFrame');
 });
+const showStatusFooter = computed(
+  () =>
+    !!(member.value && archive.value) ||
+    batch.value.length > 1 ||
+    !!imageLimit.value ||
+    !!(textStatus.value && pagedText.value),
+);
 const media = computed(() => (view.value?.kind === 'media' ? view.value : undefined));
 const needsInfo = computed(() => view.value?.kind === 'info');
 const failedMessage = computed(() => {
@@ -471,6 +478,7 @@ const inWindow = useWindowCommands(
                 @click="select(item.id)"
               >
                 <FileBadge
+                  compact
                   :name="displayName(item.file.name)"
                   :thumbnail="thumbnails.get(item.id)"
                 />
@@ -595,7 +603,7 @@ const inWindow = useWindowCommands(
               />
             </div>
           </div>
-          <footer class="status">
+          <footer v-if="showStatusFooter" class="status">
             <button
               v-if="member && archive"
               class="meowv-os-secondary-button archive-back"
@@ -606,12 +614,6 @@ const inWindow = useWindowCommands(
                 displayName(archive.file.name)
               }}</bdi>
             </button>
-            <span class="metadata"
-              >{{ t('preview.localReadOnly') }} · {{ fileSize(file.size) }}</span
-            >
-            <span class="metadata" v-if="image">{{
-              t('preview.pixels', { width: image.width, height: image.height })
-            }}</span>
             <span v-if="imageLimit">{{ imageLimit }}</span>
             <span v-if="textStatus && pagedText" role="status">{{
               t('preview.textSegment', { index: textIndex + 1 })
@@ -657,7 +659,6 @@ const inWindow = useWindowCommands(
           <header>
             <strong>{{ t('preview.fileInfo') }}</strong>
           </header>
-          <FileBadge class="inspector-icon" :name="name" :thumbnail="thumbnails.get(source.id)" />
           <FileInfo
             :encoding="view?.kind === 'plain-text' ? view.encoding : undefined"
             :name="name"
@@ -768,19 +769,30 @@ const inWindow = useWindowCommands(
   list-style: none;
 }
 .file-list button {
+  position: relative;
   display: flex;
   align-items: center;
   background: transparent;
-  gap: var(--space-2);
+  gap: 8px;
   width: 100%;
   text-align: start;
-  padding: var(--space-2);
+  padding: 6px 8px;
   border-radius: var(--radius-control);
-  min-height: 32px;
+  min-height: 44px;
 }
 .file-list button[aria-current='true'] {
   background: var(--meowv-os-selected);
   font-weight: 600;
+}
+.file-list button[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--meowv-os-accent);
 }
 .panel header button {
   min-height: 26px;
@@ -792,12 +804,6 @@ const inWindow = useWindowCommands(
 }
 .info {
   border-inline-start: 1px solid var(--meowv-os-divider);
-}
-.inspector-icon {
-  align-self: center;
-  width: 68px;
-  height: 78px;
-  margin: 8px 0;
 }
 .file-list button:hover {
   background: var(--meowv-os-hover);
@@ -897,19 +903,11 @@ const inWindow = useWindowCommands(
 .info[data-sidebar-motion='drawer'][inert] {
   transform: translateX(100%);
 }
-.file-list button[aria-current]::after {
-  content: '✓';
-  color: var(--meowv-os-accent);
-}
 .status {
   font-variant-numeric: tabular-nums;
 }
 @container (max-width:560px) {
-  .status .metadata,
   .archive-back bdi {
-    display: none;
-  }
-  .status:not(:has(nav, button, span:not(.metadata))) {
     display: none;
   }
   .batch-controls {
