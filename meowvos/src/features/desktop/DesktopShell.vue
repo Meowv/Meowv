@@ -717,11 +717,19 @@ function onRootPointerDown(): void {
   drag.cancelKeyboardDrag();
 }
 
-function preventLauncherDragClick(event: MouseEvent): void {
-  if (!suppressLauncherClick || !event.detail) return;
-  suppressLauncherClick = false;
-  event.preventDefault();
-  event.stopPropagation();
+function onRootClickCapture(event: MouseEvent): void {
+  if (suppressLauncherClick && event.detail) {
+    suppressLauncherClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  // 拖拽结束时浏览器会补发一次尾随 click。必须在根节点捕获阶段吞掉，
+  // 否则组件内部带 click.stop 的控件（如摄像头卡片的打开预览）会抢在宿主抑制之前执行。
+  if (drag.consumeClickSuppression()) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
 }
 
 function canUseLauncher(): boolean {
@@ -1794,7 +1802,7 @@ onBeforeUnmount(() => {
     @drop="files.drop($event)"
     @contextmenu="onRootContextMenu"
     @keydown="onContextKeydown"
-    @click.capture="preventLauncherDragClick"
+    @click.capture="onRootClickCapture"
     @click="blankDesktopClick"
   >
     <WallpaperSurface
