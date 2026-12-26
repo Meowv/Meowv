@@ -802,6 +802,18 @@ export const usePreferencesStore = defineStore('settings', () => {
     preferenceSyncing,
     hydrated,
     preferenceConflict,
+    preferenceDifferences: computed(() => {
+      const remote = preferenceConflict.value?.preferences;
+      if (!remote) return [];
+      const local = syncableValues();
+      return preferenceKeys
+        .filter((key) => !equal(local[key], remote[key]))
+        .map((key) => ({
+          key,
+          local: local[key],
+          cloud: remote[key],
+        }));
+    }),
     preferenceError,
     resolvingPreferences,
     resolvePreferences,

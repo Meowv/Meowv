@@ -14,6 +14,13 @@ import { SyncConflictModal, useSyncStore } from '@/features/layout-sync';
 import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { overlaysLocked, dismissToastKey, showToast } from '@/shared/composables/useToast';
 
+const preferenceLater = ref(false);
+function preferenceSummary(key: string, value: unknown) {
+  if (value == null) return '未设置';
+  if (typeof value === 'boolean') return value ? '开启' : '关闭';
+  if (typeof value === 'object' || key === 'displayName') return '已设置';
+  return String(value);
+}
 const APP_TITLE = 'MeowvOS';
 
 const dissolveLayer = ref<HTMLElement | null>(null);
@@ -25,6 +32,12 @@ const boot = inject(BOOT_RESULT_KEY);
 const settings = usePreferencesStore();
 const sync = useSyncStore();
 const auth = useAuthStore();
+watch(
+  () => settings.preferenceConflict,
+  () => {
+    preferenceLater.value = false;
+  },
+);
 const healthFailed = ref(false);
 
 watch(
@@ -199,29 +212,54 @@ onMounted(() => void checkHealth());
     />
   </MeowvOSShell>
   <div
-    v-if="settings.preferenceConflict && !sync.dialogOpen"
-    role="alert"
-    class="meowv-os-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-[var(--text)]"
+    v-if="settings.preferenceConflict && !sync.dialogOpen && !overlaysLocked"
+    role="region"
+    :aria-label="settings.t('sync.reopenPreferences')"
+    class="meowv-os-modal-panel fixed bottom-16 right-4 z-[500] max-h-[75vh] overflow-y-auto max-w-[min(24rem,calc(100vw-2rem))] rounded-xl p-4 text-sm text-[var(--text)]"
   >
-    <p>{{ settings.t('sync.preferenceConflict') }}</p>
-    <div class="mt-3 flex gap-2">
+    <button
+      v-if="preferenceLater"
+      class="meowv-os-secondary-button"
+      @click="preferenceLater = false"
+    >
+      {{ settings.t('sync.reopenPreferences') }}
+    </button>
+    <template v-else>
+      <p>{{ settings.t('sync.preferenceConflict') }}</p>
+      <ul class="max-h-[35vh] overflow-auto">
+        <li v-for="row in settings.preferenceDifferences" :key="row.key">
+          {{ settings.t('sync.field.' + row.key) }} · 本机
+          {{ preferenceSummary(row.key, row.local) }} / 云端
+          {{ preferenceSummary(row.key, row.cloud) }}
+        </li>
+      </ul>
       <button
         type="button"
         class="meowv-os-secondary-button"
         :disabled="settings.resolvingPreferences"
-        @click="settings.resolvePreferences(false)"
+        @click="preferenceLater = true"
       >
-        {{ settings.t('sync.cloudOverwriteLocal') }}
+        {{ settings.t('sync.later') }}
       </button>
-      <button
-        type="button"
-        class="meowv-os-secondary-button"
-        :disabled="settings.resolvingPreferences"
-        @click="settings.resolvePreferences(true)"
-      >
-        {{ settings.t('sync.localOverwriteCloud') }}
-      </button>
-    </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="meowv-os-secondary-button"
+          :disabled="settings.resolvingPreferences"
+          @click="settings.resolvePreferences(false)"
+        >
+          {{ settings.t('sync.cloudOverwriteLocal') }}
+        </button>
+        <button
+          type="button"
+          class="meowv-os-secondary-button"
+          :disabled="settings.resolvingPreferences"
+          @click="settings.resolvePreferences(true)"
+        >
+          {{ settings.t('sync.localOverwriteCloud') }}
+        </button>
+      </div>
+    </template>
   </div>
   <GlobalToast
     :target="globalOverlays"
