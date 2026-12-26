@@ -154,8 +154,8 @@ async function removeRow(id: string) {
   <div class="home desktop-scrollbar" tabindex="-1" ref="initialFocus">
     <p v-if="slow" role="status">{{ t('preview.loading') }}</p>
     <div v-else-if="!pending && !rows.length" class="intro">
-      <AppIcon name="preview" :size="80" class="welcome-icon" />
-      <h2>{{ t('preview.welcome') }}</h2>
+      <AppIcon v-if="!failed" name="preview" :size="80" class="welcome-icon" />
+      <h2 v-if="!failed">{{ t('preview.welcome') }}</h2>
       <button type="button" class="meowv-os-primary-button" @click="files.pick()">
         {{ t('preview.pick') }}
       </button>
