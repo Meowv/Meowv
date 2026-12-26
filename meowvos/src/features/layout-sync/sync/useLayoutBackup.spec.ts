@@ -1,7 +1,6 @@
-import { flushPromises } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
-import { clearToasts, dismissToast, toastItems } from '@/shared/composables/useToast';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { useLayoutBackup } from './useLayoutBackup';
 
 afterEach(() => {
@@ -33,21 +32,18 @@ const legacyLayout = {
   ],
 };
 
-it('confirms the backup in a global toast and applies it with the 应用 action', async () => {
+it('confirms the backup in settings and applies it with the 替换整个桌面 action', async () => {
   const replaceLayout = vi.fn();
-  const { onImportFile } = useLayoutBackup({ layout: { pages: [] }, replaceLayout }, defaultT);
-  const pending = onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
-  await flushPromises();
-
-  const toast = toastItems.value.find((item) => item.key === 'confirm:import');
-  expect(toast?.message).toBe(defaultT('import.summary.total', { count: 1, pages: 1 }));
-  expect(toast?.action?.label).toBe('应用');
+  const { review, onImportFile } = useLayoutBackup(
+    { layout: { pages: [] }, replaceLayout, rollback: vi.fn() },
+    defaultT,
+  );
+  await onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
+  expect(review.value?.message).toBe(
+    defaultT('import.summary.total', { count: 1, pages: 1, current: 0, currentPages: 0 }),
+  );
   expect(replaceLayout).not.toHaveBeenCalled();
-
-  dismissToast(toast!.id, 'action');
-  toast!.action!.run();
-  await pending;
-
+  review.value!.apply();
   expect(replaceLayout).toHaveBeenCalledExactlyOnceWith({
     pages: [
       [
@@ -62,24 +58,28 @@ it('confirms the backup in a global toast and applies it with the 应用 action'
 
 it('keeps the current layout when the import confirmation is cancelled', async () => {
   const replaceLayout = vi.fn();
-  const { onImportFile } = useLayoutBackup({ layout: { pages: [] }, replaceLayout }, defaultT);
-  const pending = onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
-  await flushPromises();
-
-  const toast = toastItems.value.find((item) => item.key === 'confirm:import');
-  dismissToast(toast!.id);
-  await pending;
+  const { review, cancelImport, onImportFile } = useLayoutBackup(
+    { layout: { pages: [] }, replaceLayout, rollback: vi.fn() },
+    defaultT,
+  );
+  await onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
+  const stale = review.value!;
+  cancelImport();
+  stale.apply();
   expect(replaceLayout).not.toHaveBeenCalled();
 });
 
 it('reports an invalid backup in the error toast without asking to apply', async () => {
   const replaceLayout = vi.fn();
-  const { onImportFile } = useLayoutBackup({ layout: { pages: [] }, replaceLayout }, defaultT);
+  const { review, onImportFile } = useLayoutBackup(
+    { layout: { pages: [] }, replaceLayout, rollback: vi.fn() },
+    defaultT,
+  );
   await onImportFile(
     fileEvent(JSON.stringify({ layout: { pages: [[{ id: 'bad', type: 'link' }]] } })),
   );
 
-  expect(toastItems.value.some((item) => item.key === 'confirm:import')).toBe(false);
+  expect(review.value).toBeUndefined();
   expect(toastItems.value.find((item) => item.key === 'import-error')).toMatchObject({
     kind: 'error',
     message: defaultT('import.issueAtPath', {
@@ -87,4 +87,24 @@ it('reports an invalid backup in the error toast without asking to apply', async
       reason: defaultT('import.currentFormat'),
     }),
   });
+});
+
+it('rejects a confirmation after edits and never rolls back later changes', async () => {
+  const desktop = {
+    layout: { pages: [[]] as never[][] },
+    replaceLayout: vi.fn(),
+    rollback: vi.fn(() => true),
+  };
+  const { review, onImportFile } = useLayoutBackup(desktop, defaultT);
+  const open = () => onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
+  await open();
+  desktop.layout.pages.push([]);
+  review.value!.apply();
+  expect(desktop.replaceLayout).not.toHaveBeenCalled();
+  await open();
+  review.value!.apply();
+  expect(desktop.replaceLayout).toHaveBeenCalledOnce();
+  desktop.layout = { pages: [[]] };
+  toastItems.value.find((item) => item.key === 'import-undo')!.action!.run();
+  expect(desktop.rollback).not.toHaveBeenCalled();
 });

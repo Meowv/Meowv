@@ -7,7 +7,7 @@ import { DISPLAY_NAME_MAX_LENGTH, usePreferencesStore } from '@/features/prefere
 import type { Translate } from '@/i18n';
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue';
 import { UiIcon, type UiIconName } from '@/shared/icons';
-import { showToast } from '@/shared/composables/useToast';
+import { overlaysLocked, showToast } from '@/shared/composables/useToast';
 import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve';
 
 const { t } = defineProps<{ t: Translate; avatar?: string | null }>();
@@ -18,7 +18,17 @@ const auth = useAuthStore();
 const desktop = useDesktopStore();
 const sync = useSyncStore();
 const settings = usePreferencesStore();
-const { importInput, exportLayout, onImportFile } = useLayoutBackup(desktop, t);
+const { review, cancelImport, importInput, exportLayout, onImportFile } = useLayoutBackup(
+  desktop,
+  t,
+);
+watch(
+  overlaysLocked,
+  (locked) => {
+    if (locked) cancelImport();
+  },
+  { flush: 'sync' },
+);
 const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCode(
   auth.requestDeletionCode,
 );
@@ -68,6 +78,7 @@ onBeforeUnmount(() => {
 watch(
   () => auth.userId,
   () => {
+    cancelImport();
     deleting.value = false;
     profileSyncFailed.value = false;
     reset();
@@ -293,6 +304,32 @@ watch(seconds, (remaining, previous) => {
           hidden
           @change="onImportFile"
         />
+        <section
+          v-if="review"
+          class="space-y-3 p-3"
+          role="group"
+          :aria-label="t('settings.backup.import')"
+          @keydown.esc.stop.prevent="cancelImport"
+        >
+          <p role="alert">{{ review.message }}</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="meowv-os-secondary-button"
+              @vue:mounted="$event.el?.focus()"
+              @click="cancelImport"
+            >
+              {{ t('common.cancel') }}
+            </button>
+            <button
+              type="button"
+              class="meowv-os-secondary-button settings-destructive"
+              @click="review.apply"
+            >
+              {{ t('import.apply') }}
+            </button>
+          </div>
+        </section>
       </div>
     </div>
 

@@ -1,15 +1,21 @@
-import { ref } from 'vue';
+import { getCurrentScope, onScopeDispose, ref } from 'vue';
 import type { useDesktopStore } from '@/features/desktop';
 import type { Translate } from '@/i18n';
-import { confirmToast, dismissToastKey, showToast } from '@/shared/composables/useToast';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import { readLayoutBackup, stripLegacyWidgetConfigs } from './backup';
 
 export function useLayoutBackup(
-  desktop: Pick<ReturnType<typeof useDesktopStore>, 'layout' | 'replaceLayout'>,
+  desktop: Pick<ReturnType<typeof useDesktopStore>, 'layout' | 'replaceLayout' | 'rollback'>,
   t: Translate,
 ) {
   const importInput = ref<HTMLInputElement | null>(null);
   let importRead = 0;
+  const review = ref<{ message: string; apply: () => void }>();
+  function cancelImport() {
+    importRead++;
+    review.value = undefined;
+  }
+  if (getCurrentScope()) onScopeDispose(cancelImport);
 
   function exportLayout(): void {
     const payload = JSON.stringify(
@@ -33,6 +39,10 @@ export function useLayoutBackup(
     if (!file) return;
 
     const read = ++importRead;
+    const original = desktop.layout;
+    const snapshot = JSON.stringify(original);
+    const existing = readLayoutBackup({ layout: original });
+    review.value = undefined;
     dismissToastKey('import-error');
 
     try {
@@ -47,21 +57,44 @@ export function useLayoutBackup(
         );
         return;
       }
-      const confirmed = await confirmToast({
+      review.value = {
         message: t('import.summary.total', {
           count: result.itemCount,
           pages: result.layout.pages.length,
+          current: 'itemCount' in existing ? existing.itemCount : original.pages.flat().length,
+          currentPages: original.pages.length,
         }),
-        confirmLabel: t('import.apply'),
-        key: 'confirm:import',
-      });
-      if (!confirmed || read !== importRead) return;
-      desktop.replaceLayout(result.layout);
+        apply() {
+          if (read !== importRead) return;
+          cancelImport();
+          if (desktop.layout !== original || JSON.stringify(desktop.layout) !== snapshot) {
+            showToast(t('import.stale'), { kind: 'warning' });
+            return;
+          }
+          desktop.replaceLayout(result.layout);
+          const applied = desktop.layout;
+          const version = JSON.stringify(applied);
+          showToast(t('import.done'), {
+            key: 'import-undo',
+            action: {
+              label: t('import.undo'),
+              run() {
+                if (
+                  desktop.layout !== applied ||
+                  JSON.stringify(desktop.layout) !== version ||
+                  !desktop.rollback()
+                )
+                  showToast(t('import.stale'), { kind: 'warning' });
+              },
+            },
+          });
+        },
+      };
     } catch {
       if (read === importRead)
         showToast(t('import.failed'), { kind: 'error', key: 'import-error' });
     }
   }
 
-  return { importInput, exportLayout, onImportFile };
+  return { review, cancelImport, importInput, exportLayout, onImportFile };
 }
