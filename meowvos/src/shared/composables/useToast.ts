@@ -58,13 +58,14 @@ const ACTION_DURATION = 6500;
 /** 等待用户决策的提示留出比普通动作更长的时间，超时视为取消。 */
 const CONFIRM_DURATION = 8000;
 
+export const overlaysLocked = ref(false);
 const items = ref<ToastItem[]>([]);
 const clocks = new Map<number, ToastClock>();
 let nextId = 1;
 
 /** 组件读取用的只读提示队列，按到达顺序最多显示四条。 */
 export const toastItems = readonly(
-  computed(() => (items.value.slice(0, VISIBLE_LIMIT))),
+  computed(() => (overlaysLocked.value ? [] : items.value.slice(0, VISIBLE_LIMIT))),
 );
 
 function stopClock(clock: ToastClock): void {
@@ -88,6 +89,14 @@ function startVisibleClocks(): void {
     clock.startedAt = Date.now();
     clock.timer = setTimeout(() => dismissToast(id, 'timeout'), clock.remaining);
   }
+}
+
+export function lockOverlays(locked: boolean) {
+  overlaysLocked.value = locked;
+  if (locked) {
+    for (const item of [...items.value]) if (item.onDismiss) dismissToast(item.id);
+  }
+  startVisibleClocks();
 }
 
 /** 显示一条提示；返回提示 id，可用于提前关闭。 */
@@ -185,6 +194,7 @@ export function confirmToast({
   kind = 'warning',
   duration = CONFIRM_DURATION,
 }: ConfirmToastOptions): Promise<boolean> {
+  if (overlaysLocked.value) return Promise.resolve(false);
   return new Promise((resolve) => {
     let settled = false;
     const settle = (confirmed: boolean): void => {

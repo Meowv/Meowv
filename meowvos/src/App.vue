@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/account';
 import { LOCALE_META } from '@/i18n';
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync';
 import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve';
-import { dismissToastKey, showToast } from '@/shared/composables/useToast';
+import { overlaysLocked, dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 const APP_TITLE = 'MeowvOS';
 
@@ -185,7 +185,7 @@ onMounted(() => void checkHealth());
       </AppErrorBoundary>
     </div>
     <SyncConflictModal
-      v-if="sync.dialogOpen && (!boot || boot.scopeReady.value)"
+      v-if="!overlaysLocked && sync.dialogOpen && (!boot || boot.scopeReady.value)"
       :conflict="sync.conflict"
       :busy="sync.resolving"
       :reviewing="sync.reviewing"

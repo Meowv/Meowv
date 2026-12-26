@@ -118,6 +118,8 @@ import {
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut';
 import { useFullscreenMenuBar } from './shell/useFullscreenMenuBar';
 import {
+  clearToasts,
+  lockOverlays,
   confirmToast,
   dismissToast,
   dismissToastKey,
@@ -523,7 +525,20 @@ watch(
 );
 onBeforeUnmount(cancelCameraTransfer);
 const chat = useDesktopChat(boot);
-watch(locked, (value) => chat.setLocked(value), { immediate: true, flush: 'sync' });
+watch(
+  () => auth.userId,
+  () => clearToasts(),
+  { flush: 'sync' },
+);
+onBeforeUnmount(() => lockOverlays(false));
+watch(
+  locked,
+  (value) => {
+    lockOverlays(value);
+    chat.setLocked(value);
+  },
+  { immediate: true, flush: 'sync' },
+);
 chat.open = () => {
   void openAppFromWidget('chat');
 };

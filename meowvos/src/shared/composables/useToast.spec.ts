@@ -207,3 +207,17 @@ it('preserves remaining time when priority items push a toast out of view', () =
   vi.advanceTimersByTime(1);
   expect(toastItems.value).toHaveLength(3);
 });
+it('cancels old decisions and hides notifications while locked', async () => {
+  const { lockOverlays } = await import('./useToast');
+  const answer = confirmToast({ key: 'confirm:old', message: '旧操作', confirmLabel: '确定' });
+  try {
+    lockOverlays(true);
+    expect(await answer).toBe(false);
+    showToast('等待解锁');
+    vi.advanceTimersByTime(10000);
+    expect(toastItems.value).toHaveLength(0);
+  } finally {
+    lockOverlays(false);
+  }
+  expect(toastItems.value.map((row) => row.message)).toEqual(['等待解锁']);
+});

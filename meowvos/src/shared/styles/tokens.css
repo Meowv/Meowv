@@ -7,6 +7,8 @@
   --system-layer-context-menu: 620;
   --system-layer-drag: 621;
   --system-layer-dialog: 630;
+  --system-layer-toast: 640;
+  --system-layer-select: 635;
 
   color-scheme: light;
   --bg: light-dark(#eef2f7, #11141b);

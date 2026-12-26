@@ -4,6 +4,7 @@ import { defaultT } from '@/i18n';
 import { inject, onBeforeUnmount, onBeforeUpdate, ref } from 'vue';
 import {
   dismissToast,
+  overlaysLocked,
   pauseToast,
   resumeToast,
   toastItems,
@@ -94,6 +95,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport :to="target">
     <div
+      v-show="!overlaysLocked"
       ref="stackRef"
       class="toast-stack"
       :style="hasMoved ? { ...geometry.style.value, right: 'auto' } : undefined"
@@ -139,7 +141,7 @@ onBeforeUnmount(() => {
     var(--notification-inset) + var(--notification-top-offset, 0px) + env(safe-area-inset-top, 0px)
   );
   right: calc(var(--notification-inset) + env(safe-area-inset-right, 0px));
-  z-index: 700;
+  z-index: var(--system-layer-toast);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
