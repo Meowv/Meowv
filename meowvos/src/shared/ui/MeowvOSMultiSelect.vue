@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends string | number">
-import { computed, ref } from 'vue';
+import { overlaysLocked } from '@/shared/composables/useToast';
+import { computed, ref, watch } from 'vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { UiIcon } from '@/shared/icons';
 
@@ -30,14 +31,23 @@ const entries = computed(() => [
     checkbox: true,
   })),
 ]);
-const summary = computed(() =>
-  props.summary ??
-  (selected.value.size === 0 || selected.value.size === props.options.length
-    ? props.allLabel ?? '全部'
-    : props.options.find((option) => selected.value.has(option.value))?.label ?? ''),
+const summary = computed(
+  () =>
+    props.summary ??
+    (selected.value.size === 0 || selected.value.size === props.options.length
+      ? (props.allLabel ?? '全部')
+      : (props.options.find((option) => selected.value.has(option.value))?.label ?? '')),
 );
 
+watch(
+  overlaysLocked,
+  (locked) => {
+    if (locked) anchor.value = undefined;
+  },
+  { flush: 'sync' },
+);
 function open(event: Event): void {
+  if (overlaysLocked.value) return;
   if (anchor.value) return;
   const trigger = event.currentTarget as HTMLButtonElement;
   const rect = trigger.getBoundingClientRect();
@@ -125,6 +135,6 @@ function choose(id: string): void {
 </style>
 <style>
 .meowv-os-multi-select-menu.context-menu-glass {
-  z-index: 1000;
+  z-index: var(--system-layer-select);
 }
 </style>

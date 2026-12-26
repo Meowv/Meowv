@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { overlaysLocked } from '@/shared/composables/useToast';
 import { nextTick, ref, useTemplateRef, watch, type CSSProperties } from 'vue';
 
 const props = defineProps<{
@@ -10,6 +11,13 @@ const props = defineProps<{
   width?: string;
 }>();
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>();
+watch(
+  overlaysLocked,
+  (locked) => {
+    if (locked && props.open) emit('close', false);
+  },
+  { flush: 'sync' },
+);
 const panel = useTemplateRef('panel');
 const host = props.anchor.closest<HTMLElement>('[data-window-host]') ?? document.body;
 const frame = props.anchor.closest<HTMLElement>('[data-window-frame]');

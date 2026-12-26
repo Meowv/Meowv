@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends string | number | null">
-import { computed, ref } from 'vue';
+import { overlaysLocked } from '@/shared/composables/useToast';
+import { computed, ref, watch } from 'vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { UiIcon } from '@/shared/icons';
 
@@ -20,7 +21,15 @@ const entries = computed(() =>
   })),
 );
 
+watch(
+  overlaysLocked,
+  (locked) => {
+    if (locked) anchor.value = undefined;
+  },
+  { flush: 'sync' },
+);
 function open(event: Event): void {
+  if (overlaysLocked.value) return;
   if (anchor.value) return;
   const trigger = event.currentTarget as HTMLButtonElement;
   const rect = trigger.getBoundingClientRect();
@@ -107,7 +116,7 @@ function choose(id: string): void {
 </style>
 <style>
 .meowv-os-select-menu.context-menu-glass {
-  z-index: 1000;
+  z-index: var(--system-layer-select);
   animation: meowv-os-select-in var(--duration-normal) var(--ease-out);
 }
 @keyframes meowv-os-select-in {
