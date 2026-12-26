@@ -14,6 +14,7 @@ export const account = {
   'auth.resendIn': '{seconds} 秒后重新发送',
   'profile.deleteByCode': '注销将删除云端桌面、偏好和头像。请验证邮箱后确认注销。',
   'auth.loginTab': '登录 / 注册',
+  'auth.editEmail': '修改邮箱',
   'auth.email': '邮箱',
   'auth.emailInvalid': '请输入有效的邮箱地址。',
   'profile.title': '个人资料',

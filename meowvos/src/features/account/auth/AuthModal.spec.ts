@@ -128,7 +128,8 @@ it('shows six labelled fields, focuses the first and removes both former action 
     Array.from({ length: 6 }, (_, index) => `验证码，第 ${index + 1} 位`),
   );
   expect(wrapper!.find('button[type="submit"]').exists()).toBe(false);
-  expect(wrapper!.findAll('button')).toHaveLength(1);
+  expect(wrapper!.findAll('button')).toHaveLength(2);
+  expect(wrapper!.get('.auth-edit-email').text()).toBe('修改邮箱');
   expect(wrapper!.text()).not.toContain('更换邮箱');
   expect(wrapper!.text()).not.toContain('邮箱验证码');
   expect(wrapper!.text()).toContain('输入 6 位数字后自动登录');
@@ -291,7 +292,7 @@ it('clears a failed attempt and focuses the first field, allowing the same code 
   await paste(0, '123456');
   expect(values()).toEqual(['', '', '', '', '', '']);
   expect(document.activeElement).toBe(fields()[0]!.element);
-  expect(wrapper!.text()).not.toContain('请重新输入验证码');
+  expect(wrapper!.get('#auth-code-status').text()).toContain('请重新输入验证码');
   expect(toastItems.value[0]?.message).toBe('请重新输入验证码');
   expect(fields()[0]!.attributes('aria-invalid')).toBe('true');
   await nextTick();
@@ -335,7 +336,7 @@ it('blocks expired codes and permits a new challenge', async () => {
   await open();
   await vi.advanceTimersByTimeAsync(300_000);
   expect(wrapper!.find('[role="timer"]').exists()).toBe(false);
-  expect(wrapper!.text()).not.toContain('验证码已过期，请重新发送。');
+  expect(wrapper!.get('#auth-code-status').text()).toContain('验证码已过期，请重新发送。');
   expect(toastItems.value[0]?.message).toBe('验证码已过期，请重新发送。');
   expect(fields().every((field) => field.element.disabled)).toBe(true);
   await paste(0, '123456');

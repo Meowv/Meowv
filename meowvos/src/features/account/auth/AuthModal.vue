@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue';
 import { useAuthStore } from '../stores/auth';
@@ -12,18 +12,25 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const auth = useAuthStore();
 const email = ref('');
+const emailInvalid = ref(false);
+function editEmail() {
+  if (wait.value || verifying.value || auth.busy) return;
+  reset();
+  void nextTick(() => emailInput.value?.focus());
+}
 const emailInput = ref<HTMLInputElement | null>(null);
 const codeInputVersion = ref(0);
 const verifying = ref(false);
 const verificationFailed = ref(false);
 let disposed = false;
-const { challengeId, code, wait, seconds, canVerify, send } = useEmailCode(() =>
+const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCode(() =>
   auth.requestCode(email.value),
 );
 const inputDisabled = computed(() => auth.busy || verifying.value || seconds.value === 0);
 const status = computed(() => {
   if (verifying.value) return props.t('auth.verifying');
-  return seconds.value ? props.t('auth.codeHint') : '';
+  if (seconds.value && verificationFailed.value) return props.t('auth.codeRetry');
+  return seconds.value ? props.t('auth.codeHint') : props.t('auth.codeExpired');
 });
 const remainingTime = computed(
   () => `${Math.floor(seconds.value / 60)}:${String(seconds.value % 60).padStart(2, '0')}`,
@@ -90,6 +97,7 @@ function reportInvalidEmail(event?: Event): void {
   const input =
     emailInput.value ??
     (event?.currentTarget instanceof HTMLInputElement ? event.currentTarget : null);
+  emailInvalid.value = true;
   input?.focus();
   showToast(props.t('auth.emailInvalid'), { kind: 'warning', key: inputToastKey });
 }
@@ -119,10 +127,18 @@ onBeforeUnmount(() => {
           class="meowv-os-input"
           required
           :disabled="auth.busy"
-          @input="dismissToastKey(inputToastKey)"
+          :aria-invalid="emailInvalid"
+          :aria-describedby="emailInvalid ? 'auth-email-hint' : undefined"
+          @input="
+            emailInvalid = false;
+            dismissToastKey(inputToastKey);
+          "
           @invalid.prevent="reportInvalidEmail"
         />
       </label>
+      <p id="auth-email-hint" role="status" v-if="emailInvalid">
+        {{ props.t('auth.emailInvalid') }}
+      </p>
     </template>
     <template v-else>
       <div class="min-w-0">
@@ -152,6 +168,14 @@ onBeforeUnmount(() => {
           </p>
         </div>
         <div class="auth-resend-row">
+          <button
+            type="button"
+            class="auth-edit-email"
+            :disabled="auth.busy || verifying || wait > 0"
+            @click="editEmail"
+          >
+            {{ props.t('auth.editEmail') }}
+          </button>
           <button
             type="button"
             class="auth-resend"
@@ -206,6 +230,7 @@ onBeforeUnmount(() => {
   margin-top: 0.5rem;
 }
 
+.auth-edit-email,
 .auth-resend {
   min-height: 2.75rem;
   border-radius: 0.5rem;
@@ -223,6 +248,7 @@ onBeforeUnmount(() => {
   text-underline-offset: 4px;
 }
 
+.auth-edit-email:disabled,
 .auth-resend:disabled {
   color: var(--text-muted);
   cursor: default;
