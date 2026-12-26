@@ -167,8 +167,11 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
       return;
     }
     const width = root()?.clientWidth ?? 0;
+    const focused = root()?.querySelector('.desktop-sidebar')?.contains(document.activeElement);
+    const visible = sidebarVisible.value;
     state.narrow = width > 0 && width <= (toValue(options.narrowWidth) ?? 720);
     if (!state.narrow) state.drawerOpen = false;
+    if (visible && !sidebarVisible.value && focused) void nextTick(restoreFocus);
   }
 
   function closeDrawer() {
