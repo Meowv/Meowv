@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import PickerPopover from './PickerPopover.vue';
 import { UiIcon } from '@/shared/icons';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { Translate } from '@/i18n';
 import { searchCities } from '@/shared/time/timeZoneCities';
 import { supportedTimeZone, timeZoneLabel, timeZones } from '@/shared/time/timeZones';
@@ -29,7 +30,6 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [zone: string] }>();
 const query = ref('');
 const open = ref(false);
-const root = ref<HTMLElement | null>(null);
 
 const list = ref<HTMLElement>();
 watch(query, () => {
@@ -64,32 +64,43 @@ const selectedLabel = computed(() => {
 
 function choose(value: string): void {
   emit('update:modelValue', value);
-  if (!props.inline) {
-    open.value = false;
-    query.value = '';
-  }
+  if (!props.inline) close(true);
 }
 
-function onDocumentPointerDown(event: PointerEvent): void {
-  if (!root.value?.contains(event.target as Node)) open.value = false;
+const anchor = ref<HTMLButtonElement>();
+function close(restore: boolean) {
+  open.value = false;
+  query.value = '';
+  if (restore) anchor.value?.focus();
 }
-
-function onEscape(event: KeyboardEvent): void {
-  if (props.inline ? !query.value : !open.value) return;
+function navigate(event: KeyboardEvent) {
+  if (event.isComposing || !(event.target instanceof HTMLButtonElement)) return;
+  const button = event.target;
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
   event.stopPropagation();
-  if (query.value) query.value = '';
-  else open.value = false;
+  const target =
+    event.key === 'ArrowDown'
+      ? button.nextElementSibling
+      : event.key === 'ArrowUp'
+        ? button.previousElementSibling
+        : event.key === 'Home'
+          ? list.value?.firstElementChild
+          : list.value?.lastElementChild;
+  if (target instanceof HTMLElement) target.focus();
+  else if (event.key === 'ArrowUp')
+    (list.value?.previousElementSibling as HTMLElement | null)?.focus();
 }
-
-onMounted(() => {
-  if (!props.inline) document.addEventListener('pointerdown', onDocumentPointerDown);
-});
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown));
+function clearSearch(event: KeyboardEvent) {
+  if (!query.value || event.isComposing) return;
+  event.preventDefault();
+  event.stopPropagation();
+  query.value = '';
+}
 </script>
 
 <template>
-  <div ref="root" class="relative">
+  <div class="relative">
     <div v-if="inline" class="mb-3 flex items-center justify-between gap-3">
       <label :for="fieldId" class="meowv-os-section-label">{{
         t('settings.general.timeZone')
@@ -111,8 +122,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           : 'px-4 py-3.5 text-(length:--text-body-size)'
       "
       :aria-expanded="open"
-      aria-haspopup="listbox"
-      @click="open = !open"
+      ref="anchor"
+      aria-haspopup="dialog"
+      :aria-controls="open ? fieldId + '-panel' : undefined"
+      @click="open ? close(true) : (open = true)"
     >
       <span class="min-w-0 truncate">{{ selectedLabel }}</span>
       <UiIcon
@@ -123,67 +136,80 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       />
     </button>
 
-    <div
-      v-if="inline || open"
-      :class="
+    <component
+      :is="inline ? 'div' : PickerPopover"
+      v-if="inline || (open && anchor)"
+      v-bind="
         inline
-          ? 'zone-inline'
-          : 'context-menu-glass absolute left-0 top-full z-30 mt-2 w-full min-w-[260px] rounded-2xl border p-2'
+          ? {}
+          : {
+              anchor,
+              open,
+              id: fieldId + '-panel',
+              label: t('common.timeZone.search'),
+              focusPanel: true,
+              escapeClears: !!query,
+            }
       "
+      @close="close"
     >
-      <input
-        v-model="query"
-        :id="inline ? fieldId : undefined"
-        type="search"
-        class="mb-2 w-full rounded-lg border border-transparent bg-[var(--meowv-os-tile)] px-3 py-2 text-(length:--text-control-size) text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--meowv-os-focus)]"
-        :aria-label="t('common.timeZone.search')"
-        :placeholder="t('common.timeZone.search')"
-        @keydown.escape="onEscape"
-      />
-      <div
-        ref="list"
-        role="listbox"
-        :aria-label="t('common.timeZone.search')"
-        class="meowv-os-scrollbar overflow-y-auto overscroll-contain"
-        :class="inline ? 'zone-options' : 'max-h-[240px]'"
-      >
-        <button
-          v-for="option in options"
-          :key="option.value"
-          type="button"
-          class="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-(length:--text-control-size) transition-colors"
-          :class="
-            modelValue === option.value
-              ? 'bg-[var(--meowv-os-selected)] text-[var(--text)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--meowv-os-tile)] hover:text-[var(--text)]'
-          "
-          role="option"
-          :aria-selected="modelValue === option.value"
-          @click="choose(option.value)"
+      <div class="zone-inline" @keydown.escape="clearSearch">
+        <input
+          v-model="query"
+          :id="inline ? fieldId : undefined"
+          type="search"
+          class="mb-2 w-full rounded-lg border border-transparent bg-[var(--meowv-os-tile)] px-3 py-2 text-(length:--text-control-size) text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--meowv-os-focus)]"
+          :aria-label="t('common.timeZone.search')"
+          :placeholder="t('common.timeZone.search')"
+          data-picker-focus
+          @keydown.down.prevent="list?.querySelector('button')?.focus()"
+        />
+        <div
+          ref="list"
+          @keydown="navigate"
+          role="listbox"
+          :aria-label="t('common.timeZone.search')"
+          class="meowv-os-scrollbar overflow-y-auto overscroll-contain"
+          :class="inline ? 'zone-options' : 'zone-options max-h-[240px]'"
         >
-          <span class="min-w-0 truncate">{{ option.label }}</span>
-          <span
-            v-if="option.value"
-            class="zone-code shrink-0 text-(length:--text-micro-size) text-[var(--text-subtle)]"
-            >{{ option.value }}</span
+          <button
+            v-for="option in options"
+            :key="option.value"
+            type="button"
+            class="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-(length:--text-control-size) transition-colors"
+            :class="
+              modelValue === option.value
+                ? 'bg-[var(--meowv-os-selected)] text-[var(--text)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--meowv-os-tile)] hover:text-[var(--text)]'
+            "
+            role="option"
+            :aria-selected="modelValue === option.value"
+            @click="choose(option.value)"
           >
-          <UiIcon
-            v-if="modelValue === option.value"
-            name="confirm"
-            :size="12"
-            :stroke="2"
-            class="shrink-0 text-[var(--meowv-os-accent)]"
-          />
-        </button>
-        <p
-          v-if="!options.length"
-          role="status"
-          class="px-4 py-3 text-(length:--text-control-size) text-[var(--text-muted)]"
-        >
-          {{ t('common.timeZone.empty') }}
-        </p>
+            <span class="min-w-0 truncate">{{ option.label }}</span>
+            <span
+              v-if="option.value"
+              class="zone-code shrink-0 text-(length:--text-micro-size) text-[var(--text-subtle)]"
+              >{{ option.value }}</span
+            >
+            <UiIcon
+              v-if="modelValue === option.value"
+              name="confirm"
+              :size="12"
+              :stroke="2"
+              class="shrink-0 text-[var(--meowv-os-accent)]"
+            />
+          </button>
+          <p
+            v-if="!options.length"
+            role="status"
+            class="px-4 py-3 text-(length:--text-control-size) text-[var(--text-muted)]"
+          >
+            {{ t('common.timeZone.empty') }}
+          </p>
+        </div>
       </div>
-    </div>
+    </component>
   </div>
 </template>
 

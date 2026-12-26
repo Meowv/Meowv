@@ -9,6 +9,7 @@ const props = defineProps<{
   label: string;
   focusPanel: boolean;
   width?: string;
+  escapeClears?: boolean;
 }>();
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>();
 watch(
@@ -61,7 +62,8 @@ function closeOutside(event: Event): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+  if (props.escapeClears || event.key !== 'Escape' || event.defaultPrevented || event.isComposing)
+    return;
   event.preventDefault();
   event.stopPropagation();
   emit('close', !!panel.value?.contains(document.activeElement));
