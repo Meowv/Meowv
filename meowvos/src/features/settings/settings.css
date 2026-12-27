@@ -309,10 +309,15 @@
   font-weight: 600;
 }
 .settings-theme-colors {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, var(--swatch-size, 32px));
   justify-content: flex-end;
   margin-inline-start: auto;
+}
+@container (min-width: 480px) {
+  .settings-theme-colors {
+    grid-template-columns: repeat(8, var(--swatch-size, 32px));
+  }
 }
 .settings-theme-color {
   display: grid;
@@ -338,6 +343,17 @@
 }
 
 @media (pointer: coarse) {
+  .settings-theme-colors {
+    --swatch-size: var(--control-size-touch);
+  }
+  .settings-theme-row {
+    flex-wrap: wrap;
+  }
+  @container (min-width:480px) and (max-width:559px) {
+    .settings-theme-colors {
+      grid-template-columns: repeat(4, var(--swatch-size));
+    }
+  }
   .settings-theme-color {
     width: var(--control-size-touch);
     height: var(--control-size-touch);
