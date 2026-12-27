@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import { overlaysLocked } from '@/shared/composables/useToast';
 import {
   computed,
   onBeforeUnmount,
@@ -106,6 +108,7 @@ const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map());
 const faviconBaseUrl = computed(() => getFaviconBaseUrl());
 
 interface PickerState {
+  trigger?: HTMLElement;
   kind: 'site' | 'folder';
   site?: ExploreSite;
   category?: PresetCategory;
@@ -113,6 +116,9 @@ interface PickerState {
   y: number;
 }
 const picker = ref<PickerState | null>(null);
+watch(overlaysLocked, (locked) => {
+  if (locked) picker.value = null;
+});
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 let searchController: AbortController | null = null;
@@ -420,15 +426,16 @@ function openPicker(
     applyAdd(state, 0);
     return;
   }
-  const menuHeight = pageCount.value * 36 + 52;
+
   const anchor =
     event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : null;
   const x = event.detail || !anchor ? event.clientX : anchor.left;
   const y = event.detail || !anchor ? event.clientY : anchor.bottom;
   picker.value = {
     ...state,
-    x: Math.max(8, Math.min(x, window.innerWidth - 190)),
-    y: Math.max(8, Math.min(y, window.innerHeight - menuHeight)),
+    x,
+    y,
+    trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined,
   };
 }
 
@@ -686,32 +693,23 @@ onBeforeUnmount(() => {
 
     <!-- 分页选择：Teleport 到 body，避免被窗口的 overflow-hidden 与 transform 裁剪。 -->
     <Teleport to="body">
-      <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
-        <div
-          class="context-menu-glass meowv-os-scrollbar absolute max-h-[calc(100dvh_-_16px)] w-[180px] animate-scaleIn overflow-y-auto rounded-xl p-1.5"
-          :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
-          @click.stop
-        >
-          <div
-            class="px-2.5 py-1.5 text-(length:--text-micro-size) font-semibold uppercase tracking-wide text-[var(--text-muted)]"
-          >
-            {{ t('explore.choosePage') }}
-          </div>
-          <button
-            v-for="index in pageCount"
-            :key="index"
-            type="button"
-            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-(length:--text-caption-size) text-[var(--text-secondary)] hover:bg-[var(--meowv-os-hover)] hover:text-[var(--text)]"
-            @click="choosePage(index - 1)"
-          >
-            <span
-              class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--meowv-os-hover)] text-[10px] font-bold text-[var(--text-muted)]"
-              >{{ index }}</span
-            >
-            {{ t('explore.addToPage', { page: index }) }}
-          </button>
-        </div>
-      </div>
+      <ContextMenu
+        v-if="picker"
+        :x="picker.x"
+        :y="picker.y"
+        :return-target="picker.trigger"
+        :anchor="picker.trigger"
+        :aria-label="t('explore.choosePage')"
+        style="z-index: 400"
+        :entries="
+          Array.from({ length: pageCount }, (_, i) => ({
+            id: String(i),
+            label: t('explore.addToPage', { page: i + 1 }),
+          }))
+        "
+        @close="picker = null"
+        @select="choosePage(Number($event))"
+      />
     </Teleport>
   </div>
 </template>
