@@ -1974,6 +1974,11 @@ onBeforeUnmount(() => {
                       tabindex="0"
                       @pointerdown="onItemPointerDown($event, item, 'page')"
                       @context="onItemContext($event)"
+                      data-ignore-space-lock
+                      aria-keyshortcuts="Enter Space Shift+Space"
+                      @keydown.space.self.exact.stop.prevent="
+                        !$event.repeat && !drag.isKeyboardDragging.value && activateWidget(item)
+                      "
                       @keydown.enter.self="!drag.isKeyboardDragging.value && activateWidget(item)"
                       @click="activateWidget(item)"
                     >

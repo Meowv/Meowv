@@ -76,8 +76,11 @@ export function useDesktopKeyboard({
       if (node.matches('[data-page-drop]')) return false;
       if (node.scrollHeight - node.clientHeight > 1) {
         const { overflowY } = getComputedStyle(node);
-        if ((overflowY === 'auto' || overflowY === 'scroll') &&
-          canScrollY(node, key === 'ArrowUp' ? -1 : 1)) return true;
+        if (
+          (overflowY === 'auto' || overflowY === 'scroll') &&
+          canScrollY(node, key === 'ArrowUp' ? -1 : 1)
+        )
+          return true;
       }
       node = node.parentElement;
     }
@@ -147,7 +150,9 @@ export function useDesktopKeyboard({
       if (target && target !== document.body && target !== document.documentElement) {
         if (
           !root.contains(target) ||
-          target.closest('input, textarea, select, [role="menu"], [data-window-host], [data-window-id]') ||
+          target.closest(
+            'input, textarea, select, [role="menu"], [data-window-host], [data-window-id]',
+          ) ||
           (target instanceof HTMLElement && target.isContentEditable)
         )
           return;
@@ -165,7 +170,7 @@ export function useDesktopKeyboard({
     if (
       (event.key !== ' ' && event.key !== 'F2') ||
       event.repeat ||
-      event.shiftKey ||
+      (event.shiftKey && event.key !== ' ') ||
       drag.isDragging.value
     )
       return;
@@ -179,7 +184,7 @@ export function useDesktopKeyboard({
     const inFolder = Boolean(tile.closest('[data-folder-panel]'));
     if (inFolder !== Boolean(openedFolderId.value)) return;
     const item = itemsById.value.get(tile.dataset.itemId ?? '');
-    if (!item) return;
+    if (!item || (event.shiftKey && item.type !== 'widget')) return;
     if (event.key === 'F2') {
       if (!canRename(item)) return;
       event.preventDefault();
