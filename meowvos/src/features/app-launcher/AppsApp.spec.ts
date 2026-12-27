@@ -54,6 +54,8 @@ it('focuses the same compact search field and launches only the selected match',
     expect(search.element.value).toBe('cal');
     await search.trigger('keydown', { key: 'ArrowDown' });
     await search.trigger('keydown', { key: 'ArrowRight' });
+    expect(app.get('[data-app-id="app-calendar"]').classes()).toContain('apps-tile-selected');
+    await search.trigger('keydown', { key: 'ArrowDown' });
     const calculator = app.get<HTMLButtonElement>('[data-app-id="app-calculator"]');
     expect(calculator.classes()).toContain('apps-tile-selected');
     await search.trigger('keydown', { key: 'Enter', isComposing: true });

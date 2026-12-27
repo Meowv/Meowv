@@ -78,6 +78,9 @@ watch(
   },
 );
 
+const currentResult = computed(
+  () => visible.value.find((app) => app.id === selected.value) ?? visible.value[0],
+);
 function launch(app: SystemApp): void {
   query.value = '';
   selected.value = undefined;
@@ -146,7 +149,7 @@ function onKeydown(event: KeyboardEvent): void {
   };
   const offset = offsets[event.key];
   if (offset === undefined || !visible.value.length) return;
-  if (focused && current < 0 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
+  if (focused && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
   event.preventDefault();
   const next =
     visible.value[
@@ -286,6 +289,7 @@ onBeforeUnmount(() => {
           ref="input"
           v-model="query"
           type="search"
+          aria-describedby="launcher-result"
           :aria-label="t('desktop.searchApps')"
           :placeholder="t('desktop.searchApps')"
           @blur="selected = undefined"
@@ -304,6 +308,16 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div v-reveal-scrollbar class="apps-scroll desktop-app-scroll">
+      <p class="sr-only" id="launcher-result" role="status">
+        {{
+          currentResult
+            ? t('desktop.searchSelection', {
+                count: visible.length,
+                title: t(currentResult.titleKey),
+              })
+            : ''
+        }}
+      </p>
       <div ref="grid" class="apps-grid" data-app-grid>
         <TransitionGroup name="apps-tile">
           <button
