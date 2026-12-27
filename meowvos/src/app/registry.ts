@@ -5,7 +5,9 @@ import { previewFeature } from '@/features/preview';
 import { appsFeature } from '@/features/app-launcher';
 import { APP_REGISTRY } from '@/domain/systemApps';
 import { widgetAppFeature } from '@/features/widgets';
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, defineComponent, h, shallowRef, type Component } from 'vue';
+import { defaultT } from '@/i18n';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import type { FeatureApp, FeatureNav, FeatureWindow } from '@/contracts/feature';
 import { isCapabilityEnabled } from './capability';
 import { desktopFeature } from '@/features/desktop';
@@ -46,9 +48,50 @@ export function enabledFeatures(): FeatureApp[] {
   );
 }
 
+export function lazyWindow(load: FeatureWindow['load'], name = '') {
+  return defineComponent({
+    inheritAttrs: false,
+    setup(_, { attrs, slots }) {
+      const view = shallowRef<Component>();
+      function retry() {
+        view.value = defineAsyncComponent({
+          loader: async () => {
+            let timeout: ReturnType<typeof setTimeout> | undefined;
+            try {
+              return await Promise.race([
+                load(),
+                new Promise<never>((_, reject) => {
+                  timeout = setTimeout(() => reject(new Error('Window load timeout')), 30000);
+                }),
+              ]);
+            } catch {
+              return defineComponent({
+                inheritAttrs: false,
+                setup: () => () =>
+                  h(AppContentState, {
+                    kind: 'error',
+                    label: defaultT('common.operationFailed'),
+                    actionLabel: defaultT('common.retry'),
+                    onAction: retry,
+                  }),
+              });
+            } finally {
+              clearTimeout(timeout);
+            }
+          },
+          delay: 180,
+          loadingComponent: () =>
+            h(AppContentState, { kind: 'loading', label: name + defaultT('common.loading') }),
+        });
+      }
+      retry();
+      return () => h(view.value!, attrs, slots);
+    },
+  });
+}
 const featureWindows = new Map<
   string,
-  FeatureWindow & { component: ReturnType<typeof defineAsyncComponent> }
+  FeatureWindow & { component: ReturnType<typeof lazyWindow> }
 >();
 for (const definition of enabledFeatures().flatMap((feature) => feature.windows ?? [])) {
   if (featureWindows.has(definition.id))
@@ -68,7 +111,7 @@ for (const definition of enabledFeatures().flatMap((feature) => feature.windows 
     ...definition,
     ...(app && { stage: { key: app.id, icon: app.icon }, showInDock: true }),
     load,
-    component: defineAsyncComponent(load),
+    component: lazyWindow(load, app ? defaultT(app.titleKey) : undefined),
   });
 }
 
