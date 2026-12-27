@@ -43,6 +43,7 @@ export function createChat(
     before: false,
     after: false,
     hasNew: false,
+    liveArrivals: 0,
     atBottom: true,
     reading: false,
     loading: false,
@@ -146,8 +147,22 @@ export function createChat(
     if (!state.reading || state.after || !state.atBottom) count(item, !state.reading);
   }
   function receive(event: Event) {
-    if (!pending) apply(event);
-    else if (pending.length < limit) pending.push(event);
+    if (!pending) {
+      if (
+        event.kind === 'create' &&
+        state.phase === 'connected' &&
+        state.reading &&
+        !state.loading &&
+        !state.target &&
+        state.atBottom &&
+        !state.after &&
+        !event.message.deleted &&
+        event.message.userId !== userId &&
+        compare(event.message.id, latest) > 0
+      )
+        state.liveArrivals++;
+      apply(event);
+    } else if (pending.length < limit) pending.push(event);
     else reconnect();
   }
   function flushEvents() {

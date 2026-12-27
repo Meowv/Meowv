@@ -1,4 +1,7 @@
 export const chat = {
+  'chat.arrivals': '已收到 {count} 条新消息',
+  'chat.muteAnnouncements': '关闭新消息读屏提示',
+  'chat.enableAnnouncements': '开启新消息读屏提示',
   'chat.title': '聊天',
   'chat.room': '公共聊天室',
   'chat.online': '{count} 人在线',

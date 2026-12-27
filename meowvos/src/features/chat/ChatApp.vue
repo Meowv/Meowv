@@ -64,11 +64,38 @@ onBeforeUnmount(() => {
 const foreground = computed(
   () => props.visible && !host.locked && shown.value && (props.isForeground?.() ?? true),
 );
+const announce = ref(true);
+const arrivals = ref(0);
+watch(
+  () => chat.value?.liveArrivals,
+  (count, previous) => {
+    if (
+      announce.value &&
+      foreground.value &&
+      count !== undefined &&
+      previous !== undefined &&
+      count > previous
+    )
+      arrivals.value += count - previous;
+  },
+  { flush: 'sync' },
+);
+watch([foreground, announce, () => auth.userId, () => chat.value?.phase], () => {
+  arrivals.value = 0;
+});
 const MEMBER_COMMAND = 'view.toggle-sidebar';
 const hasCommandHost = useWindowCommands(
   () =>
     auth.isVerified && chat.value?.phase === 'connected'
       ? [
+          {
+            id: 'view.chat-announcements',
+            section: 'view',
+            label: t(announce.value ? 'chat.muteAnnouncements' : 'chat.enableAnnouncements'),
+            invoke: () => {
+              announce.value = !announce.value;
+            },
+          },
           {
             id: MEMBER_COMMAND,
             section: 'view',
@@ -422,6 +449,9 @@ const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = us
           </button>
         </aside>
         <main :inert="memberDrawer || undefined">
+          <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
+            foreground && announce && arrivals ? t('chat.arrivals', { count: arrivals }) : ''
+          }}</span>
           <div ref="timeline" class="timeline">
             <div
               class="feed"

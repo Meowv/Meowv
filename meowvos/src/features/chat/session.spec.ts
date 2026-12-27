@@ -341,3 +341,16 @@ it('异步启动时切换账号或卸载桌面，不创建迟到的旧连接', a
   await nextTick();
   expect(clients.hubs).toHaveLength(2);
 });
+
+it('counts only live incoming messages while reading at the bottom', async () => {
+  const room = await open();
+  room.reading = true;
+  const hub = latestHub();
+  hub.receive(item('101'));
+  hub.receive(item('101'));
+  hub.receive(item('102', 'me'));
+  expect(room.liveArrivals).toBe(1);
+  room.atBottom = false;
+  hub.receive(item('103'));
+  expect(room.liveArrivals).toBe(1);
+});
