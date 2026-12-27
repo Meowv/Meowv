@@ -1580,4 +1580,10 @@ main {
     min-width: min(var(--camera-target), 11cqw);
   }
 }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .immersive :is(.video-heading, .video-notice) {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+}
 </style>

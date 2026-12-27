@@ -224,7 +224,7 @@
 }
 
 /* 卡片自带材质，用户要求低透明时不再给外围墙纸加模糊。 */
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .widget-center::before {
     display: none;
   }
