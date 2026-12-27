@@ -20,3 +20,11 @@ it('picks the stronger foreground for dark and bright samples and ignores isolat
   expect(sampledWallpaperForeground([dark, dark, light])).toBe('light');
   expect(sampledWallpaperForeground([dark, light, light])).toBe('dark');
 });
+
+it('detects a mixed strip but ignores a single reflection', async () => {
+  const { mixedMenuContrast } = await import('./wallpaperAppearance');
+  const dark = wallpaperColorPixel('#000000'),
+    light = wallpaperColorPixel('#ffffff');
+  expect(mixedMenuContrast([...Array(9).fill(dark), light])).toBe(false);
+  expect(mixedMenuContrast([...Array(5).fill(dark), ...Array(5).fill(light)])).toBe(true);
+});

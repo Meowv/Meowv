@@ -29,6 +29,17 @@ export function wallpaperForeground(level: number, previous?: WallpaperInk): Wal
   return level >= threshold ? 'dark' : 'light';
 }
 
+export function mixedMenuContrast(pixels: readonly Pixel[]) {
+  let dark = 0,
+    light = 0;
+  for (const pixel of pixels) {
+    const level = luminance(pixel);
+    if (level < 0.15) dark++;
+    if (level > 0.22) light++;
+  }
+  return pixels.length >= 8 && Math.min(dark, light) >= pixels.length * 0.12;
+}
+
 /** Uses the median to keep isolated reflections or shadows from changing the entire bar. */
 export function sampledWallpaperForeground(
   pixels: readonly Pixel[],

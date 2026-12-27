@@ -58,6 +58,9 @@
   --menu-bar-active: rgb(0 0 0 / 14%);
 }
 
+.system-menu-bar[data-foreground='adaptive'] {
+  background: light-dark(rgb(255 255 255 / 70%), rgb(0 0 0 / 70%));
+}
 /* Sample one shade from the visible strip, repeat it, then clip it to the foreground glyphs. */
 .system-menu-ink,
 .system-menu-ink-filter {

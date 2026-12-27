@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { DEFAULT_WALLPAPER_COLOR, type WallpaperEffects } from '@/domain/wallpaper';
 import type { PreparedWallpaper } from './media';
 import {
+  mixedMenuContrast,
   sampledWallpaperForeground,
   sampleWallpaperRegion,
   wallpaperColorPixel,
@@ -107,6 +108,11 @@ export function useWallpaperContrast(
         },
         adjustments,
       );
+      if (mixedMenuContrast(pixels)) {
+        foreground.value = 'adaptive';
+        if (isVideo) lastVideoSample = performance.now();
+        return;
+      }
       const candidate = sampledWallpaperForeground(pixels, isVideo ? videoForeground : undefined);
       const applied = publish(candidate, isVideo && confirmFrame);
       if (isVideo) {
