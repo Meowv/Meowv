@@ -590,7 +590,8 @@ onBeforeUnmount(() => {
               class="size-6 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--meowv-os-accent)]"
             />
           </div>
-          <div v-else-if="loadError" class="grid h-32 place-items-center">
+          <div v-else-if="loadError" class="grid min-h-32 place-items-center p-3">
+            <p role="alert">{{ loadError }}</p>
             <button
               type="button"
               class="desktop-app-button explore-folder-button"
@@ -605,6 +606,9 @@ onBeforeUnmount(() => {
           >
             <UiIcon :name="searchMode ? 'search' : 'plug'" :size="32" />
             {{ searchMode ? t('explore.noResults') : t('explore.noData') }}
+            <button v-if="searchMode" class="desktop-app-button" @click="searchQuery = ''">
+              {{ t('common.clearSearch') }}
+            </button>
           </div>
 
           <Transition v-else name="explore-list">

@@ -92,7 +92,9 @@ it('adds every category row, including rows beyond the visible slice, and allows
   await folderButton().trigger('click');
   await chooseFirstPage();
   const desktop = useDesktopStore();
-  expect(desktop.layout.pages[0]?.find(item => item.type === 'folder')?.children).toHaveLength(45);
+  expect(desktop.layout.pages[0]?.find((item) => item.type === 'folder')?.children).toHaveLength(
+    45,
+  );
   expect(folderButton().attributes('disabled')).toBeDefined();
 
   desktop.rollback();
@@ -100,7 +102,9 @@ it('adds every category row, including rows beyond the visible slice, and allows
   expect(folderButton().attributes('disabled')).toBeUndefined();
   await folderButton().trigger('click');
   await chooseFirstPage();
-  expect(desktop.layout.pages[0]?.find(item => item.type === 'folder')?.children).toHaveLength(45);
+  expect(desktop.layout.pages[0]?.find((item) => item.type === 'folder')?.children).toHaveLength(
+    45,
+  );
 });
 
 it('keeps duplicate URLs out of a category folder and restores the single-site button after undo', async () => {
@@ -117,7 +121,7 @@ it('keeps duplicate URLs out of a category folder and restores the single-site b
   await chooseFirstPage();
   await folderButton().trigger('click');
   await chooseFirstPage();
-  const children = desktop.layout.pages[0]?.find(item => item.type === 'folder')?.children;
+  const children = desktop.layout.pages[0]?.find((item) => item.type === 'folder')?.children;
   expect(children).toHaveLength(44);
   expect(children?.some((site) => site.url === sites[0]!.url)).toBe(false);
 });
@@ -169,7 +173,7 @@ it('preserves server search relevance and clears an in-flight search when select
 it('shows a retryable catalog error and uses letter icons after image errors', async () => {
   vi.mocked(meowvOSApi.catalog.categories).mockRejectedValueOnce(new Error('offline'));
   await open();
-  expect(wrapper!.text()).not.toContain('explore.categoriesError');
+  expect(wrapper!.get('[role=alert]').text()).toContain('explore.categoriesError');
   expect(toastItems.value[0]?.message).toBe('explore.categoriesError');
   expect(toastItems.value[0]?.action?.label).toBe('common.retry');
   await wrapper!
@@ -191,7 +195,7 @@ it('keeps search usable after a category request fails', async () => {
   vi.mocked(meowvOSApi.catalog.sites).mockRejectedValueOnce(new Error('offline'));
   await categoryButton('b').trigger('click');
   await flushPromises();
-  expect(wrapper!.text()).not.toContain('explore.sitesError');
+  expect(wrapper!.get('[role=alert]').text()).toContain('explore.sitesError');
   expect(toastItems.value[0]?.message).toBe('explore.sitesError');
 
   vi.useFakeTimers();
