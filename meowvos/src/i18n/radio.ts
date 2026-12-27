@@ -14,6 +14,7 @@ export const radio = {
   'radio.empty': '该范围暂无可播放电台',
   'radio.codecUnknown': '编码未知',
   'radio.sourceNumber': '来源 {number}',
+  'radio.loadMore': '加载更多',
   'radio.retry': '重试',
   'radio.playing': '正在播放',
   'radio.paused': '已暂停',

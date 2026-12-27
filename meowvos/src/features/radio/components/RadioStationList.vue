@@ -117,6 +117,15 @@ function statusFor(station: RadioStation): string | undefined {
       {{ mediaErrorMessage('radio', error, t) }}
       <button type="button" @click="emit('more')">{{ t('radio.retry') }}</button>
     </p>
+    <button
+      v-if="hasMore && rows.length && !error"
+      type="button"
+      class="desktop-app-button"
+      :disabled="loading"
+      @click="emit('more')"
+    >
+      {{ t('radio.loadMore') }}
+    </button>
     <div
       v-if="hasMore && !error && !loading"
       ref="sentinel"
