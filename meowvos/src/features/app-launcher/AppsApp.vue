@@ -48,6 +48,12 @@ const menuEntries = computed<MenuEntry[]>(() => {
   if (!id || !props.host) return [];
   return [
     { id: 'open', label: props.t('window.launchDockPin') },
+    { id: 'before', label: props.t('desktop.moveBefore'), disabled: order.value.indexOf(id) <= 0 },
+    {
+      id: 'after',
+      label: props.t('desktop.moveAfter'),
+      disabled: order.value.indexOf(id) >= order.value.length - 1,
+    },
     {
       id: 'desktop',
       label: props.t(
@@ -105,6 +111,15 @@ function selectMenu(action: string): void {
   const app = menu.value?.app;
   menu.value = undefined;
   if (!app) return;
+  if (action === 'before' || action === 'after') {
+    const next = [...order.value];
+    const i = next.indexOf(app.id),
+      target = i + (action === 'before' ? -1 : 1);
+    if (i < 0 || target < 0 || target >= next.length) return;
+    next.splice(i, 1);
+    next.splice(target, 0, app.id);
+    props.host?.saveOrder(next);
+  }
   if (action === 'open') launch(app);
   if (action === 'desktop') props.host?.toggleShortcut(app.id);
   if (action === 'dock') props.host?.togglePin(app.id);
@@ -168,6 +183,8 @@ let pointer:
 
 function beginDrag(event: PointerEvent, app: SystemApp): void {
   if (
+    (event.pointerType === 'touch' &&
+      !(event.target instanceof Element && event.target.closest('.apps-drag-handle'))) ||
     pointer ||
     terms.value.length ||
     !event.isPrimary ||
@@ -336,6 +353,9 @@ onBeforeUnmount(() => {
             @keydown.context-menu="showMenu($event, app)"
             @keydown.shift.f10="showMenu($event, app)"
           >
+            <span v-if="!terms.length && host" class="apps-drag-handle" aria-hidden="true"
+              ><UiIcon name="move" :size="16"
+            /></span>
             <AppIcon :name="app.icon" size="58px" />
             <span>{{ t(app.titleKey) }}</span>
           </button>
@@ -429,7 +449,25 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 92px), 1fr));
   gap: 12px 8px;
 }
+.apps-drag-handle {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .apps-drag-handle {
+    display: grid;
+    position: absolute;
+    right: 0;
+    top: 0;
+    place-items: center;
+    touch-action: none;
+    min-width: 30px;
+    min-height: 30px;
+    border-radius: var(--radius-control-compact);
+    background: var(--surface);
+  }
+}
 .apps-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -441,7 +479,7 @@ onBeforeUnmount(() => {
   color: var(--text);
   font-size: var(--text-caption-size);
   text-align: center;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
 }
 .apps-tile:hover,

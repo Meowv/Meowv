@@ -21,6 +21,8 @@ export const desktop = {
   'desktop.editLink': '编辑链接',
   'desktop.full': '桌面空间已满，请先移除一些项目',
   'desktop.apps': '应用程序',
+  'desktop.moveBefore': '前移',
+  'desktop.moveAfter': '后移',
   'desktop.searchSelection': '共 {count} 项，按回车打开{title}',
   'desktop.searchApps': '搜索应用程序',
   'desktop.noAppsFound': '没有找到匹配的应用程序',
