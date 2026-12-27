@@ -549,7 +549,7 @@ const geometry = computed(() =>
 );
 const railVisible = computed(
   () =>
-    !props.stageAutoHide ||
+    (!props.stageAutoHide && windows.viewport.width >= 480) ||
     railRevealed.value ||
     stage.desktopShown.value ||
     !!stageDrag.preview.value,

@@ -9,7 +9,7 @@ export function stageGeometry(viewport: Viewport, bottomInset: number, menuBarIn
   const top = Math.max(width < 640 ? 58 : 72, menuBarInset + 24);
   const usableHeight = Math.max(1, height - top - bottomInset - 14);
   const rail = { x: width < 640 ? 5 : 12, y: top, width: railWidth, height: usableHeight };
-  const left = rail.x + rail.width + (width < 640 ? 8 : 24);
+  const left = width < 480 ? 6 : rail.x + rail.width + (width < 640 ? 8 : 24);
   const right = width >= 1100 ? Math.min(105, railWidth - 12) : 10;
   return {
     rail,
