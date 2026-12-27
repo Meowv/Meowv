@@ -485,8 +485,8 @@ li:focus-within .remove {
     height: 44px;
   }
   .remove {
-    width: 36px;
-    height: 36px;
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
     opacity: 1;
   }
 }

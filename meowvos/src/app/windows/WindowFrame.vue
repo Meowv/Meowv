@@ -507,6 +507,12 @@ onBeforeUnmount(() => {
 .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title {
   grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto;
 }
+@media (pointer: coarse) {
+  .desktop-app-mobile-control {
+    min-width: var(--control-size-touch);
+    min-height: var(--control-size-touch);
+  }
+}
 @media (max-width: 767px) {
   .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title {
     grid-template-columns: minmax(0, 1fr) auto;

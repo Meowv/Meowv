@@ -224,6 +224,15 @@
   }
 }
 
+@media (pointer: coarse) {
+  .system-status-button {
+    min-width: var(--control-size-touch);
+    height: var(--control-size-touch);
+  }
+  .system-menu-bar {
+    gap: 4px;
+  }
+}
 @media (max-width: 380px) {
   .system-menu-date {
     display: none;

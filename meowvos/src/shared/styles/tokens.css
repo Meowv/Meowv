@@ -170,6 +170,11 @@
   }
 }
 
+@media (pointer: coarse) {
+  :root {
+    --system-menu-bar-height: var(--control-size-touch);
+  }
+}
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
