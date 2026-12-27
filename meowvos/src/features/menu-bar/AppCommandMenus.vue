@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
         @click="toggle('all', $event)"
         @keydown.down.prevent="toggle('all', $event)"
       >
-        <UiIcon name="more" :size="16" data-menu-glyph />
+        <UiIcon name="chevron-down" :size="16" data-menu-glyph />
       </button>
     </template>
     <template v-else>

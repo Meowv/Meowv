@@ -212,6 +212,10 @@
 }
 
 @media (max-width: 767px) {
+  .system-menu-app:has(+ .app-command-navigation .app-command-compact) {
+    min-width: 2.8em;
+  }
+
   .system-status-button {
     min-width: 36px;
   }
