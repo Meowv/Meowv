@@ -153,7 +153,10 @@ function recentMenu(e: MouseEvent, row: (typeof recentTools.value)[number]) {
     y: e.clientY,
     items: [
       ['打开', () => open(row.tool, row.action)],
-      [isFavorite(row.key) ? '取消收藏' : '收藏', () => toggleFav(row.key)],
+      [
+        (isFavorite(row.key) ? '取消收藏' : '收藏') + row.tool.title + row.action,
+        () => toggleFav(row.key),
+      ],
       ['从最近使用中移除', () => removeRecent(row.key)],
       ['清空最近使用', () => removeRecent()],
     ],
@@ -871,14 +874,16 @@ useWindowCommands(
                   <button
                     v-if="page === 'favorites' && i"
                     class="move-fav"
-                    aria-label="上移"
+                    :aria-label="'上移 ' + row.tool.title + row.action"
                     @click="move(row.key, i - 1)"
                   >
-                    ↑
+                    <UiIcon name="arrow-up" :size="16" />
                   </button>
                   <button
                     class="tools-fav-btn"
-                    :aria-label="isFavorite(row.key) ? '取消收藏' : '收藏'"
+                    :aria-label="
+                      (isFavorite(row.key) ? '取消收藏' : '收藏') + row.tool.title + row.action
+                    "
                     :aria-pressed="isFavorite(row.key)"
                     @click="toggleFav(row.key)"
                   >
@@ -887,10 +892,10 @@ useWindowCommands(
                   <button
                     v-if="page === 'recent'"
                     class="tools-fav-btn"
-                    aria-label="移除记录"
+                    :aria-label="'移除记录 ' + row.tool.title + row.action"
                     @click="removeRecent(row.key)"
                   >
-                    ×
+                    <UiIcon name="close" :size="16" />
                   </button>
                 </div>
                 <button v-if="page === 'recent'" @click="removeRecent()">清空最近使用</button>

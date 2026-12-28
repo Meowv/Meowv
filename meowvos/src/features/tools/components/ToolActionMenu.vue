@@ -22,7 +22,9 @@ function select(id: string) {
     :aria-expanded="open"
     @click="open = !open"
   >
-    <UiIcon v-if="compact" name="more" :size="18" /><template v-else>{{ label }} ▾</template>
+    <UiIcon v-if="compact" name="more" :size="18" /><template v-else
+      >{{ label }} <UiIcon name="chevron-down" :size="14"
+    /></template>
   </button>
   <ContextMenu
     v-if="open"
