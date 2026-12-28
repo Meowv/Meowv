@@ -255,7 +255,7 @@
   padding: 8px 12px;
   border-radius: var(--radius-control-compact);
   background: var(--surface);
-  color: #d6573a;
+  color: light-dark(#a32b18, #ffab99);
   box-shadow: var(--panel-shadow);
 }
 
@@ -352,7 +352,7 @@
   min-inline-size: 0;
 }
 :where(.toolbox .tools-workspace) [role='alert'] {
-  color: #d6573a;
+  color: light-dark(#a32b18, #ffab99);
   overflow-wrap: anywhere;
 }
 
