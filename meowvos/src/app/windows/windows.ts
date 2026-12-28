@@ -78,8 +78,8 @@ export const useWindowsStore = defineStore('windows', () => {
 
   function movementViewport(placement: WindowPlacement): Viewport {
     if (placement.compact || viewport.value.width < 640) return placementViewport(placement);
-    // 普通标题栏最高 56px，桌面应用为 48px。上下移动只避让菜单栏。
-    return { ...workArea(), keepVisibleHeight: 56 };
+    // 普通标题栏最高 56px，桌面应用为 48px。横向为控制按钮和拖动区留出空间。
+    return { ...workArea(), keepVisibleHeight: 56, keepVisibleWidth: 200 };
   }
 
   function setDockInset(inset: number): void {

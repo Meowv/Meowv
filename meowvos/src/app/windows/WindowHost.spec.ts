@@ -566,6 +566,18 @@ it('allows dragging past the Dock while keeping the title bar reachable', async 
     await wrapper.setProps({ suspended: true });
     await wrapper.setProps({ suspended: false });
     expect(hidden()).toBe(true);
+    for (const [x, expected] of [
+      [-1500, -800],
+      [1500, 1100],
+    ] as const) {
+      windows.setRect('example', { ...rect, x });
+      await nextTick();
+      expect(windows.get('example')?.rect).toEqual({ ...rect, x: expected });
+      expect(hidden()).toBe(false);
+      windows.setRect('example', rect);
+      await nextTick();
+      expect(hidden()).toBe(true);
+    }
     windows.setRect('example', { ...rect, y: 1200 });
     expect(windows.get('example')?.rect.y).toBe(744);
     windows.setRect('example', { ...rect, x: 48, width: 420 });
