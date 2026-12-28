@@ -206,6 +206,8 @@ it('groups by dragging a recent application into the workspace, switches the gro
         cancelable: true,
       }),
     );
+    await nextTick();
+    expect(view.get('[data-stage-rail]').classes()).toContain('pointer-events-auto');
     window.dispatchEvent(
       new PointerEvent('pointerup', { pointerId: 18, clientX: 20, clientY: 500 }),
     );
@@ -225,12 +227,15 @@ it('hides and reveals recents, follows Dock minimization, and preserves modal is
     await open('A');
     await open('B');
     const rail = view.get<HTMLElement>('[data-stage-rail]');
+    expect(rail.classes()).not.toContain('pointer-events-auto');
+    expect(rail.get('.stage-item').classes()).toContain('pointer-events-auto');
     const badge = rail.get('.stage-app-badge').element;
     const close = rail.get('[data-stage-close]').element;
     const name = rail.get('.stage-name').element;
     await view.setProps({ stageAutoHide: true });
     expect(rail.attributes()).toHaveProperty('inert');
     expect(rail.element.style.opacity).toBe('0');
+    expect(rail.get('.stage-item').classes()).not.toContain('pointer-events-auto');
     expect(rail.element.style.transform).toContain('translateX');
     await view.get('[data-stage-reveal]').trigger('pointerenter', { pointerType: 'mouse' });
     await vi.waitFor(() => expect(rail.attributes('inert')).toBeUndefined());

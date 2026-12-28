@@ -159,6 +159,7 @@ watch(
       @click="revealByKeyboard"
       @pointerleave="leave"
     />
+    <!-- 空白处让桌面接收点击，拖动窗口时整列仍可接收拆组放置。 -->
     <nav
       ref="rail"
       :aria-label="t('stage.recent')"
@@ -166,7 +167,7 @@ watch(
       :inert="!shown ? true : undefined"
       data-stage-rail
       class="stage-rail absolute overflow-x-hidden overflow-y-auto overscroll-contain"
-      :class="{ 'pointer-events-auto': shown }"
+      :class="{ 'pointer-events-auto': shown && drag?.source.kind === 'window' }"
       :style="{
         left: `${geometry.rail.x}px`,
         top: `${geometry.rail.y}px`,
@@ -185,7 +186,7 @@ watch(
         v-for="item in items"
         :key="item.id"
         class="stage-item absolute left-0 w-full"
-        :class="{ 'is-emphasized': emphasized === item.id }"
+        :class="{ 'is-emphasized': emphasized === item.id, 'pointer-events-auto': shown }"
         :style="{
           top: `${item.slot.rowTop - geometry.rail.y + (rail?.scrollTop ?? 0)}px`,
           height: `${item.slot.rowHeight}px`,
