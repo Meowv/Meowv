@@ -5,6 +5,36 @@ import { defaultT } from '@/i18n';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import DesktopLinkDialog from './DesktopLinkDialog.vue';
 
+it('网址失焦时不报错，提交时只显示全局提示，继续输入后清除', async () => {
+  const dialog = mount(DesktopLinkDialog, {
+    props: { t: defaultT, duplicate: null, faviconBaseUrl: '' },
+    global: { plugins: [createPinia()] },
+  });
+  try {
+    const url = dialog.get('#item-url');
+    const title = dialog.get<HTMLInputElement>('#item-title');
+    const message = defaultT('desktop.urlInvalid');
+    for (const value of ['', '1']) {
+      await url.setValue(value);
+      await url.trigger('blur');
+      expect(title.element.value).toBe('');
+      expect(url.attributes('aria-invalid')).toBe('false');
+      expect(toastItems.value).toHaveLength(0);
+      if (value) await url.trigger('keydown', { key: 'Enter' });
+      else await dialog.get('[data-meowv-os-modal-confirm]').trigger('click');
+      expect(dialog.emitted('submit')).toBeUndefined();
+      expect(dialog.text()).not.toContain(message);
+      expect(toastItems.value.map((item) => item.message)).toEqual([message]);
+    }
+    await url.setValue('1.1.1.1');
+    expect(toastItems.value).toHaveLength(0);
+    expect(title.element.value).toBe('1.1.1.1');
+  } finally {
+    dialog.unmount();
+    clearToasts();
+  }
+});
+
 it('reports a duplicate link in a single global toast and clears it when the URL changes', async () => {
   const dialog = mount(DesktopLinkDialog, {
     props: { t: defaultT, duplicate: null, faviconBaseUrl: '' },
@@ -18,8 +48,8 @@ it('reports a duplicate link in a single global toast and clears it when the URL
     });
 
     const message = defaultT('desktop.duplicate', { title: 'GitHub' });
-    expect(dialog.get('#item-url-error').text()).toBe(message);
-    expect(url.attributes('aria-describedby')).toBe('item-url-error');
+    expect(dialog.text()).not.toContain(message);
+    expect(url.attributes('aria-describedby')).toBeUndefined();
     expect(url.attributes('aria-invalid')).toBe('true');
     expect(toastItems.value.map(({ message }) => message)).toEqual([message]);
 

@@ -60,6 +60,12 @@ export function prepareLinkUrl(value: string): string | null {
   const candidate = explicit ? trimmed : `https://${trimmed}`
   if (!isAllowedLinkUrl(candidate)) return null
   const parsed = new URL(candidate)
+  // URL 会把 1、127.1 等简写扩展成 IPv4，输入时只接受完整的点分十进制地址。
+  if (/^\d+(?:\.\d+){3}$/.test(parsed.hostname)) {
+    const authority = candidate.slice(candidate.indexOf('//') + 2).split(/[/?#]/, 1)[0]!
+    const host = authority.slice(authority.lastIndexOf('@') + 1).split(':', 1)[0]
+    if (host !== parsed.hostname) return null
+  }
   if (!explicit && (trimmed.startsWith('/') || parsed.username || parsed.password ||
     !(parsed.hostname.includes('.') || parsed.hostname.startsWith('[') || parsed.hostname === 'localhost'))) return null
   return candidate

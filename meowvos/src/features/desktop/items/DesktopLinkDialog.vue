@@ -28,7 +28,7 @@ const emit = defineEmits<{
 
 const url = ref(props.item?.url ?? '');
 const urlInput = ref<HTMLInputElement | null>(null);
-const urlTouched = ref(false);
+const urlInvalid = ref(false);
 const validUrl = computed(() => prepareLinkUrl(url.value));
 const hostname = computed(() => (validUrl.value ? new URL(validUrl.value).hostname : ''));
 const automaticTitle = ref('');
@@ -62,10 +62,6 @@ const preview = computed<DesktopItem>(() => ({
   icon: icon.value,
   iconColor: previewIconColor.value,
 }));
-const urlInvalid = computed(() =>
-  Boolean(props.duplicate || (urlTouched.value && !validUrl.value)),
-);
-
 function reportDuplicate(item: DesktopItem): void {
   showToast(props.t('desktop.duplicate', { title: item.title }), {
     kind: 'warning',
@@ -81,15 +77,9 @@ watch(
 );
 
 function onUrlInput(): void {
+  urlInvalid.value = false;
   dismissToastKey(LINK_URL_TOAST);
   emit('clearError');
-}
-
-function validateUrl(): void {
-  urlTouched.value = true;
-  if (url.value.trim() && !validUrl.value) {
-    showToast(props.t('desktop.urlInvalid'), { kind: 'warning', key: LINK_URL_TOAST });
-  }
 }
 
 function catalogHost(value: string): string {
@@ -213,13 +203,14 @@ function blockFilePaste(event: ClipboardEvent): void {
 }
 
 function submit(): void {
-  validateUrl();
   if (props.duplicate) {
     reportDuplicate(props.duplicate);
     urlInput.value?.focus();
     return;
   }
   if (!validUrl.value) {
+    urlInvalid.value = true;
+    showToast(props.t('desktop.urlInvalid'), { kind: 'warning', key: LINK_URL_TOAST });
     urlInput.value?.focus();
     return;
   }
@@ -267,7 +258,7 @@ onBeforeUnmount(() => {
     :max-width="420"
     :close-on-backdrop="false"
     :confirm-label="t(item ? 'desktop.save' : 'desktop.add')"
-    :confirm-disabled="!validUrl || checkingIcon || Boolean(duplicate)"
+    :confirm-disabled="checkingIcon"
     @close="emit('cancel')"
     @confirm="submit"
     @dragover="blockFileDrop"
@@ -371,20 +362,11 @@ onBeforeUnmount(() => {
             inputmode="url"
             class="meowv-os-input min-h-[42px]"
             :placeholder="t('desktop.itemUrlHint')"
-            :aria-invalid="urlInvalid"
-            :aria-describedby="urlInvalid ? 'item-url-error' : undefined"
+            :aria-invalid="urlInvalid || Boolean(duplicate)"
             autocomplete="off"
             spellcheck="false"
             @input="onUrlInput"
-            @blur="validateUrl"
           />
-          <p v-if="urlInvalid" id="item-url-error" role="status">
-            {{
-              duplicate
-                ? t('desktop.duplicate', { title: duplicate.title })
-                : t('desktop.urlInvalid')
-            }}
-          </p>
         </div>
         <div>
           <label class="meowv-os-section-label ml-1" for="item-title">{{
