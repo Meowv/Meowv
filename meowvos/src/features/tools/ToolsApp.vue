@@ -244,6 +244,7 @@ onMounted(() => {
   if (sidebarVisible.value && !sidebarState.narrow) searchInput()?.focus({ preventScroll: true });
 });
 onBeforeUnmount(() => {
+  requestVersion++;
   answer(-1);
   props.register();
   window.removeEventListener('beforeunload', unload);
@@ -255,8 +256,15 @@ function isFavorite(id: string) {
 function toggleFav(id: string) {
   void usage.value.update((prev) => toggleFavorite(prev, id));
 }
+const loadingTool = ref('');
+const retryOpen = shallowRef<() => void>();
+let requestVersion = 0;
 function go(next: Exclude<Page, 'tool'>) {
   searchActive.value = false;
+  if (!incoming.value && !delivering.value && !pending.value) {
+    requestVersion++;
+    loading.value = false;
+  }
   page.value = next;
   if (drawerVisible.value) closeDrawer();
 }
@@ -421,23 +429,38 @@ watch(
 async function handoff(file: File) {
   if (!(await confirmTool('将生成的 PDF 交给 PDF 工具后会释放图片工作区，继续吗？'))) return;
   if (loading.value || pending.value) return;
+  const version = ++requestVersion;
   loading.value = true;
   error.value = '';
   const tool = catalog.find((item) => item.id === 'pdf')!;
+  loadingTool.value = tool.title;
   try {
     const view = (await tool.load()).default;
+    if (version !== requestVersion || overlaysLocked.value) return;
     drafts.pdf ??= {};
     incomingTarget.value = 'pdf';
     incoming.value = file;
     pending.value = { tool, view, action: '' };
   } catch {
-    error.value = 'PDF 工具加载失败，已保留图片。';
+    if (version === requestVersion) error.value = 'PDF 工具加载失败，已保留图片。';
   } finally {
-    loading.value = false;
+    if (version === requestVersion) loading.value = false;
   }
 }
 async function open(tool: Tool, action = '', file?: File, discard = false) {
-  if (loading.value || pending.value || switching.value || incoming.value || question.value) return;
+  if (
+    overlaysLocked.value ||
+    (loading.value && delivering.value) ||
+    pending.value ||
+    switching.value ||
+    incoming.value ||
+    question.value
+  )
+    return;
+  const version = ++requestVersion;
+  retryOpen.value = undefined;
+  loadingTool.value = tool.title;
+  loading.value = false;
   const previous = heavy.value?.tool.id;
   if (!discard && tool.heavy && previous && previous !== tool.id && dirty.has(previous)) {
     switching.value = { tool, action, file };
@@ -447,6 +470,7 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
   error.value = '';
   try {
     const view = (await tool.load()).default;
+    if (version !== requestVersion) return;
     drafts[tool.id] ??= {};
     if (tool.heavy && previous && previous !== tool.id) dirty.delete(previous);
     if (file) {
@@ -462,13 +486,20 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
     if (action && !file && tool.id !== 'json') track(tool.id, action);
     if (drawerVisible.value) closeDrawer();
     await nextTick();
-    if (action && target.value?.action === action) target.value = { tool, view, action: '' };
+    if (version !== requestVersion) return;
+    if (action && target.value?.action === action)
+      target.value = { tool, view, action: '' };
     toolView.value?.focus({ preventScroll: true });
   } catch {
+    if (version !== requestVersion) return;
     if (file) failed.value = true;
-    error.value = '加载失败，请重新选择工具。';
+    if (!file)
+      retryOpen.value = () => {
+        void open(tool, action);
+      };
+    error.value = tool.title + '加载失败。';
   } finally {
-    loading.value = false;
+    if (version === requestVersion) loading.value = false;
   }
 }
 
@@ -566,6 +597,7 @@ useWindowCommands(
   <section
     ref="root"
     class="toolbox desktop-split"
+    :aria-busy="loading"
     :data-sidebar="sidebarVisible"
     :data-narrow="sidebarState.narrow ? '' : undefined"
     @keydown="key"
@@ -877,8 +909,12 @@ useWindowCommands(
             </div>
           </div>
 
-          <p v-if="error || failed" class="tools-load-error" role="alert">
-            {{ error }}<button v-if="!failed" aria-label="关闭提示" @click="error = ''">×</button>
+          <p v-if="loading" role="status" class="tools-load-error">正在打开{{ loadingTool }}…</p>
+          <p v-else-if="error || failed" class="tools-load-error" role="alert">
+            {{ error }}<button v-if="retryOpen" @click="retryOpen">重试</button
+            ><button v-if="!failed" aria-label="关闭提示" @click="error = ''">
+              <UiIcon name="close" :size="16" />
+            </button>
             <template v-if="failed"
               ><button @click="retry">重试</button> ·
               <button
