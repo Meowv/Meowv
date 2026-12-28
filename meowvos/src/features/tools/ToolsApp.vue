@@ -17,9 +17,9 @@ import ToolPrompt from './components/ToolPrompt.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowCommandButton, type WindowCommand } from '@/shared/windows/commands';
 import { confirmationKey, activityKey } from './session/commands';
-import { overlaysLocked } from '@/shared/composables/useToast';
+import { overlaysLocked, showToast } from '@/shared/composables/useToast';
 import { actionId } from './session/actionIds';
-import { entryKey, resolveEntry } from './session/usage';
+import { entryKey, resolveEntry, sanitize } from './session/usage';
 
 import { UiIcon } from '@/shared/icons';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
@@ -101,10 +101,37 @@ function move(key: string, to: number) {
   });
 }
 function removeRecent(key?: string) {
-  void usage.value.update((prev) => ({
-    ...prev,
-    recent: key ? prev.recent.filter((r) => entryKey(r.toolId, r.actionId) !== key) : [],
-  }));
+  const scope = usage.value;
+  void scope
+    .update((prev) => {
+      const recent = key
+        ? prev.recent.filter((row) => entryKey(row.toolId, row.actionId) !== key)
+        : [];
+      const original = prev.recent;
+      showToast(key ? '已移除记录' : '已清空最近使用', {
+        key: 'tools-recent',
+        action: {
+          label: '撤销',
+          run() {
+            if (usage.value !== scope) return;
+            void scope
+              .update((latest) => ({
+                ...latest,
+                recent:
+                  latest.recent === recent
+                    ? original
+                    : sanitize({ ...latest, recent: [...latest.recent, ...original] }).recent,
+              }))
+              .catch(reportStorageError);
+          },
+        },
+      });
+      return { ...prev, recent };
+    })
+    .catch(reportStorageError);
+}
+function reportStorageError() {
+  showToast('最近使用记录保存失败', { kind: 'error' });
 }
 function track(id: string, action = '') {
   action = actionId(id, action) ?? '';
