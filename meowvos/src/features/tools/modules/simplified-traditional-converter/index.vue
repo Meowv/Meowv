@@ -178,7 +178,7 @@ watch(
         <div class="tool-card-head">
           <span>转换结果</span>
           <div class="bar">
-            <label style="font-weight: normal; font-size: 12px">
+            <label style="font-weight: normal; font-size: var(--text-caption-size)">
               <input v-model="highlight" type="checkbox" />标出差异字
             </label>
             <button
@@ -233,7 +233,7 @@ textarea,
   user-select: text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: var(--text-body-size);
   line-height: 1.75;
 }
 .result-box.placeholder {

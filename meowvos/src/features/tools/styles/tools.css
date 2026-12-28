@@ -33,7 +33,7 @@
   background: var(--meowv-os-divider);
 }
 .toolbox .tools-nav-item {
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 400;
   border-radius: 8px;
   color: var(--text-secondary);
@@ -522,7 +522,7 @@
 }
 .toolbox .tools-workspace {
   --field: color-mix(in srgb, var(--surface) 74%, var(--meowv-os-input-bg));
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 :where(.toolbox .tools-workspace) :is(button, select) {
   min-height: 30px;
@@ -548,7 +548,7 @@
   padding: 8px 12px;
 }
 .tools-list time {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
 .tools-shortcuts {

@@ -1533,7 +1533,7 @@ onBeforeUnmount(() => {
   width: 165px;
 }
 .muted-bar {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .selected-bar {
   padding-top: 6px;
@@ -1541,7 +1541,7 @@ onBeforeUnmount(() => {
 }
 .warn-banner {
   color: light-dark(#92400e, #fcd34d);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .pdf-workspace {
   display: grid;
@@ -1571,7 +1571,7 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
 }
 .export-inline {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   padding: 4px 10px !important;
 }
 .files-grid {
@@ -1633,11 +1633,11 @@ onBeforeUnmount(() => {
 }
 .page-item-bar {
   justify-content: center;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .page-item-bar button {
   padding: 2px 6px !important;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .results-card {
   flex: none;
@@ -1669,7 +1669,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
 .field-row {
@@ -1681,7 +1681,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .field-row input[type='number'] {
   width: 64px;
@@ -1703,7 +1703,7 @@ onBeforeUnmount(() => {
 }
 .grid-9-named button {
   padding: 4px !important;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .preset-grid {
   display: grid;
@@ -1712,7 +1712,7 @@ onBeforeUnmount(() => {
 }
 .preset-grid button {
   padding: 5px !important;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .warn-text {
   color: light-dark(#92400e, #fcd34d);

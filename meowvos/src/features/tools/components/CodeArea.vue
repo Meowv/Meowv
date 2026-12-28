@@ -191,7 +191,7 @@ defineExpose({ focusLine, findText });
   right: 14px;
   bottom: 12px;
   z-index: 1;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .code-area {
   position: relative;
@@ -203,7 +203,7 @@ defineExpose({ focusLine, findText });
   background: var(--surface);
   overflow: hidden;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   line-height: 20px;
 }
 .code-gutter {

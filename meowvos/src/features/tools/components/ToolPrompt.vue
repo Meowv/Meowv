@@ -42,7 +42,7 @@ dialog {
   border-radius: var(--radius-card);
   box-shadow: var(--panel-shadow);
   max-width: min(92vw, 400px);
-  font-size: 14px;
+  font-size: var(--text-body-size);
 }
 dialog::backdrop {
   background: #0004;

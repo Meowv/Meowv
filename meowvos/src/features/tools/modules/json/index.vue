@@ -589,7 +589,7 @@ if (jsonDraft.view === 'tree') {
   flex: none;
 }
 .path-label {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -603,7 +603,7 @@ if (jsonDraft.view === 'tree') {
   padding: 8px;
   border-radius: var(--radius-control);
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   overflow: auto;
   white-space: pre;
 }
@@ -617,13 +617,13 @@ if (jsonDraft.view === 'tree') {
   min-width: 160px;
 }
 .hint-btn {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
 .jump-btn {
   padding: 1px 6px !important;
   margin-left: 6px;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .error {
   color: #d65945;

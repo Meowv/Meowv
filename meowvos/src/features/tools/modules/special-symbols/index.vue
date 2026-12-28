@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--meowv-os-divider);
   border-radius: 999px !important;
   background: var(--meowv-os-tile) !important;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .cat-pill[aria-pressed='true'] {
   background: var(--meowv-os-selected) !important;
@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .symbol-code {
-  font-size: 9px;
+  font-size: var(--text-micro-size);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--text-muted);
   line-height: 1;

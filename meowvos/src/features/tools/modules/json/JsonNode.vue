@@ -193,7 +193,7 @@ summary.node-row::-webkit-details-marker {
   border-radius: 4px;
   background: var(--meowv-os-hover);
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--text-micro-size);
   line-height: 16px;
 }
 .leaf-value {
@@ -211,7 +211,7 @@ summary.node-row::-webkit-details-marker {
 }
 .mini-btn {
   padding: 1px 6px !important;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   border: 1px solid var(--meowv-os-divider);
   background: var(--field) !important;
 }

@@ -412,7 +412,7 @@ async function copyImage() {
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
 .qr-preview-card {

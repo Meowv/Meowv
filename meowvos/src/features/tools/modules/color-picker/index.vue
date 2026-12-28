@@ -282,7 +282,11 @@ const track = useToolCommands(props, () => [
       <div v-if="recentList.length" class="palette-block">
         <div class="bar" style="justify-content: space-between">
           <small class="hint">最近使用</small>
-          <button type="button" style="padding: 2px 8px; font-size: 12px" @click="d.recent = ''">
+          <button
+            type="button"
+            style="padding: 2px 8px; font-size: var(--text-caption-size)"
+            @click="d.recent = ''"
+          >
             清除
           </button>
         </div>
@@ -482,7 +486,7 @@ const track = useToolCommands(props, () => [
 .format-label {
   flex: none;
   width: 46px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
   color: var(--text-secondary);
 }

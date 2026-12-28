@@ -591,7 +591,7 @@ watch([leftModel, rightModel], () => {
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
   background: var(--field);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   line-height: 1.65;
 }
 .diff-empty {
@@ -626,7 +626,7 @@ watch([leftModel, rightModel], () => {
   text-align: right;
   user-select: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .removed {
   background: light-dark(#fbe9e7, #d6594530);
@@ -654,7 +654,7 @@ watch([leftModel, rightModel], () => {
   border-radius: 0 !important;
   background: var(--meowv-os-hover) !important;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .inline .diff-row {
   display: flex;
@@ -671,7 +671,7 @@ watch([leftModel, rightModel], () => {
 .struct-summary {
   display: flex;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .struct-list {
   display: flex;

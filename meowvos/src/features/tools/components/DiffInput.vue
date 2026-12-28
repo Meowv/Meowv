@@ -50,7 +50,7 @@ defineExpose({ reveal });
   position: relative;
   overflow: hidden;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   border: 1px solid var(--meowv-os-divider);
   --tone: #d94e52;
 }

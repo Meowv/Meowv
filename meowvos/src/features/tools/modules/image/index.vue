@@ -1741,14 +1741,14 @@ useFileCommands(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: var(--text-micro-size);
 }
 .thumb-del {
   position: absolute;
   right: 2px;
   bottom: 2px;
   padding: 0 4px !important;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   opacity: 0.65;
 }
 .stage {
@@ -1887,14 +1887,14 @@ video {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .grid-2 input[type='number'] {
   width: 64px;
 }
 .mini-chip {
   padding: 3px 7px !important;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .picked-box {
   gap: 8px;
