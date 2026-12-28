@@ -240,9 +240,12 @@ async function scrollToRow(rowIndex: number) {
     if (row?.rightLine) rightInput.value?.reveal(row.rightLine);
     return;
   }
-  resultBox.value
-    ?.querySelector(`[data-row="${rowIndex}"]`)
-    ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  resultBox.value?.querySelector(`[data-row="${rowIndex}"]`)?.scrollIntoView({
+    block: 'center',
+    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? 'instant'
+      : 'smooth',
+  });
 }
 async function locatePointer(diff: StructuralDifference) {
   if (direct.value) {
