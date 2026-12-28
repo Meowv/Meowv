@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 defineProps<{ message: string; options: string[] }>();
 const emit = defineEmits<{ choose: [number] }>();
 const dialog = ref<HTMLDialogElement>();
+const trigger = document.activeElement;
+onBeforeUnmount(() => {
+  dialog.value?.close?.();
+  if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+});
 onMounted(() =>
   dialog.value?.showModal ? dialog.value.showModal() : dialog.value?.setAttribute('open', ''),
 );
 </script>
 <template>
-  <dialog ref="dialog" aria-labelledby="tool-question" @cancel.prevent="emit('choose', -1)">
+  <dialog
+    ref="dialog"
+    role="alertdialog"
+    @keydown.esc.prevent.stop="emit('choose', -1)"
+    aria-labelledby="tool-question"
+    @cancel.prevent="emit('choose', -1)"
+  >
     <strong id="tool-question">{{ message }}</strong>
     <div>
       <button autofocus @click="emit('choose', -1)">

@@ -17,8 +17,9 @@ import ToolPrompt from './components/ToolPrompt.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowCommandButton, type WindowCommand } from '@/shared/windows/commands';
 import { confirmationKey, activityKey } from './session/commands';
+import { overlaysLocked } from '@/shared/composables/useToast';
 import { entryKey, resolveEntry } from './session/usage';
-import TaskSwitch from './components/TaskSwitch.vue';
+
 import { UiIcon } from '@/shared/icons';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
@@ -181,7 +182,7 @@ const pageHeading = computed(() =>
 );
 const question = shallowRef<{ message: string; options: string[]; resolve: (i: number) => void }>();
 function ask(message: string, options = ['继续']) {
-  if (question.value) return Promise.resolve(-1);
+  if (question.value || overlaysLocked.value) return Promise.resolve(-1);
   return new Promise<number>((resolve) => {
     question.value = { message, options, resolve };
   });
@@ -195,6 +196,16 @@ async function confirmTool(message: string) {
   return (await ask(message)) === 0;
 }
 provide(confirmationKey, confirmTool);
+watch(
+  overlaysLocked,
+  (locked) => {
+    if (!locked) return;
+    answer(-1);
+    if (switching.value) choose('cancel');
+    menu.value = undefined;
+  },
+  { flush: 'sync' },
+);
 watch(front, (v) => {
   if (!v) menu.value = undefined;
 });
@@ -212,7 +223,14 @@ function searchInput() {
   return root.value?.querySelector<HTMLInputElement>('.tools-search input[type="search"]');
 }
 function close() {
-  return !dirty.size || confirmTool('关闭将丢弃工具中未保存的内容，确定关闭？');
+  if (switching.value) return false;
+  const titles = catalog.filter((tool) => dirty.has(tool.id)).map((tool) => tool.title);
+  return (
+    !dirty.size ||
+    ask('关闭将丢弃这些工具中未保存的内容，确定关闭？' + titles.join('、'), [
+      '放弃修改并关闭',
+    ]).then((i) => i === 0)
+  );
 }
 function unload(e: BeforeUnloadEvent) {
   if (dirty.size) {
@@ -328,6 +346,7 @@ function retry() {
 watch(
   () => [
     props.inbox?.value,
+    overlaysLocked.value,
     loading.value,
     pending.value,
     switching.value,
@@ -339,6 +358,7 @@ watch(
   async () => {
     const delivery = props.inbox?.value;
     if (
+      overlaysLocked.value ||
       !delivery ||
       loading.value ||
       pending.value ||
@@ -871,9 +891,16 @@ useWindowCommands(
               </button></template
             >
           </p>
-          <div v-if="switching && heavy" class="tools-task-gate">
-            <TaskSwitch :name="heavy.tool.title" @choose="choose" />
-          </div>
+          <ToolPrompt
+            v-if="switching && heavy"
+            :message="
+              heavy.tool.title +
+              ' 还有未保存的内容，继续将放弃当前任务并打开 ' +
+              switching.tool.title
+            "
+            :options="['返回原任务', '放弃并继续']"
+            @choose="(value) => choose(value === 1 ? 'discard' : value === 0 ? 'return' : 'cancel')"
+          />
         </div>
       </div>
     </div>

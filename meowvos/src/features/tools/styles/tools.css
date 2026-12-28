@@ -218,8 +218,7 @@
   color: var(--text-muted);
   text-align: center;
 }
-.toolbox .tools-empty button,
-.toolbox .tools-task-gate button {
+.toolbox .tools-empty button {
   padding: 6px 12px;
   border-radius: var(--radius-control-compact);
   background: var(--meowv-os-tile);
@@ -248,17 +247,6 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-}
-.toolbox .tools-task-gate {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  display: flex;
-  background: var(--surface);
-}
-.toolbox .tools-task-gate button.primary {
-  background: var(--accent);
-  color: var(--meowv-os-accent-ink);
 }
 .toolbox .tools-load-error {
   position: absolute;
