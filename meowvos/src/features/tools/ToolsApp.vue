@@ -314,12 +314,7 @@ function received(success: boolean) {
   }
   pending.value = undefined;
 }
-const textTargets = new Set([
-  'json',
-  'text-json-diff',
-  'encoding-converter',
-  'simplified-traditional-converter',
-]);
+const textTargets = new Set(['text-json-diff', 'simplified-traditional-converter']);
 const failed = ref(false),
   delivering = ref(false);
 function acknowledge() {

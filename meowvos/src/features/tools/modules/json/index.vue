@@ -18,6 +18,7 @@ import { download } from '../../shared/files';
 import ToolActionMenu from '../../components/ToolActionMenu.vue';
 import ToolSplitView from '../../components/ToolSplitView.vue';
 import { useFileCommands, useToolCommands, type Action } from '../../session/commands';
+import { useTextImport } from '../../shared/useTextImport';
 import { useCopy } from '../../shared/useCopy';
 
 defineOptions({ inheritAttrs: false });
@@ -175,37 +176,36 @@ function exportJson() {
 }
 useFileCommands(props, busy, () => !!jsonDraft.text.trim(), exportJson, historyAdapter);
 
-async function openFiles(files: File[]) {
-  const file = files[0];
-  if (!file) return;
-  if (file.size > 4 * 1024 ** 2) {
-    status.value = '文件超过 4 MiB 上限';
-    return;
-  }
-  const raw = await file.text();
-  pushHistory();
-  if (/\.ya?ml$/i.test(file.name)) {
-    try {
-      jsonDraft.text = yamlToJson(raw);
-      status.value = `已将 YAML 文件 ${file.name} 转为 JSON`;
-    } catch (error) {
+const openFiles = useTextImport(
+  () => jsonDraft.text,
+  () => props.shown,
+  status,
+  (raw, file) => {
+    notice.value = '';
+    reset();
+    pushHistory();
+    if (/\.ya?ml$/i.test(file.name)) {
+      try {
+        jsonDraft.text = yamlToJson(raw);
+        status.value = `已将 YAML 文件 ${file.name} 转为 JSON`;
+      } catch (error) {
+        jsonDraft.text = raw;
+        status.value = error instanceof Error ? error.message : String(error);
+      }
+    } else {
       jsonDraft.text = raw;
-      status.value = error instanceof Error ? error.message : String(error);
+      status.value = `已打开 ${file.name}`;
     }
-  } else {
-    jsonDraft.text = raw;
-    status.value = `已打开 ${file.name}`;
-  }
-  tree.value = undefined;
-  treeReady.value = false;
-  emit('dirty', true);
-}
+    tree.value = undefined;
+    treeReady.value = false;
+    emit('dirty', true);
+  },
+);
 watch(
   () => props.incoming,
   async (file) => {
     if (!file) return;
-    await openFiles([file]);
-    emit('received', true);
+    emit('received', await openFiles([file]));
   },
   { immediate: true },
 );

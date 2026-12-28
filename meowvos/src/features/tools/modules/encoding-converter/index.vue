@@ -3,6 +3,7 @@ import ToolSplitView from '../../components/ToolSplitView.vue';
 import { useToolCommands } from '../../session/commands';
 import { computed, ref, watch } from 'vue';
 import { convert, type HexFormat, type UrlScope } from './convert';
+import { useTextImport } from '../../shared/useTextImport';
 import { useCopy } from '../../shared/useCopy';
 import { download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
@@ -13,10 +14,11 @@ const props = defineProps<{
   action?: string;
   id?: string;
   shown?: boolean;
+  incoming?: File;
   draft: Record<string, string>;
   active?: boolean;
 }>();
-const emit = defineEmits<{ dirty: [boolean] }>();
+const emit = defineEmits<{ dirty: [boolean]; received: [boolean] }>();
 const d = props.draft;
 d.text ??= '';
 d.mode ??= 'Base64';
@@ -81,16 +83,35 @@ function saveTxt() {
     `meowv-${d.mode.toLowerCase()}.txt`,
   );
 }
-async function readFile([file]: File[]) {
-  if (!file) return;
-  if (file.size > 2 * 1024 ** 2) {
-    actionError.value = '文件请控制在 2 MiB 以内';
-    return;
-  }
-  d.text = await file.text();
-}
 const actionError = ref('');
-const { copy, status, fallback } = useCopy();
+const { copy, status, fallback, manual, reset } = useCopy();
+const previous = ref<string>();
+watch(
+  () => d.text,
+  () => {
+    previous.value = undefined;
+    reset();
+    actionError.value = '';
+  },
+  { flush: 'sync' },
+);
+const readFile = useTextImport(
+  () => d.text,
+  () => props.shown,
+  actionError,
+  (raw) => {
+    const before = d.text;
+    d.text = raw;
+    previous.value = before;
+  },
+);
+watch(
+  () => props.incoming,
+  async (file) => {
+    if (file) emit('received', await readFile([file]));
+  },
+  { immediate: true },
+);
 const options = ref(false),
   picker = ref<InstanceType<typeof ImportFiles>>();
 const track = useToolCommands(props, () => [
@@ -209,7 +230,15 @@ watch(
             :primary="false"
             @files="readFile"
           />
-          <button type="button" @click="loadExample">示例</button>
+          <button
+            v-if="previous !== undefined"
+            @click="
+              d.text = previous!;
+              previous = undefined;
+            "
+          >
+            撤销导入</button
+          ><button type="button" @click="loadExample">示例</button>
           <button type="button" :disabled="!d.text" aria-label="清空输入" @click="clearAll">
             <UiIcon name="delete" :size="18" />
           </button>
@@ -253,6 +282,7 @@ watch(
 
   <input
     v-if="fallback"
+    ref="manual"
     readonly
     :value="fallback"
     aria-label="手动复制内容"
