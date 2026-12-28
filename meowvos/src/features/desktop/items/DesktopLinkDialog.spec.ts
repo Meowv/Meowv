@@ -84,7 +84,7 @@ it('提交入口只在标题栏打勾按钮，不再显示底部添加按钮', a
   }
 });
 
-it('默认图标预览使用当前主题色', async () => {
+it('空白预览使用主题色和添加链接图标，填写名称后显示首字母', async () => {
   document.documentElement.style.setProperty('--accent', 'rgb(18, 52, 86)');
   const dialog = mount(DesktopLinkDialog, {
     props: { t: defaultT, duplicate: null, faviconBaseUrl: '' },
@@ -92,8 +92,12 @@ it('默认图标预览使用当前主题色', async () => {
   });
   try {
     await flushPromises();
-    const letter = dialog.get('.site-icon__letter').element as HTMLElement;
-    expect(letter.style.backgroundColor).toBe('rgb(18, 52, 86)');
+    const glyph = dialog.get('.tabler-icon-link-plus');
+    expect(glyph.element.parentElement?.style.backgroundColor).toBe('rgb(18, 52, 86)');
+    expect(dialog.find('.site-icon__letter').exists()).toBe(false);
+    await dialog.get('#item-title').setValue('Example');
+    expect(dialog.find('.tabler-icon-link-plus').exists()).toBe(false);
+    expect(dialog.get('.site-icon__letter').text()).toBe('E');
   } finally {
     dialog.unmount();
     document.documentElement.style.removeProperty('--accent');

@@ -271,7 +271,16 @@ onBeforeUnmount(() => {
     >
       <div class="mb-4 flex justify-center">
         <div class="relative">
+          <span
+            v-if="!preview.url && !preview.title && !preview.icon"
+            class="grid size-14 place-items-center rounded-[var(--radius-icon)] text-white md:size-[60px]"
+            :style="{ backgroundColor: preview.iconColor }"
+            aria-hidden="true"
+          >
+            <UiIcon name="link-add" :size="32" />
+          </span>
           <DesktopIcon
+            v-else
             :item="preview"
             :favicon-base-url="faviconBaseUrl"
             preview
