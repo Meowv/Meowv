@@ -42,7 +42,7 @@ const loaded = ref<Partial<Record<SpecialSymbolCategoryId, IndexedSymbol[]>>>({}
 
 let loadSeq = 0,
   copyTimer: ReturnType<typeof setTimeout> | undefined;
-const { copy, status, fallback } = useCopy();
+const { copy, status, fallback, manual } = useCopy();
 
 const searching = computed(() => d.text.trim().length > 0);
 const details = ref(false),
@@ -118,8 +118,8 @@ function payloadOf(item: CharacterItem, mode: string) {
 async function selectItem(entry: IndexedSymbol) {
   hovered.value = entry;
   const payload = payloadOf(entry.item, d.copyMode);
-  await copy(payload);
-  if (fallback.value) return;
+  copiedLabel.value = '';
+  if (!(await copy(payload))) return;
   track();
   history.value = [entry, ...history.value.filter((r) => r.value !== entry.value)].slice(0, 24);
   d.recent = JSON.stringify(history.value);
@@ -247,6 +247,7 @@ onBeforeUnmount(() => {
 
   <input
     v-if="fallback"
+    ref="manual"
     readonly
     :value="fallback"
     :aria-label="status"

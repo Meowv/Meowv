@@ -46,13 +46,19 @@ const status = ref(''),
 const past = shallowRef<string[]>([]),
   future = shallowRef<string[]>([]);
 const codeArea = ref<InstanceType<typeof CodeArea>>();
-const { copy, status: copyStatus, fallback } = useCopy();
+const { copy: write, status: copyStatus, fallback, manual, reset } = useCopy();
 
 watch(
   () => [jsonDraft.text, jsonDraft.view],
   () => emit('dirty', !!jsonDraft.text),
 );
 
+watch(() => jsonDraft.text, reset, { flush: 'sync' });
+async function copy(value: string) {
+  notice.value = '';
+  status.value = '';
+  return write(value);
+}
 function pushHistory() {
   past.value = [...past.value.slice(-39), jsonDraft.text];
   future.value = [];
@@ -125,7 +131,6 @@ async function copyCompact() {
 async function copyEscaped() {
   try {
     await copy(JSON.stringify(format(jsonDraft.text, true))!);
-    notice.value = '已复制压缩转义字符串';
   } catch (error) {
     status.value = describeJsonError(jsonDraft.text, error);
   }
@@ -517,6 +522,7 @@ if (jsonDraft.view === 'tree') {
   >
   <input
     v-if="fallback"
+    ref="manual"
     readonly
     :value="fallback"
     aria-label="手动复制"
