@@ -37,6 +37,7 @@ export function useFileCommands(
 }
 
 export type Action = [
+  id: string,
   label: string,
   invoke: () => unknown,
   enabled?: boolean,
@@ -50,8 +51,8 @@ export function useToolCommands(props: { shown?: boolean; id?: string }, actions
   const track = inject(activityKey, undefined);
   useWindowCommands(() =>
     props.shown
-      ? actions().map(([label, run, enabled, section = 'tools']) => ({
-          id: section + '.tools-' + label,
+      ? actions().map(([id, label, run, enabled, section = 'tools']) => ({
+          id: section + '.tools-' + props.id + '-' + id,
           section,
           label,
           enabled,

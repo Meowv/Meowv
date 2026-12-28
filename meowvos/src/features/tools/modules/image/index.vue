@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLabel, actionId } from '../../session/actionIds';
 import { computed, inject, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { imageActions as ops } from './actions';
 import { OPEN_PREVIEW } from '@/contracts/files';
@@ -169,7 +170,7 @@ watch(
   () => [props.shown, props.action],
   () => {
     if (props.shown && props.action) {
-      const found = ops.findIndex((a) => a === props.action);
+      const found = ops.findIndex((a) => a === actionLabel('image', props.action!));
       if (found >= 0) mode.value = found;
     }
   },
@@ -879,19 +880,20 @@ function choose(i: number) {
   mode.value = i;
   track(ops[i]);
 }
-const actions = () => ops.map((op, i): Action => [op, () => choose(i), !busy.value]);
+const actions = () =>
+  ops.map((op, i): Action => [actionId('image', op)!, op, () => choose(i), !busy.value]);
 const track = useToolCommands(props, () => [
   ...actions(),
-  ['添加文件', () => picker.value?.open(), !busy.value, 'file'],
-  ['在预览中打开', () => save(false, true), canPreview.value, 'file'],
+  ['add', '添加文件', () => picker.value?.open(), !busy.value, 'file'],
+  ['preview', '在预览中打开', () => save(false, true), canPreview.value, 'file'],
   ...(
     [
-      ['放大', () => scale((zoom.value || 1) + 0.25)],
-      ['缩小', () => scale(Math.max(0.25, (zoom.value || 1) - 0.25))],
-      ['实际尺寸', () => scale(1)],
-      ['适应窗口', () => scale(0)],
+      ['zoom-in', '放大', () => scale((zoom.value || 1) + 0.25)],
+      ['zoom-out', '缩小', () => scale(Math.max(0.25, (zoom.value || 1) - 0.25))],
+      ['actual-size', '实际尺寸', () => scale(1)],
+      ['fit', '适应窗口', () => scale(0)],
     ] as Action[]
-  ).map(([label, fn]): Action => [label, fn, !!current.value && mode.value !== 11, 'view']),
+  ).map(([id, label, fn]): Action => [id, label, fn, !!current.value && mode.value !== 11, 'view']),
 ]);
 useFileCommands(
   props,
@@ -920,7 +922,12 @@ useFileCommands(
       :label="[0, 1, 7, 8].includes(mode) ? '更多' : shortLabels[mode]!"
       :items="
         groups.flatMap(([label, ids]) =>
-          ids.map((i): Action => [label + ' · ' + shortLabels[i], () => choose(i), !busy]),
+          ids.map((i): Action => [
+            actionId('image', ops[i]!)!,
+            label + ' · ' + shortLabels[i],
+            () => choose(i),
+            !busy,
+          ]),
         )
       "
     />

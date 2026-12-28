@@ -1,25 +1,34 @@
 import { computed, inject, shallowRef } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
+import { actionId, actionLabel } from './actionIds';
 import { catalog } from '../catalog';
 
 export type RecentTool = { toolId: string; actionId?: string; lastUsedAt: number };
 export type ToolUsage = { favorites: string[]; recent: RecentTool[] };
 export function entryKey(id: string, action = '') {
-  return action ? id + ':' + action : id;
+  return action ? id + ':' + (actionId(id, action) ?? action) : id;
 }
 export function resolveEntry(key: string) {
   const [id, action = ''] = key.split(':');
   const tool = catalog.find((t) => t.id === id);
-  if (!tool || (action && !tool.actions.includes(action)) || key !== entryKey(id, action)) return;
-  return { tool, action, key };
+  const stable = actionId(id, action);
+  if (!tool || stable === undefined || key !== (action ? id + ':' + action : id)) return;
+  return { tool, action: actionLabel(id, stable), actionId: stable, key: entryKey(id, stable) };
 }
 
 const KEY = 'tools-usage';
 const RECENT_LIMIT = 12;
-function sanitize(saved: Partial<ToolUsage> | null): ToolUsage {
+export function sanitize(saved: Partial<ToolUsage> | null): ToolUsage {
   const favorites = Array.isArray(saved?.favorites)
-    ? [...new Set(saved.favorites.filter((k) => typeof k === 'string' && resolveEntry(k)))]
+    ? [
+        ...new Set(
+          saved.favorites.flatMap((k) => {
+            const row = typeof k === 'string' ? resolveEntry(k) : undefined;
+            return row ? [row.key] : [];
+          }),
+        ),
+      ]
     : [];
   const recent: RecentTool[] = [];
   if (Array.isArray(saved?.recent))
@@ -37,7 +46,11 @@ function sanitize(saved: Partial<ToolUsage> | null): ToolUsage {
         continue;
       const entry = resolveEntry(entryKey(row.toolId, row.actionId));
       if (entry && !recent.some((r) => entryKey(r.toolId, r.actionId) === entry.key))
-        recent.push({ toolId: entry.tool.id, actionId: entry.action, lastUsedAt: row.lastUsedAt });
+        recent.push({
+          toolId: entry.tool.id,
+          actionId: entry.actionId,
+          lastUsedAt: row.lastUsedAt,
+        });
       if (recent.length >= RECENT_LIMIT) break;
     }
   return { favorites, recent };
@@ -94,14 +107,16 @@ export function recordRecent(
   return {
     ...usage,
     recent: [
-      { toolId: id, actionId: action, lastUsedAt: now },
+      { toolId: id, actionId: actionId(id, action), lastUsedAt: now },
       ...usage.recent.filter((r) => entryKey(r.toolId, r.actionId) !== key),
     ].slice(0, RECENT_LIMIT),
   };
 }
 
 export function toggleFavorite(usage: ToolUsage, id: string): ToolUsage {
-  if (!resolveEntry(id)) return usage;
+  const entry = resolveEntry(id);
+  if (!entry) return usage;
+  id = entry.key;
   return {
     ...usage,
     favorites: usage.favorites.includes(id)

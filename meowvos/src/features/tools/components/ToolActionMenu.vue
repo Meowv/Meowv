@@ -8,8 +8,8 @@ const anchor = ref<HTMLButtonElement>(),
   open = ref(false);
 function select(id: string) {
   open.value = false;
-  const item = props.items[Number(id)];
-  if (item && item[2] !== false) void item[1]();
+  const item = props.items.find((item) => item[0] === id);
+  if (item && item[3] !== false) void item[2]();
 }
 </script>
 <template>
@@ -29,9 +29,7 @@ function select(id: string) {
     :anchor="anchor"
     :return-target="anchor"
     placement="left-start"
-    :entries="
-      items.map(([label, , enabled], i) => ({ id: String(i), label, disabled: enabled === false }))
-    "
+    :entries="items.map(([id, label, , enabled]) => ({ id, label, disabled: enabled === false }))"
     @select="select"
     @close="open = false"
   />

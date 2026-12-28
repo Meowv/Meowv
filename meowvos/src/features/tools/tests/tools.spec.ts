@@ -436,7 +436,7 @@ it('tracks recent tools in order and toggles favorites', async () => {
   ).toEqual({
     favorites: [],
     recent: [
-      { toolId: 'json', actionId: '格式化', lastUsedAt: 2 },
+      { toolId: 'json', actionId: 'format', lastUsedAt: 2 },
       { toolId: 'pdf', lastUsedAt: 1 },
     ],
   });
@@ -602,7 +602,7 @@ it('stores only catalog actions and deduplicates recent actions without losing o
     '图片压缩',
     3,
   );
-  expect(saved.recent.map((r) => r.actionId)).toEqual(['图片压缩', '图片裁剪']);
+  expect(saved.recent.map((r) => r.actionId)).toEqual(['compress', 'crop']);
   expect(recordRecent(saved, 'image', 'arbitrary text')).toBe(saved);
-  expect(toggleFavorite(saved, 'image:图片裁剪').favorites).toEqual(['image:图片裁剪']);
+  expect(toggleFavorite(saved, 'image:图片裁剪').favorites).toEqual(['image:crop']);
 });

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLabel, actionId } from '../../session/actionIds';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -160,8 +161,8 @@ watch(pages, () => {
 watch(
   () => [props.shown, props.action],
   () => {
-    if (props.shown && props.action && (pdfActions as readonly string[]).includes(props.action)) {
-      mode.value = props.action;
+    if (props.shown && props.action && actionLabel('pdf', props.action)) {
+      mode.value = actionLabel('pdf', props.action);
       inspector.value = pdfActions.findIndex((a) => a === mode.value) > 1;
       if (mode.value === pdfActions[0]) fileViewOverride.value = 'auto';
     }
@@ -777,10 +778,15 @@ function selectMode(i: number) {
   track(mode.value);
 }
 const commands = () =>
-  pdfActions.map((label, i): Action => [label, () => selectMode(i), !busy.value]);
+  pdfActions.map((label, i): Action => [
+    actionId('pdf', label)!,
+    label,
+    () => selectMode(i),
+    !busy.value,
+  ]);
 const track = useToolCommands(props, () => [
   ...commands(),
-  ['添加 PDF', () => picker.value?.open(), !busy.value, 'file'],
+  ['add', '添加 PDF', () => picker.value?.open(), !busy.value, 'file'],
 ]);
 function saveCurrent() {
   save(

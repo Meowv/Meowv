@@ -1,5 +1,6 @@
 import type { Component } from 'vue';
 import type { UiIconName } from '@/shared/icons/types';
+import { actionLabels } from './session/actionIds';
 import { tools } from '@/i18n/tools';
 import { pdfActions } from './modules/pdf/actions';
 import { imageActions } from './modules/image/actions';
@@ -66,7 +67,7 @@ export const catalog: readonly Tool[] = [
     'braces',
     'jsonbianjiqi jsonbjq jsonc 格式化 压缩 注释',
     () => import('./modules/json/index.vue'),
-    ['格式化', '压缩', '排序', '去除注释'],
+    Object.values(actionLabels['json']),
   ),
   tool(
     'tools.text-json-diff',
@@ -74,7 +75,7 @@ export const catalog: readonly Tool[] = [
     'columns',
     'wenbenduibi wbdb jsonduibi compare 差异 diff',
     () => import('./modules/text-json-diff/index.vue'),
-    ['文本模式', 'JSON 模式'],
+    Object.values(actionLabels['text-json-diff']),
   ),
   tool(
     'tools.encoding-converter',
@@ -82,7 +83,7 @@ export const catalog: readonly Tool[] = [
     'binary',
     'bianmazhuanhuan bmzh base64 url unicode html hex 编码 解码',
     () => import('./modules/encoding-converter/index.vue'),
-    ['Base64 编码', 'Base64 解码'],
+    Object.values(actionLabels['encoding-converter']),
   ),
   tool(
     'tools.simplified-traditional-converter',
@@ -90,7 +91,7 @@ export const catalog: readonly Tool[] = [
     'language',
     'fanjianhuzhuan fjhz 简繁 简体 繁体',
     () => import('./modules/simplified-traditional-converter/index.vue'),
-    ['简转繁', '繁转简'],
+    Object.values(actionLabels['simplified-traditional-converter']),
   ),
   tool(
     'tools.color-picker',
@@ -105,7 +106,7 @@ export const catalog: readonly Tool[] = [
     'qrcode',
     'erweima ewm qrcode 二维码生成 识别 扫码',
     () => import('./modules/qr-code/index.vue'),
-    ['生成二维码', '二维码识别'],
+    Object.values(actionLabels['qr-code']),
   ),
   tool(
     'tools.special-symbols',

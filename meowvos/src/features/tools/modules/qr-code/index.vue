@@ -46,8 +46,8 @@ watch(
   () => props.action,
   (action) => {
     if (!action) return;
-    if (action.includes('识别')) d.tab = 'scan';
-    else if (action.includes('生成')) d.tab = 'generate';
+    if (action === 'scan') d.tab = 'scan';
+    else if (action === 'generate') d.tab = 'generate';
   },
   { immediate: true },
 );
@@ -215,10 +215,16 @@ onBeforeUnmount(() => {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
 });
 const track = useToolCommands(props, () => [
-  ['生成二维码', () => (d.tab = 'generate')],
-  ['识别二维码', () => (d.tab = 'scan')],
-  ['导出 ' + d.format.toUpperCase(), saveCurrent, d.tab === 'generate' && !!d.src, 'file'],
-  ['复制图片', copyImage, d.tab === 'generate' && !!d.src, 'edit'],
+  ['generate', '生成二维码', () => (d.tab = 'generate')],
+  ['scan', '识别二维码', () => (d.tab = 'scan')],
+  [
+    'export',
+    '导出 ' + d.format.toUpperCase(),
+    saveCurrent,
+    d.tab === 'generate' && !!d.src,
+    'file',
+  ],
+  ['copy-image', '复制图片', copyImage, d.tab === 'generate' && !!d.src, 'edit'],
 ]);
 async function copyImage() {
   const id = requestId;

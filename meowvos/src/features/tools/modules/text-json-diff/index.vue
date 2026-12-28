@@ -294,10 +294,11 @@ function toggleFold(key: string) {
   expandedFolds.value = next;
 }
 const extras = (): Action[] => [
-  ['示例', loadSample],
-  ['复制左侧', () => copy(leftModel.value), !!leftModel.value],
-  ['复制右侧', () => copy(rightModel.value), !!rightModel.value],
+  ['sample', '示例', loadSample],
+  ['copy-left', '复制左侧', () => copy(leftModel.value), !!leftModel.value],
+  ['copy-right', '复制右侧', () => copy(rightModel.value), !!rightModel.value],
   [
+    'clear',
     '清空内容',
     () => {
       leftModel.value = '';
@@ -308,20 +309,20 @@ const extras = (): Action[] => [
   ],
 ];
 const track = useToolCommands(props, () => [
-  ['交换内容', swapSides],
-  ['上一个差异', () => jump(-1), !!changeIndexes.value.length],
-  ['下一个差异', () => jump(1), !!changeIndexes.value.length],
+  ['swap', '交换内容', swapSides],
+  ['previous', '上一个差异', () => jump(-1), !!changeIndexes.value.length],
+  ['next', '下一个差异', () => jump(1), !!changeIndexes.value.length],
   ...extras(),
 ]);
 watch(
   () => props.action,
   (a) => {
-    if (a) d.mode = a === 'JSON 模式' ? 'json' : 'text';
+    if (a) d.mode = a === 'json' ? 'json' : 'text';
   },
   { immediate: true },
 );
 watch([leftModel, rightModel], () => {
-  if (leftModel.value || rightModel.value) track(d.mode === 'json' ? 'JSON 模式' : '文本模式');
+  if (leftModel.value || rightModel.value) track(d.mode);
 });
 </script>
 

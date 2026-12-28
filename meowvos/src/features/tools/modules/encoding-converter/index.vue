@@ -115,19 +115,19 @@ watch(
 const options = ref(false),
   picker = ref<InstanceType<typeof ImportFiles>>();
 const track = useToolCommands(props, () => [
-  ['编码', () => (d.dir = 'encode')],
-  ['解码', () => (d.dir = 'decode')],
-  ['交换', swapDirection, !!transformation.value.value],
-  ['清空内容', clearAll, !!d.text, 'edit'],
-  ['打开文件', () => picker.value?.open(), true, 'file'],
-  ['导出', saveTxt, !!d.result, 'file'],
+  ['encode', '编码', () => (d.dir = 'encode')],
+  ['decode', '解码', () => (d.dir = 'decode')],
+  ['swap', '交换', swapDirection, !!transformation.value.value],
+  ['clear', '清空内容', clearAll, !!d.text, 'edit'],
+  ['open', '打开文件', () => picker.value?.open(), true, 'file'],
+  ['export', '导出', saveTxt, !!d.result, 'file'],
 ]);
 watch(
   () => props.action,
   (a) => {
     if (a) {
       d.mode = 'Base64';
-      d.dir = a.endsWith('解码') ? 'decode' : 'encode';
+      d.dir = a === 'decode' ? 'decode' : 'encode';
     }
   },
   { immediate: true },
@@ -135,7 +135,7 @@ watch(
 watch(
   () => [d.text, d.mode, d.dir],
   () => {
-    if (d.text) track(d.mode + ' ' + (d.dir === 'decode' ? '解码' : '编码'));
+    if (d.text) track(d.mode === 'Base64' ? d.dir : '');
   },
 );
 </script>

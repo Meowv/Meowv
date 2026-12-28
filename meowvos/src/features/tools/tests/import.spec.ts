@@ -3,6 +3,7 @@ import { effectScope, ref } from 'vue';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { useTextImport } from '../shared/useTextImport';
 import { useCopy } from '../shared/useCopy';
+import { sanitize } from '../session/usage';
 afterEach(() => {
   clearToasts();
   vi.unstubAllGlobals();
@@ -66,4 +67,15 @@ it('reports clipboard failure and clears fallback on success', async () => {
   expect(fallback.value).toBe('内容');
   expect(await copy('更新')).toBe(true);
   expect(fallback.value).toBe('');
+});
+it('normalizes saved labels to scoped action ids and deduplicates', () => {
+  expect(
+    sanitize({
+      favorites: ['image:图片压缩', 'image:compress', 'pdf:删除 PDF 页面'],
+      recent: [{ toolId: 'json', actionId: '格式化', lastUsedAt: 1 }],
+    }),
+  ).toEqual({
+    favorites: ['image:compress', 'pdf:delete'],
+    recent: [{ toolId: 'json', actionId: 'format', lastUsedAt: 1 }],
+  });
 });

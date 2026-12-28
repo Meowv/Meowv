@@ -214,8 +214,9 @@ async function pickScreen() {
 const { copy, status, fallback } = useCopy();
 const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
 const track = useToolCommands(props, () => [
-  ['屏幕取色', pickScreen, hasEyeDropper],
+  ['pick', '屏幕取色', pickScreen, hasEyeDropper],
   [
+    'copy-color',
     '复制颜色',
     () => {
       remember();

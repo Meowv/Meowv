@@ -136,10 +136,10 @@ const detailText = computed(() => {
   return `点击复制 · ${zh} · ${entry.item.name} · ${formatCodePoint(entry.item.value)} · ${entity}`;
 });
 const track = useToolCommands(props, () => [
-  ['复制字符', () => (d.copyMode = 'char')],
-  ['复制 HTML 实体', () => (d.copyMode = 'html')],
-  ['复制码点', () => (d.copyMode = 'code')],
-  ['显示码点', () => (details.value = !details.value)],
+  ['copy-character', '复制字符', () => (d.copyMode = 'char')],
+  ['copy-html', '复制 HTML 实体', () => (d.copyMode = 'html')],
+  ['copy-code', '复制码点', () => (d.copyMode = 'code')],
+  ['show-code', '显示码点', () => (details.value = !details.value)],
 ]);
 function navigate(e: KeyboardEvent, i: number) {
   const el = e.currentTarget as HTMLElement,

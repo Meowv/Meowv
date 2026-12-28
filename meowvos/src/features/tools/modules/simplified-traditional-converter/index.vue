@@ -122,24 +122,24 @@ async function copyResult() {
 const sourceChars = computed(() => Array.from(d.text).length),
   resultChars = computed(() => Array.from(output.value).length);
 const track = useToolCommands(props, () => [
-  ['简转繁', () => (d.dir = 's2t')],
-  ['繁转简', () => (d.dir = 't2s')],
-  ['标注差异', () => (highlight.value = !highlight.value)],
-  ['交换', swap, !!output.value],
-  ['复制结果', copyResult, !!output.value, 'edit'],
-  ['清空内容', clear, !!d.text, 'edit'],
+  ['s2t', '简转繁', () => (d.dir = 's2t')],
+  ['t2s', '繁转简', () => (d.dir = 't2s')],
+  ['highlight', '标注差异', () => (highlight.value = !highlight.value)],
+  ['swap', '交换', swap, !!output.value],
+  ['copy-result', '复制结果', copyResult, !!output.value, 'edit'],
+  ['clear', '清空内容', clear, !!d.text, 'edit'],
 ]);
 watch(
   () => props.action,
   (a) => {
-    if (a) d.dir = a === '简转繁' ? 's2t' : 't2s';
+    if (a) d.dir = a === 's2t' ? 's2t' : 't2s';
   },
   { immediate: true },
 );
 watch(
   () => [d.text, d.dir],
   () => {
-    if (d.text) track(d.dir === 's2t' ? '简转繁' : '繁转简');
+    if (d.text) track(d.dir);
   },
 );
 </script>

@@ -345,16 +345,17 @@ const pathOpen = ref(false),
   picker = ref<InstanceType<typeof ImportFiles>>();
 const content = computed(() => !!jsonDraft.text.trim());
 const copies = (): Action[] => [
-  ['复制原文', () => copy(jsonDraft.text), content.value],
-  ['压缩复制', copyCompact, content.value],
-  ['转义复制', copyEscaped, content.value],
+  ['copy-source', '复制原文', () => copy(jsonDraft.text), content.value],
+  ['copy-compact', '压缩复制', copyCompact, content.value],
+  ['copy-escaped', '转义复制', copyEscaped, content.value],
 ];
 const more = (): Action[] => [
-  ['去除注释', stripOnlyComments, content.value],
-  ['YAML 转 JSON', () => convertYamlNow(), content.value],
-  ['XML 转 JSON', () => convertXmlNow(), content.value],
-  ['路径筛选', () => (pathOpen.value = !pathOpen.value)],
+  ['uncomment', '去除注释', stripOnlyComments, content.value],
+  ['yaml', 'YAML 转 JSON', () => convertYamlNow(), content.value],
+  ['xml', 'XML 转 JSON', () => convertXmlNow(), content.value],
+  ['path', '路径筛选', () => (pathOpen.value = !pathOpen.value)],
   [
+    'find',
     '查找与替换',
     () => {
       jsonDraft.view = 'edit';
@@ -362,6 +363,7 @@ const more = (): Action[] => [
     },
   ],
   [
+    'clear',
     '清空内容',
     () => {
       pushHistory();
@@ -372,12 +374,12 @@ const more = (): Action[] => [
   ],
 ];
 const actions = (): Action[] => [
-  ['格式化', () => formatText(), content.value],
-  ['压缩', () => formatText(true), content.value],
-  ['排序', sortAndFormat, content.value],
+  ['format', '格式化', () => formatText(), content.value],
+  ['compact', '压缩', () => formatText(true), content.value],
+  ['sort', '排序', sortAndFormat, content.value],
   ...more(),
   ...copies(),
-  ['打开文件', () => picker.value?.open(), true, 'file'],
+  ['open', '打开文件', () => picker.value?.open(), true, 'file'],
 ];
 const track = useToolCommands(props, actions);
 function find() {
@@ -386,7 +388,7 @@ function find() {
 watch(
   () => props.action,
   (a) => {
-    if (a && content.value) actions().find(([label]) => label === a)?.[1]();
+    if (a && content.value) actions().find(([id]) => id === a)?.[2]();
   },
   { immediate: true },
 );

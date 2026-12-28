@@ -18,6 +18,7 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowCommandButton, type WindowCommand } from '@/shared/windows/commands';
 import { confirmationKey, activityKey } from './session/commands';
 import { overlaysLocked } from '@/shared/composables/useToast';
+import { actionId } from './session/actionIds';
 import { entryKey, resolveEntry } from './session/usage';
 
 import { UiIcon } from '@/shared/icons';
@@ -106,7 +107,7 @@ function removeRecent(key?: string) {
   }));
 }
 function track(id: string, action = '') {
-  if (!catalog.find((t) => t.id === id)?.actions.includes(action)) action = '';
+  action = actionId(id, action) ?? '';
   const last = usage.value.data.value.recent[0];
   if (last?.toolId === id && last.actionId === action && Date.now() - last.lastUsedAt < 15000)
     return;
@@ -479,7 +480,7 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
     }
     const target = tool.heavy ? heavy : light;
     if (tool.heavy) light.value = undefined;
-    target.value = { tool, view, action };
+    target.value = { tool, view, action: actionId(tool.id, action) ?? '' };
     active.value = tool.id;
     page.value = 'tool';
     searchActive.value = false;
@@ -487,7 +488,7 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
     if (drawerVisible.value) closeDrawer();
     await nextTick();
     if (version !== requestVersion) return;
-    if (action && target.value?.action === action)
+    if (action && target.value?.action === actionId(tool.id, action))
       target.value = { tool, view, action: '' };
     toolView.value?.focus({ preventScroll: true });
   } catch {
