@@ -529,6 +529,88 @@ it('checks beforeClose before exit animation and preserves a cancelled window', 
   }
 });
 
+it('maximizes only on a title drag released over the menu bar and restores the floating window', async () => {
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      menuBarInset: 28,
+      dockPins: [{ key: SETTINGS_APP_ID, title: '设置', icon: 'settings' }],
+      resolveWindow: () => ({ title: 'Example', component: content, flushFullscreen: true }),
+    },
+  });
+  const windows = useWindowsStore();
+  const pointer = (type: string, clientY: number) =>
+    new PointerEvent(type, {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: 500,
+      clientY,
+      bubbles: true,
+    });
+  try {
+    windows.setViewport({ width: 1300, height: 800 });
+    wrapper.vm.openWindow(
+      'example',
+      'Example',
+      { ...placement, maximizable: true, maximizeToFullscreen: true },
+      undefined,
+      { modal: false },
+    );
+    await nextTick();
+    const instance = windows.get('example')!;
+    const frame = wrapper.get('[data-window-id="example"]');
+    const drag = async (end: number, cancel = false) => {
+      frame
+        .get('[data-window-header]')
+        .element.dispatchEvent(pointer('pointerdown', instance.rect.y + 20));
+      window.dispatchEvent(pointer('pointermove', 10));
+      await nextTick();
+      expect(wrapper.find('[data-maximize-preview]').exists()).toBe(instance.placement.maximizable);
+      window.dispatchEvent(pointer('pointermove', end));
+      await nextTick();
+      if (end > 28) expect(wrapper.find('[data-maximize-preview]').exists()).toBe(false);
+      window.dispatchEvent(pointer(cancel ? 'pointercancel' : 'pointerup', end));
+      // 等拖动结束当轮的合成点击拦截解除，再模拟下一次独立操作。
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(wrapper.find('[data-maximize-preview]').exists()).toBe(false);
+    };
+    await drag(32);
+    expect(instance.maximizedFrom).toBeUndefined();
+    await drag(10, true);
+    expect(instance.maximizedFrom).toBeUndefined();
+    instance.placement.maximizable = false;
+    await nextTick();
+    await drag(10);
+    expect(instance.maximizedFrom).toBeUndefined();
+    instance.placement.maximizable = true;
+    windows.setRect('example', { x: 200, y: 140, width: 600, height: 400 });
+    await nextTick();
+    const original = { ...instance.rect };
+    await drag(10);
+    expect(instance.rect).toEqual({ x: 8, y: 32, width: 1284, height: 760 });
+    expect(instance.fullscreen).toBe(false);
+    expect(wrapper.vm.trueFullscreen).toBe(false);
+    expect(wrapper.get('[data-dock-tray]').classes()).toContain('is-hidden');
+    expect(frame.attributes('style')).toContain('height: 760px');
+    expect(frame.classes()).not.toContain('rounded-none');
+    windows.setViewport({ width: 1200, height: 740 });
+    await wrapper.setProps({ menuBarInset: 36 });
+    expect(instance.rect).toEqual({ x: 8, y: 40, width: 1184, height: 692 });
+    await frame.get('[data-window-fullscreen]').trigger('click');
+    expect(instance.rect).toEqual(original);
+    await drag(10);
+    await drag(180);
+    expect(instance.maximizedFrom).toBeUndefined();
+    expect(instance.rect).toMatchObject({ y: 160, width: 600, height: 400 });
+    expect(instance.rect.x).toBeCloseTo(500 - (492 / 1184) * 600);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('allows dragging past the Dock while keeping the title bar reachable', async () => {
   vi.stubGlobal('innerWidth', 1300);
   vi.stubGlobal('innerHeight', 800);

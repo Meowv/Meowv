@@ -15,7 +15,7 @@ export interface PopupDragOptions {
   /** 标题栏或可拖动区域；事件绑定在该元素上。 */
   handle: Ref<HTMLElement | null>
   /** 当前窗口矩形。 */
-  getRect: () => WindowRect
+  getRect: (event: PointerEvent) => WindowRect
   /** 拖拽过程中写回新矩形。 */
   setRect: (rect: WindowRect) => void
   viewport?: MaybeRefOrGetter<Viewport>
@@ -27,7 +27,10 @@ export interface PopupDragOptions {
   /** 位置约束；浮动窗口可传入自己的 clampWindowRect。 */
   clamp?: (rect: WindowRect, viewport: Viewport) => WindowRect
   onDragStart?: () => void
+  onDragMove?: (event: PointerEvent) => void
   onDragEnd?: () => void
+  /** 仅在实际拖动后松手时触发，取消和失焦不提交。 */
+  onDrop?: (event: PointerEvent, origin: WindowRect) => void
 }
 
 function readViewport(): Viewport {
@@ -162,13 +165,17 @@ export function usePopupDrag(options: PopupDragOptions) {
     }
 
     event.preventDefault()
+    options.onDragMove?.(event)
     const viewport = options.viewport ? toValue(options.viewport) : readViewport()
     const clamp = options.clamp ?? clampPopupRect
     options.setRect(clamp({ ...pending.origin, x: pending.origin.x + dx, y: pending.origin.y + dy }, viewport))
   }
 
   function onPointerUp(event: PointerEvent): void {
-    if (pending?.pointerId === event.pointerId) stop()
+    if (!pending || pending.pointerId !== event.pointerId) return
+    const { active, origin } = pending
+    stop()
+    if (active) options.onDrop?.(event, origin)
   }
 
   function onPointerDown(event: PointerEvent): void {
@@ -181,7 +188,7 @@ export function usePopupDrag(options: PopupDragOptions) {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      origin: { ...options.getRect() },
+      origin: { ...options.getRect(event) },
       active: false,
     }
     window.addEventListener('pointermove', onPointerMove)

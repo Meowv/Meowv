@@ -886,16 +886,42 @@ function resizeTo(
 }
 
 function fullscreenLabel(instance: WindowInstance, filled?: boolean): string {
-  if (filled) return props.t('window.restore');
+  if (filled || instance.maximizedFrom) return props.t('window.restore');
   if (instance.placement.maximizeToFullscreen && instance.fullscreen && !instance.flush)
     return props.t('window.fullscreen');
   return props.t(instance.fullscreen ? 'window.restore' : 'window.fullscreen');
+}
+
+const previewWindowId = ref<string>();
+const previewWindow = computed(() =>
+  previewWindowId.value
+    ? foregroundWindows.value.find(
+        ({ instance, presentation }) => !presentation && instance.id === previewWindowId.value,
+      )
+    : undefined,
+);
+
+function startWindowDrag(instance: WindowInstance): void {
+  if (instance.maximizedFrom) {
+    // 仅在起拖时切换尺寸，后续移动继续跟随指针，不中断还原动画。
+    motion.transitionRect(instance.id, frameFor(instance.id), () =>
+      windows.setMaximized(instance.id),
+    );
+  } else motion.cancelLayout(instance.id);
+}
+
+function maximizeAtTop(instance: WindowInstance, origin: WindowRect): void {
+  if (!canFill(instance) || presentations.value.has(instance.id)) return;
+  motion.transitionRect(instance.id, frameFor(instance.id), () =>
+    windows.setMaximized(instance.id, origin),
+  );
 }
 
 function toggleFill(instance: WindowInstance): void {
   if (!canFill(instance)) return;
   if (instance.placement.compact) return;
   motion.transitionRect(instance.id, frameFor(instance.id), () => {
+    if (instance.maximizedFrom) return windows.setMaximized(instance.id);
     if (instance.stageKey === WALLPAPER_APP.id) {
       windows.setFullscreen(instance.id, !instance.fullscreen);
       stageFilled.value.delete(instance.id);
@@ -987,7 +1013,7 @@ const desktopCovered = computed(
       ({ instance, presentation }) =>
         !instance.minimized &&
         !presentation?.preview &&
-        (instance.fullscreen || presentation?.filled),
+        (instance.fullscreen || (!presentation && instance.maximizedFrom) || presentation?.filled),
     ),
 );
 
@@ -1147,9 +1173,11 @@ const trueFullscreen = computed(() => !!trueFullscreenWindowId.value);
 // 临时隐藏不改变布局预留量，避免窗口和 Dock 相互推挤。
 const dockCovered = computed(() => {
   const bounds = dockRef.value?.bounds;
-  if (!bounds || !bounds.bottom || dock.value.dockAutoHide) return false;
+  if (dock.value.dockAutoHide) return false;
   return foregroundWindows.value.some(({ instance, presentation }) => {
     if (presentation || instance.fullscreen || instance.placement.compact) return false;
+    if (instance.maximizedFrom) return true;
+    if (!bounds?.bottom) return false;
     const { x, y, width, height } = instance.rect;
     return (
       x < bounds.right && x + width > bounds.left && y < bounds.bottom && y + height > bounds.top
@@ -1195,6 +1223,13 @@ defineExpose({
       tabindex="-1"
       @click="requestClose(windows.activeModal.id)"
     />
+    <div
+      v-if="previewWindow"
+      aria-hidden="true"
+      class="window-maximize-preview"
+      data-maximize-preview
+      :style="{ top: (menuBarInset ?? 0) + 'px', zIndex: previewWindow.z }"
+    />
     <WindowFrame
       v-for="{ instance, view, z, presentation } in stageEntries"
       v-show="!presentation?.covered && !instance.minimized"
@@ -1216,6 +1251,7 @@ defineExpose({
       "
       :aria-hidden="presentation?.preview ? true : undefined"
       :fullscreen="instance.fullscreen || !!presentation?.filled"
+      :maximized-from="presentation ? undefined : instance.maximizedFrom"
       :flush-fullscreen="flushWindow(instance, view)"
       :maximizable="canFill(instance)"
       :resizable="!instance.placement.compact"
@@ -1246,10 +1282,10 @@ defineExpose({
       "
       :z="z"
       :viewport="windows.movementViewport(instance.placement)"
-      @move="
-        motion.cancelLayout(instance.id);
-        windows.setRect(instance.id, $event);
-      "
+      @maximize="maximizeAtTop(instance, $event)"
+      @maximize-preview="previewWindowId = $event ? instance.id : undefined"
+      @drag-start="startWindowDrag(instance)"
+      @move="windows.setRect(instance.id, $event)"
       @resize="
         motion.cancelLayout(instance.id);
         windows.setRect(instance.id, $event);
@@ -1343,3 +1379,30 @@ defineExpose({
     />
   </div>
 </template>
+
+<style scoped>
+.window-maximize-preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 14px;
+  border: 2px solid rgb(255 255 255 / 88%);
+  background: rgb(255 255 255 / 15%);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 12%),
+    0 0 0 1px rgb(0 0 0 / 16%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .window-maximize-preview {
+    animation: preview-expand 160ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @keyframes preview-expand {
+    from {
+      opacity: 0;
+      transform: scale(0.965);
+    }
+  }
+}
+</style>

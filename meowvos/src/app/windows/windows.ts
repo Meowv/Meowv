@@ -32,6 +32,8 @@ export interface WindowInstance extends WindowViewSource {
   flush?: boolean;
   /** 退出全屏时恢复的几何。 */
   restored: WindowRect | null;
+  /** 贴顶最大化前的浮窗位置，独立于全屏和双击缩放。 */
+  maximizedFrom?: WindowRect;
   zoomRestored?: WindowRect;
   z: number;
 }
@@ -85,7 +87,7 @@ export const useWindowsStore = defineStore('windows', () => {
   function setDockInset(inset: number): void {
     dockInset.value = inset;
     for (const instance of instances.value) {
-      if (instance.placement.aboveDock && !instance.fullscreen) {
+      if (instance.placement.aboveDock && !instance.fullscreen && !instance.maximizedFrom) {
         instance.rect = instance.placement.compact
           ? initialRect(instance.placement)
           : fitRect(instance.placement, instance.rect);
@@ -117,10 +119,18 @@ export const useWindowsStore = defineStore('windows', () => {
     return instance.flush || instance.stageKey === WALLPAPER_APP.id ? viewport.value : workArea();
   }
 
+  function maximizedRect(): WindowRect {
+    const { width, height, top = 0 } = workArea();
+    const gap = Math.min(8, Math.floor((width - 1) / 2), Math.floor((height - 1) / 2));
+    const above = Math.floor(gap / 2);
+    return { x: gap, y: top + above, width: width - gap * 2, height: height - above - gap };
+  }
+
   function fitWindows(): void {
     for (const instance of instances.value) {
       if (instance.fullscreen)
         instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect;
+      else if (instance.maximizedFrom) instance.rect = maximizedRect();
       else if (instance.placement.compact) instance.rect = initialRect(instance.placement);
       else instance.rect = fitRect(instance.placement, instance.rect);
     }
@@ -207,9 +217,22 @@ export const useWindowsStore = defineStore('windows', () => {
     instance.minimized = true;
   }
 
+  function setMaximized(id: string, origin?: WindowRect): void {
+    const instance = get(id);
+    if (!instance || instance.minimized || instance.fullscreen || instance.placement.compact)
+      return;
+    if (origin) {
+      instance.maximizedFrom = origin;
+      instance.rect = maximizedRect();
+    } else if (instance.maximizedFrom) {
+      instance.rect = fitRect(instance.placement, instance.maximizedFrom);
+      instance.maximizedFrom = undefined;
+    }
+  }
+
   function setRect(id: string, rect: WindowRect): void {
     const instance = get(id);
-    if (!instance || instance.minimized || instance.fullscreen) return;
+    if (!instance || instance.minimized || instance.fullscreen || instance.maximizedFrom) return;
     instance.rect = fitRect(instance.placement, rect);
   }
 
@@ -219,6 +242,7 @@ export const useWindowsStore = defineStore('windows', () => {
     if (fullscreen === instance.fullscreen) return;
 
     if (fullscreen) {
+      if (instance.maximizedFrom) setMaximized(id);
       const { rect, restored } = computeFullscreen(instance.rect, fullscreenViewport(instance));
       instance.restored = restored;
       instance.rect = rect;
@@ -243,6 +267,7 @@ export const useWindowsStore = defineStore('windows', () => {
     const instance = get(id);
     if (!instance || instance.placement.compact) return;
     if (instance.fullscreen) setFullscreen(id, false);
+    if (instance.maximizedFrom) return setMaximized(id);
     const previous = instance.zoomRestored;
     instance.zoomRestored = previous ? undefined : instance.rect;
     setRect(id, previous ?? initialRect(instance.placement));
@@ -277,6 +302,7 @@ export const useWindowsStore = defineStore('windows', () => {
     activate,
     minimize,
     setRect,
+    setMaximized,
     setFullscreen,
     setFlushFullscreen,
     toggleZoom,

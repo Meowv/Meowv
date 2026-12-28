@@ -42,6 +42,7 @@ const props = defineProps<{
   desktopApp?: boolean;
   rect: WindowRect;
   fullscreen: boolean;
+  maximizedFrom?: WindowRect;
   flushFullscreen?: boolean;
   z: number;
   viewport: Viewport;
@@ -68,6 +69,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (event: 'move', rect: WindowRect): void;
+  (event: 'maximize', origin: WindowRect): void;
+  (event: 'drag-start'): void;
+  (event: 'maximize-preview', shown: boolean): void;
   (event: 'resize', rect: WindowRect): void;
   (event: 'close'): void;
   (event: 'minimize'): void;
@@ -101,7 +105,8 @@ function runTitleCommand(id: string) {
   if (props.windowId) registry?.open(props.windowId)?.run(id, 'title');
 }
 
-const contentSized = computed(() => props.contentSized && !props.fullscreen);
+const filled = computed(() => props.fullscreen || !!props.maximizedFrom);
+const contentSized = computed(() => props.contentSized && !filled.value);
 const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle);
 const fillsEntireScreen = computed(
   () => props.flushFullscreen && props.fullscreen && !props.stageStyle,
@@ -158,6 +163,25 @@ let resize: {
   capture?: HTMLElement;
 } | null = null;
 
+function overMenuBar(event: PointerEvent): boolean {
+  const { top = 0, width } = props.viewport;
+  return (
+    !!props.maximizable &&
+    props.resizable !== false &&
+    event.clientY >= 0 &&
+    event.clientY <= top &&
+    event.clientX >= 0 &&
+    event.clientX < width
+  );
+}
+
+let previewing = false;
+function previewMaximize(shown: boolean): void {
+  if (shown === previewing) return;
+  previewing = shown;
+  emit('maximize-preview', shown);
+}
+
 // 与其他弹框共用标题栏拖拽：全屏或窄屏时禁用，缩放期间也不允许拖动。
 const {
   isDragging,
@@ -165,9 +189,22 @@ const {
   stop: stopDrag,
 } = usePopupDrag({
   handle: headerRef,
-  getRect: () => ({ ...props.rect }),
+  getRect: (event) => {
+    const restored = props.maximizedFrom;
+    if (!restored) return props.rect;
+    // 还原后指针仍抓在标题栏的相同比例位置。
+    const width = Math.min(restored.width, props.viewport.width);
+    const x = event.clientX - ((event.clientX - props.rect.x) * width) / props.rect.width;
+    return { ...restored, x, y: props.rect.y, width };
+  },
+  onDragStart: () => emit('drag-start'),
+  onDragMove: (event) => previewMaximize(overMenuBar(event)),
+  onDrop: (event, origin) => {
+    if (overMenuBar(event)) emit('maximize', origin);
+  },
   setRect: (rect) => emit('move', rect),
   onDragEnd: () => {
+    previewMaximize(false);
     lastHeaderDrag = performance.now();
   },
   viewport: computed(() => props.viewport),
@@ -199,7 +236,7 @@ function beginResize(event: PointerEvent, handle: ResizeHandle): void {
   if (
     props.minimized ||
     props.stageStyle ||
-    props.fullscreen ||
+    filled.value ||
     props.resizable === false ||
     isDragging.value ||
     resize
@@ -339,7 +376,7 @@ onBeforeUnmount(() => {
         <div
           class="desktop-app-traffic hidden items-center md:flex"
           :class="
-            !fullscreen && resizable !== false && !stageStyle
+            !filled && resizable !== false && !stageStyle
               ? '[--window-light-hit-offset:5px]'
               : undefined
           "
@@ -466,7 +503,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 缩放手柄 -->
-    <template v-if="!fullscreen && resizable !== false && !stageStyle">
+    <template v-if="!filled && resizable !== false && !stageStyle">
       <span
         v-for="entry in HANDLES"
         :key="entry.handle"
