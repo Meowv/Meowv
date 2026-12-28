@@ -165,7 +165,12 @@ watch(
           </button>
         </div>
       </div>
-      <textarea v-model="d.text" placeholder="输入中文，结果实时转换…" spellcheck="false" />
+      <textarea
+        aria-label="简繁转换原文"
+        v-model="d.text"
+        placeholder="输入中文，结果实时转换…"
+        spellcheck="false"
+      />
       <small class="hint">{{ sourceChars }} 字</small>
     </section>
     <template #right

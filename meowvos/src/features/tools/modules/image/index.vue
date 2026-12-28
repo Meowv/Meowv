@@ -1306,6 +1306,7 @@ useFileCommands(
             <input
               v-model="edit.mark"
               class="full-input"
+              aria-label="图片水印文字"
               placeholder="水印文字（可与 Logo 同时使用）"
             />
             <div class="param-line">

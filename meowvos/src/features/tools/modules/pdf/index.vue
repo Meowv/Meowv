@@ -1203,7 +1203,12 @@ onBeforeUnmount(() => {
           <MarkImage v-model="logo" />
           <label class="field-label"
             >文字水印
-            <input v-model="mark" class="full-w" placeholder="输入文字水印（可与 Logo 同时使用）" />
+            <input
+              aria-label="PDF 水印文字"
+              v-model="mark"
+              class="full-w"
+              placeholder="输入文字水印（可与 Logo 同时使用）"
+            />
           </label>
           <div class="field-row">
             <label

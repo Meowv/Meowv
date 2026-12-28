@@ -244,7 +244,12 @@ watch(
           </button>
         </div>
       </div>
-      <textarea v-model="d.text" placeholder="输入要转换的文本…" spellcheck="false" />
+      <textarea
+        aria-label="转换输入"
+        v-model="d.text"
+        placeholder="输入要转换的文本…"
+        spellcheck="false"
+      />
       <small class="hint">{{ stats(d.text) }}</small>
     </section>
 
@@ -274,7 +279,12 @@ watch(
             </button>
           </div>
         </div>
-        <textarea readonly :value="transformation.value" placeholder="转换结果实时显示" />
+        <textarea
+          aria-label="转换结果"
+          readonly
+          :value="transformation.value"
+          placeholder="转换结果实时显示"
+        />
         <small class="hint">{{ stats(transformation.value) }}</small>
       </section></template
     ></ToolSplitView

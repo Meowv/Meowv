@@ -253,7 +253,11 @@ async function copyImage() {
           <span>二维码内容</span>
           <small class="hint">{{ Array.from(d.text).length }} 字</small>
         </div>
-        <textarea v-model="d.text" placeholder="输入文本、链接或任意内容，自动实时生成…" />
+        <textarea
+          aria-label="二维码内容"
+          v-model="d.text"
+          placeholder="输入文本、链接或任意内容，自动实时生成…"
+        />
         <div class="qr-options">
           <label>
             纠错级别
@@ -357,6 +361,7 @@ async function copyImage() {
         </div>
         <textarea
           readonly
+          aria-label="二维码识别结果"
           :value="d.scanResult"
           placeholder="识别到的内容显示在这里，不会覆盖其他草稿"
         />
