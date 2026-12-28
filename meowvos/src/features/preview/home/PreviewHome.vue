@@ -326,7 +326,7 @@ input {
   justify-content: center;
   width: 32px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
 }
 .modes button[aria-pressed='true'] {
@@ -402,7 +402,7 @@ time {
   width: 28px;
   height: 28px;
   margin-inline-end: 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
   opacity: 0;
 }

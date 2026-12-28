@@ -35,7 +35,7 @@
 .toolbox .tools-nav-item {
   font-size: var(--text-control-size);
   font-weight: 400;
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
 }
 .toolbox .tools-nav-item > svg {
@@ -526,7 +526,7 @@
 }
 :where(.toolbox .tools-workspace) :is(button, select) {
   min-height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   white-space: nowrap;
 }
 .toolbox :is(input, textarea, button, select, summary, [tabindex]):focus-visible {
@@ -534,7 +534,7 @@
   outline-offset: -2px;
 }
 .toolbox .tool-card {
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--surface) 76%, var(--meowv-os-tile));
 }
 .tools-list {
@@ -561,7 +561,7 @@
 .tools-list .move-fav {
   padding: 6px 9px;
   background: var(--field);
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
 }
 .tools-shortcuts button:hover,
 .tools-list button:hover {

@@ -56,7 +56,7 @@ div {
 }
 button {
   background: var(--meowv-os-hover);
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   padding: 6px 12px;
 }
 button:last-child {

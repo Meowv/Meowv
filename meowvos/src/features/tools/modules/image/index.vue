@@ -1708,7 +1708,7 @@ useFileCommands(
   width: 138px;
   padding: 4px;
   border: 1px solid var(--meowv-os-divider);
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   background: var(--field);
 }
 .thumb-card.active {
@@ -1845,7 +1845,7 @@ useFileCommands(
   max-width: 45%;
   max-height: 100%;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   background: #ffffffcc;
   box-shadow: 0 2px 12px #0002;
 }
@@ -1958,7 +1958,7 @@ video {
     width: min(100%, 300px);
     background: var(--surface);
     box-shadow: var(--panel-shadow);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
   }
 }
 </style>

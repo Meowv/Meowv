@@ -1776,7 +1776,7 @@ onBeforeUnmount(() => {
     overflow: auto;
     z-index: 3;
     background: var(--surface);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     box-shadow: var(--panel-shadow);
   }
   .params-card {
