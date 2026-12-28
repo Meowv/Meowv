@@ -272,12 +272,6 @@ function toggle() {
   font-size: clamp(11px, calc(6.9cqh + var(--ui-text-step)), 16px);
   font-weight: var(--font-weight-regular);
 }
-.media-widget-text:focus-visible {
-  background: var(--meowv-os-focus);
-}
-.media-widget-art:focus-visible {
-  scale: 0.92;
-}
 .media-widget-progress,
 .media-widget-wave {
   grid-area: signal;
