@@ -15,7 +15,9 @@ const softEdgeAlpha = 0.15;
 /** 提取值里每个纯白颜色的不透明度。 */
 function whiteAlphas(value: string): number[] {
   const alphas: number[] = [];
-  for (const match of value.matchAll(/rgba?\(\s*255[\s,_]+255[\s,_]+255(?:\s*[/,]\s*([\d.]+)(%?))?\s*\)/gi)) {
+  for (const match of value.matchAll(
+    /rgba?\(\s*255[\s,_]+255[\s,_]+255(?:\s*[/,]\s*([\d.]+)(%?))?\s*\)/gi,
+  )) {
     if (match[1] === undefined) alphas.push(1);
     else alphas.push(match[2] === '%' ? Number(match[1]) / 100 : Number(match[1]));
   }
@@ -24,8 +26,13 @@ function whiteAlphas(value: string): number[] {
     const rgb = hex.length <= 4 ? hex.slice(0, 3) : hex.slice(0, 6);
     const expanded = rgb.length === 3 ? [...rgb].map((part) => part + part).join('') : rgb;
     if (expanded.toLowerCase() !== 'ffffff') continue;
-    alphas.push(hex.length === 4 ? parseInt(hex[3]! + hex[3]!, 16) / 255
-      : hex.length === 8 ? parseInt(hex.slice(6), 16) / 255 : 1);
+    alphas.push(
+      hex.length === 4
+        ? parseInt(hex[3]! + hex[3]!, 16) / 255
+        : hex.length === 8
+          ? parseInt(hex.slice(6), 16) / 255
+          : 1,
+    );
   }
   return alphas;
 }
@@ -54,8 +61,10 @@ function splitLayers(value: string): string[] {
  */
 function violatesWhiteRule(property: string, value: string): boolean {
   if (property.toLowerCase() === 'box-shadow' || property === 'boxShadow') {
-    return splitLayers(value).some((layer) =>
-      !/^\s*inset\b/i.test(layer) && whiteAlphas(layer).some((alpha) => alpha > softEdgeAlpha));
+    return splitLayers(value).some(
+      (layer) =>
+        !/^\s*inset\b/i.test(layer) && whiteAlphas(layer).some((alpha) => alpha > softEdgeAlpha),
+    );
   }
   return whiteAlphas(value).some((alpha) => alpha > softEdgeAlpha);
 }
@@ -93,7 +102,8 @@ it('keeps white borders, outlines and shadow rings out of styles and inline decl
 it('keeps focus indicators fill-based without outlines, rings or borders', () => {
   const offenders: string[] = [];
   const focusRule = /:focus(?:-visible)?[^{}]*\{([^{}]*)\}/g;
-  const focusBorderUtility = /\b(?:focus|focus-visible):(?:outline(?!-none\b)|ring|border-\[)/g;
+  const focusBorderUtility =
+    /\b(?:focus|focus-visible|focus-within):(?:outline(?!-none\b)|ring|border-\[)/g;
 
   for (const [path, source] of Object.entries(sources)) {
     const cssBlocks = path.endsWith('.css')
@@ -108,10 +118,7 @@ it('keeps focus indicators fill-based without outlines, rings or borders', () =>
           if (name === 'outline' && !/^(?:none|inherit|initial|unset)\b/i.test(value)) {
             offenders.push(`${path} focus outline: ${value}`);
           }
-          if (
-            name === 'box-shadow' &&
-            !/^(?:none|inset|inherit|initial|unset)\b/i.test(value)
-          ) {
+          if (name === 'box-shadow' && !/^(?:none|inherit|initial|unset)\b/i.test(value)) {
             offenders.push(`${path} focus ring: ${value}`);
           }
           if (

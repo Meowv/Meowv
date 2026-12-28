@@ -269,7 +269,7 @@ defineExpose({ focusLine, findText });
   outline: none;
 }
 .code-area:focus-within {
-  border-color: var(--accent, var(--meowv-os-accent));
+  background-color: var(--meowv-os-hover);
 }
 .code-highlight :deep(.hljs-keyword),
 .code-highlight :deep(.hljs-literal) {

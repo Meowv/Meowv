@@ -174,7 +174,7 @@ onMounted(() => input.value?.focus());
 }
 
 .world-clock-picker-search:focus-within {
-  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
+  background-color: var(--meowv-os-focus);
 }
 
 .world-clock-picker-search input {

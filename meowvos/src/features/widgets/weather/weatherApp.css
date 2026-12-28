@@ -42,8 +42,7 @@
 }
 .weather-app button:focus-visible,
 .weather-hour-scroll:focus-visible {
-  outline: 2px solid var(--weather-accent-soft);
-  outline-offset: -2px;
+  background-color: var(--meowv-os-focus);
 }
 .weather-app-sidebar {
   position: absolute;

@@ -349,10 +349,7 @@ body.popup-dragging * {
 }
 
 .meowv-os-input:focus {
-  border-color: transparent;
   background: var(--meowv-os-focus);
-  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
-  outline: none;
 }
 
 .meowv-os-input[aria-invalid='true'] {
@@ -453,7 +450,6 @@ body.popup-dragging * {
 
 .meowv-os-primary-button:focus-visible:not(:disabled) {
   background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
-  box-shadow: inset 0 0 0 2px var(--meowv-os-accent-ink);
 }
 
 .meowv-os-secondary-button:focus-visible:not(:disabled) {

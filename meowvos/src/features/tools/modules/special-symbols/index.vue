@@ -331,7 +331,6 @@ onBeforeUnmount(() => {
 }
 .symbol-cell:hover,
 .symbol-cell:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
   background: var(--meowv-os-selected) !important;
 }
 .symbol-glyph {

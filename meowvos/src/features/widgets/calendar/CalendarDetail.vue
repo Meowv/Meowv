@@ -961,7 +961,6 @@ function handleDayMenu(id: string): void {
 }
 .month-day:focus-visible::before {
   background: var(--calendar-app-selected);
-  box-shadow: inset 0 0 0 1px var(--calendar-accent);
 }
 .month-day[aria-pressed='true']:not([aria-current='date']) .month-number {
   color: var(--calendar-accent);

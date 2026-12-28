@@ -200,7 +200,7 @@ button {
   user-select: none;
 }
 button:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  filter: brightness(1.15);
 }
 .count {
   top: 3cqh;

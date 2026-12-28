@@ -279,7 +279,7 @@ footer {
   box-shadow: 0 3px 14px rgb(0 0 0 / 5%);
 }
 footer:focus-within {
-  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
+  background-color: var(--meowv-os-hover);
 }
 .entry {
   display: flex;
@@ -420,15 +420,6 @@ small {
   box-shadow: inset 2px 0 var(--meowv-os-accent);
 }
 @media (forced-colors: active) {
-  footer:focus-within::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    forced-color-adjust: none;
-    box-shadow: inset 0 0 0 2px Highlight;
-  }
   .choices [aria-selected='true'] {
     forced-color-adjust: none;
     background: Highlight;

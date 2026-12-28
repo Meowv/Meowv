@@ -198,8 +198,9 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry]; action: [id
 }
 @media (forced-colors: active) {
   .meowv-os-menu-item:enabled:is(:hover, :focus-visible, [aria-expanded='true']) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 @media (pointer: coarse) {

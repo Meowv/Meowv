@@ -726,7 +726,7 @@ aside {
   padding: var(--space-2) var(--chat-gutter);
 }
 .feed:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--meowv-os-focus);
+  background-color: var(--meowv-os-hover);
 }
 .feed > .empty {
   height: 100%;
@@ -848,7 +848,6 @@ article.grouped > .avatar {
     forced-color-adjust: none;
     background: Canvas;
     color: CanvasText;
-    box-shadow: inset 0 0 0 2px Highlight;
   }
   .feed:focus-visible > * {
     forced-color-adjust: auto;
@@ -936,10 +935,7 @@ article.grouped > .avatar {
 }
 .latest:hover:not(:disabled),
 .latest:focus-visible:not(:disabled) {
-  background: var(--surface);
-  box-shadow:
-    inset 0 0 0 2px var(--meowv-os-focus),
-    var(--tile-shadow);
+  background: var(--meowv-os-raised);
 }
 .error button {
   min-width: var(--chat-target);

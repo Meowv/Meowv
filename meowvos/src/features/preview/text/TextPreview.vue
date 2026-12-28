@@ -372,8 +372,7 @@ mark {
   color: #222;
 }
 .plain-text:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
+  background-color: var(--meowv-os-hover);
 }
 .plain-text {
   line-height: 1.8;

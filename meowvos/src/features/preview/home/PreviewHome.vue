@@ -313,7 +313,6 @@ label {
 }
 label:focus-within {
   background: var(--meowv-os-selected);
-  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
 }
 input {
   background: none;
@@ -366,7 +365,6 @@ li .open {
 }
 li .open:focus-visible {
   background: var(--meowv-os-selected);
-  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
 }
 .label {
   display: flex;
@@ -493,7 +491,9 @@ li:focus-within .remove {
 @media (forced-colors: active) {
   label:focus-within,
   button:focus-visible {
-    outline: 2px solid Highlight;
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 </style>

@@ -134,7 +134,7 @@
   background: var(--meowv-os-hover);
 }
 .toolbox .tools-card:has(.tools-card-open:focus-visible) {
-  border-color: var(--meowv-os-accent);
+  background-color: var(--meowv-os-focus);
 }
 .toolbox .tools-card-open {
   display: flex;
@@ -529,10 +529,7 @@
   border-radius: var(--radius-control-compact);
   white-space: nowrap;
 }
-.toolbox :is(input, textarea, button, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
+
 .toolbox .tool-card {
   border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--surface) 76%, var(--meowv-os-tile));

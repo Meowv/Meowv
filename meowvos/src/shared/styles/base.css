@@ -42,9 +42,22 @@ a {
     border-color: transparent;
   }
 
+  /* 焦点通过填充或控件自身状态提示，编辑区保留输入光标。 */
+  :focus,
   :focus-visible {
-    outline: 2px solid var(--meowv-os-accent);
-    outline-offset: -2px;
+    outline: none !important;
+  }
+
+  :where(button, a, summary, select, [role='button']:not([data-lock-screen])):focus-visible {
+    background-color: var(--meowv-os-focus);
+  }
+
+  @media (forced-colors: active) {
+    :where(button, a, summary, select, [role='button']:not([data-lock-screen])):focus-visible {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+    }
   }
 }
 

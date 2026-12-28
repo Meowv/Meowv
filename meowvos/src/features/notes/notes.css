@@ -134,9 +134,7 @@
 .note-editor textarea::placeholder {
   color: var(--note-placeholder);
 }
-.note-editor textarea:focus-visible {
-  outline-offset: -4px;
-}
+
 .note-feedback {
   display: flex;
   align-items: center;
@@ -183,9 +181,7 @@
   )::-webkit-scrollbar-thumb {
   background: var(--meowv-os-scrollbar-thumb);
 }
-.note-paper-content [data-note-edit]:focus-visible {
-  outline-offset: -2px;
-}
+
 .note-paper-content--button {
   display: block;
   width: 100%;

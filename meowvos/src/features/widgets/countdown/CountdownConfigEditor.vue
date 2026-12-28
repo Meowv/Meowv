@@ -452,10 +452,12 @@ button:hover {
   cursor: pointer;
 }
 .palette [aria-pressed='true'],
-.palette .selected,
-.palette label:focus-within {
+.palette .selected {
   outline: 2px solid var(--meowv-os-accent);
   outline-offset: 2px;
+}
+.palette label:focus-within {
+  scale: 1.1;
 }
 .palette label {
   background: conic-gradient(#ff7889, #ffdd71, #60deb7, #729aff, #ea8df1, #ff7889);

@@ -384,7 +384,7 @@ onBeforeUnmount(cancel);
   border-radius: var(--desktop-control-radius);
 }
 .weather-picker--app .weather-picker-input:focus-within {
-  box-shadow: inset 0 0 0 2px var(--weather-accent-soft);
+  background-color: var(--meowv-os-focus);
 }
 .weather-picker--app .weather-picker-input input {
   align-self: stretch;

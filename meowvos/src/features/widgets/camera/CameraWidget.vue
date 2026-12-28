@@ -390,7 +390,7 @@ button:hover {
   background: var(--meowv-os-hover);
 }
 button:focus-visible {
-  outline: 2px solid currentColor;
+  filter: brightness(1.15);
 }
 .toggle {
   position: relative;
@@ -487,9 +487,6 @@ small {
   border-radius: 0;
   background: transparent;
   cursor: pointer;
-}
-.open-video:focus-visible {
-  outline-offset: -3px;
 }
 </style>
 <style scoped src="../runtime/widgetSound.css"></style>

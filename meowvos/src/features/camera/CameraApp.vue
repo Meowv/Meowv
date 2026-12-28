@@ -1550,7 +1550,6 @@ main {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
-    box-shadow: inset 0 0 0 2px HighlightText;
   }
 }
 @media (pointer: coarse) {
