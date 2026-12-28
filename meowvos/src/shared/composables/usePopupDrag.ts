@@ -127,7 +127,6 @@ export function usePopupDrag(options: PopupDragOptions) {
     window.removeEventListener('pointerup', onPointerUp)
     window.removeEventListener('pointercancel', stop)
     window.removeEventListener('blur', stop)
-    document.removeEventListener('click', suppressClick, true)
   }
 
   function suppressClick(event: MouseEvent): void {

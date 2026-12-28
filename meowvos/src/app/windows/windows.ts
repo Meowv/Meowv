@@ -76,6 +76,12 @@ export const useWindowsStore = defineStore('windows', () => {
     return workArea(placement.aboveDock ? dockInset.value : 0);
   }
 
+  function movementViewport(placement: WindowPlacement): Viewport {
+    if (placement.compact || viewport.value.width < 640) return placementViewport(placement);
+    // 普通标题栏最高 56px，桌面应用为 48px。上下移动只避让菜单栏。
+    return { ...workArea(), keepVisibleHeight: 56 };
+  }
+
   function setDockInset(inset: number): void {
     dockInset.value = inset;
     for (const instance of instances.value) {
@@ -95,13 +101,16 @@ export const useWindowsStore = defineStore('windows', () => {
 
   function fitRect(placement: WindowPlacement, rect: WindowRect): WindowRect {
     if (placement.compact) return rect;
-    return clampWindowRect(rect, placementViewport(placement), placement.minimum);
+    return clampWindowRect(rect, movementViewport(placement), placement.minimum);
   }
 
   function initialRect(placement: WindowPlacement): WindowRect {
     const { top = 0, width, height } = placementViewport(placement);
     const rect = placement.initialRect({ width, height });
-    return fitRect(placement, { ...rect, y: rect.y + top });
+    const initial = { ...rect, y: rect.y + top };
+    return placement.compact
+      ? initial
+      : clampWindowRect(initial, { top, width, height }, placement.minimum);
   }
 
   function fullscreenViewport(instance: WindowInstance): Viewport {
@@ -259,6 +268,7 @@ export const useWindowsStore = defineStore('windows', () => {
     get,
     setViewport,
     placementViewport,
+    movementViewport,
     setDockInset,
     setMenuBarInset,
     open,

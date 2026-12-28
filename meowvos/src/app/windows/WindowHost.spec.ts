@@ -529,6 +529,60 @@ it('checks beforeClose before exit animation and preserves a cancelled window', 
   }
 });
 
+it('allows dragging past the Dock while keeping the title bar reachable', async () => {
+  vi.stubGlobal('innerWidth', 1300);
+  vi.stubGlobal('innerHeight', 800);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.matches('[data-window-dock]') ? new DOMRect(0, 742, 1300, 46) : new DOMRect();
+  });
+  const wrapper = mount(WindowHost, {
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      menuBarInset: 28,
+      dockPins: [{ key: SETTINGS_APP_ID, title: '设置', icon: 'settings' }],
+      resolveWindow: () => ({ title: 'Example', component: content }),
+    },
+  });
+  const windows = useWindowsStore();
+  try {
+    await nextTick();
+    const rect = { x: 150, y: 500, width: 1000, height: 680 };
+    wrapper.vm.openWindow(
+      'example',
+      'Example',
+      { aboveDock: true, initialRect: () => rect },
+      undefined,
+      { modal: false },
+    );
+    await nextTick();
+    const hidden = () => wrapper.get('[data-dock-tray]').classes().includes('is-hidden');
+    expect(hidden()).toBe(false);
+    windows.setRect('example', rect);
+    await nextTick();
+    expect(windows.get('example')?.rect).toEqual(rect);
+    await wrapper.setProps({ suspended: true });
+    await wrapper.setProps({ suspended: false });
+    expect(hidden()).toBe(true);
+    windows.setRect('example', { ...rect, y: 1200 });
+    expect(windows.get('example')?.rect.y).toBe(744);
+    windows.setRect('example', { ...rect, x: 48, width: 420 });
+    await nextTick();
+    expect(hidden()).toBe(false);
+    windows.setRect('example', { ...rect, y: -100 });
+    expect(windows.get('example')?.rect.y).toBe(28);
+    windows.setRect('example', rect);
+    await nextTick();
+    windows.minimize('example');
+    await nextTick();
+    expect(hidden()).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('maximizes flush fullscreen to the viewport and auto-hides the Dock until restored', async () => {
   const id = 'fullscreen-example';
   const preferences = { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off' as const };

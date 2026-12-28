@@ -13,6 +13,8 @@ export const VIEWPORT_MARGIN = 48;
 
 export interface Viewport {
   top?: number;
+  /** 拖动时仅要求顶部这段高度可见，允许窗口下方移出屏幕。 */
+  keepVisibleHeight?: number;
   width: number;
   height: number;
 }
@@ -72,9 +74,14 @@ export function clampWindowRect(
     viewport.height,
     minimum?.height ?? WINDOW_MIN_HEIGHT,
   );
+  const visible = viewport.keepVisibleHeight;
+  const y =
+    visible === undefined
+      ? vertical.offset + top
+      : Math.max(top, Math.min(rect.y, top + viewport.height - Math.min(vertical.length, visible)));
   return {
     x: horizontal.offset,
-    y: vertical.offset + top,
+    y,
     width: horizontal.length,
     height: vertical.length,
   };

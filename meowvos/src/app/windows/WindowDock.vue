@@ -81,7 +81,7 @@ const effectiveSize = computed(() => {
   return widestFit || minimum;
 });
 const metrics = computed(() => dockMetrics(effectiveSize.value));
-defineExpose({ inset: computed(() => metrics.value.inset), motionTarget });
+
 const trackOrder = computed(() =>
   JSON.stringify(props.entries.map(({ key, pinned }) => [key, !!pinned])),
 );
@@ -124,6 +124,21 @@ const baseGeometry = computed(() => {
   const width = centers.length ? position - gap + padding : 0;
   return { width, centers: centers.map((center) => center - width / 2) };
 });
+// 使用未放大、未平移的托盘范围，避免隐藏动画改变碰撞结果。
+const trayBottom = ref(0);
+function measureTrayBottom(): void {
+  trayBottom.value = tray.value?.parentElement?.getBoundingClientRect().bottom ?? 0;
+}
+// 锁屏期间宿主为 display:none，解锁后重新读取底边。
+watch(() => props.disabled, measureTrayBottom, { flush: 'post' });
+const bounds = computed(() => {
+  const width = Math.min(baseGeometry.value.width, available.value);
+  const height = metrics.value.button + metrics.value.padding * 2;
+  const left = ((props.viewportWidth ?? 1280) - width) / 2;
+  return { left, right: left + width, top: trayBottom.value - height, bottom: trayBottom.value };
+});
+defineExpose({ inset: computed(() => metrics.value.inset), bounds, motionTarget });
+
 const overflow = computed(() => baseGeometry.value.width > available.value);
 function motionTarget(key: string, restoring: boolean): DOMRect | undefined {
   const nav = tray.value?.parentElement?.getBoundingClientRect();
@@ -434,6 +449,8 @@ function syncHoverPreference(): void {
 }
 
 onMounted(() => {
+  measureTrayBottom();
+  window.addEventListener('resize', measureTrayBottom);
   hoverPreference = window.matchMedia?.(
     '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
   );
@@ -447,6 +464,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', measureTrayBottom);
   hoverPreference?.removeEventListener?.('change', syncHoverPreference);
   reducePreference?.removeEventListener?.('change', clearMotion);
   window.removeEventListener('pointermove', followRevealEdge, true);

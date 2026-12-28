@@ -1144,9 +1144,20 @@ const trueFullscreenWindowId = computed(() => {
     : undefined;
 });
 const trueFullscreen = computed(() => !!trueFullscreenWindowId.value);
-// 贴边全屏时应用铺满整屏，Dock 临时自动隐藏，贴近底部边缘仍可唤出。
+// 临时隐藏不改变布局预留量，避免窗口和 Dock 相互推挤。
+const dockCovered = computed(() => {
+  const bounds = dockRef.value?.bounds;
+  if (!bounds || !bounds.bottom || dock.value.dockAutoHide) return false;
+  return foregroundWindows.value.some(({ instance, presentation }) => {
+    if (presentation || instance.fullscreen || instance.placement.compact) return false;
+    const { x, y, width, height } = instance.rect;
+    return (
+      x < bounds.right && x + width > bounds.left && y < bounds.bottom && y + height > bounds.top
+    );
+  });
+});
 const dockPreferences = computed(() =>
-  trueFullscreen.value ? { ...dock.value, dockAutoHide: true } : dock.value,
+  trueFullscreen.value || dockCovered.value ? { ...dock.value, dockAutoHide: true } : dock.value,
 );
 
 defineExpose({
@@ -1234,7 +1245,7 @@ defineExpose({
           : undefined
       "
       :z="z"
-      :viewport="windows.placementViewport(instance.placement)"
+      :viewport="windows.movementViewport(instance.placement)"
       @move="
         motion.cancelLayout(instance.id);
         windows.setRect(instance.id, $event);

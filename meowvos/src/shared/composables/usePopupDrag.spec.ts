@@ -52,6 +52,10 @@ it('超过阈值后按增量移动并约束在视口内', async () => {
 
   window.dispatchEvent(pointer('pointerup', 2000, 2000))
   expect(document.body.classList.contains('popup-dragging')).toBe(false)
+  // 指针在标题栏外松开时，合成的 click 不能触发桌面最小化。
+  const click = () => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  expect(click()).toBe(false)
+  expect(click()).toBe(true)
   wrapper.unmount()
 })
 
