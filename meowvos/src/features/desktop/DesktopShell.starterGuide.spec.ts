@@ -301,14 +301,14 @@ it('keeps search results while reading and resets only guide progress after conf
     frame.get<HTMLInputElement>('[data-window-header] input[type=search]'),
   );
   await input.setValue('PDF');
-  expect(frame.findAll('.tile')).toHaveLength(2);
+  expect(frame.findAll('.tile')).toHaveLength(3);
   await frame.get('.tile').trigger('click');
   await click('标为已读');
   await click('下一章');
   expect(frame.get('h2').text()).toBe('实用工具');
   await click('返回搜索结果');
   expect(input.element.value).toBe('PDF');
-  expect(frame.findAll('.tile')).toHaveLength(2);
+  expect(frame.findAll('.tile')).toHaveLength(3);
   await click('探索设置');
   expect(input.element.value).toBe('');
   await frame.get('[role=switch]').trigger('click');
@@ -373,4 +373,24 @@ it('shows responsive welcome shortcuts and lets visitors add widgets directly', 
   await flushPromises();
   expect(desktop.find(guide).exists()).toBe(false);
   expect(await scope.get(guideKey)).toBe('dismissed');
+});
+
+it('finds shortcuts by key, filters by scene and opens the relevant app', async () => {
+  const { frame, windows } = await openExplorer();
+  const search = await vi.waitFor(() =>
+    frame.get<HTMLInputElement>('[data-window-header] input[type=search]'),
+  );
+  await search.setValue('⌘ + K');
+  await frame.get('.tile').trigger('click');
+  expect(frame.findAll('.tip')).toHaveLength(1);
+  expect(frame.get('.tip').text()).toContain('查找工具');
+  await frame.get('.filters button').trigger('click');
+  expect(frame.findAll('.shortcuts article')).toHaveLength(8);
+  expect(frame.findAll('.tip').length).toBeGreaterThan(20);
+  const preview = frame.findAll('.filters button').find((button) => button.text() === '预览')!;
+  await preview.trigger('click');
+  expect(frame.findAll('.shortcuts article')).toHaveLength(1);
+  expect(frame.get('.shortcuts article').text()).toContain('单页模式');
+  await frame.get('.shortcuts header button').trigger('click');
+  expect(windows.isOpen('preview')).toBe(true);
 });

@@ -274,3 +274,17 @@ li b {
     width: 60px;
   }
 }
+.keyboard {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 12px;
+  color: var(--meowv-os-accent-ink);
+  background: var(--accent);
+}
+.chapter-title .keyboard {
+  width: 58px;
+  border-radius: 16px;
+}

@@ -10,7 +10,8 @@ import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { showToast } from '@/shared/composables/useToast';
 import { computed, inject, ref, watch, nextTick } from 'vue';
 import type { Translate } from '@/i18n';
-import { chapters } from '@/i18n/guideChapters';
+import ShortcutGuide from './ShortcutGuide.vue';
+import { chapters, shortcutGroups } from '@/i18n/guideChapters';
 import { launcherApps } from '@/app/registry';
 import { APP_REGISTRY } from '@/domain/systemApps';
 import AppIcon from '@/shared/icons/AppIcon.vue';
@@ -52,8 +53,31 @@ watch(
 const available = chapters.filter(
   (row) => row[2] === 'apps' || apps.some((a) => a.windowId === row[2]),
 );
+const shortcuts = shortcutGroups.filter(
+  ([id]) => id === 'desktop' || id === 'apps' || apps.some((a) => a.windowId === id),
+);
+function normalize(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/ctrl\s*\/\s*⌘|⌘|cmd/g, 'ctrl')
+    .replace(/\s/g, '');
+}
+const matches = computed(() => {
+  const term = normalize(query.value);
+  return shortcuts
+    .map(([id, label, items]) => ({
+      id,
+      label,
+      items: items.filter((row) => normalize(label + ' ' + row.join(' ')).includes(term)),
+    }))
+    .filter((group) => group.items.length);
+});
 const results = computed(() =>
-  available.filter((row) => row.join(' ').toLowerCase().includes(query.value.trim().toLowerCase())),
+  available.filter(
+    (row) =>
+      normalize(row.join(' ')).includes(normalize(query.value)) ||
+      (row[0] === 'tips' && matches.value.length),
+  ),
 );
 const detail = computed(() => chapters.find((row) => row[0] === selected.value));
 const links: Record<string, string[]> = {
@@ -88,7 +112,7 @@ const groups = [
 const index = computed(() => available.findIndex(([id]) => id === selected.value));
 const last = computed(() => available.find(([id]) => id === state.value.chapter));
 const actions = computed(() =>
-  detail.value
+  detail.value && selected.value !== 'tips'
     ? [detail.value[2], ...(links[selected.value] ?? [])].filter(
         (id) => id === 'apps' || apps.some((a) => a.windowId === id),
       )
@@ -244,14 +268,29 @@ function markRead() {
             </button>
             <template v-if="detail">
               <div class="chapter-title">
-                <AppIcon :name="app(detail[2]).icon" :size="58" />
+                <div v-if="selected === 'tips'" class="keyboard">
+                  <UiIcon name="keyboard" :size="32" />
+                </div>
+                <AppIcon v-else :name="app(detail[2]).icon" :size="58" />
                 <div>
                   <small>{{ index + 1 }} / {{ available.length }}</small>
                   <h2>{{ detail[1] }}</h2>
                 </div>
               </div>
               <WidgetDemo v-if="selected === 'widgets'" :t="t" />
-              <ol>
+              <ShortcutGuide
+                v-if="selected === 'tips'"
+                :t="t"
+                :groups="
+                  matches.length
+                    ? matches
+                    : shortcuts.map(([id, label, items]) => ({ id, label, items }))
+                "
+                :filtered="!!query && !!matches.length"
+                @open="tour.open"
+                @show-all="navigate('tips')"
+              />
+              <ol v-else>
                 <li v-for="(line, i) in detail.slice(3)" :key="line">
                   <b>{{ i + 1 }}</b>{{ line }}
                 </li>
@@ -375,7 +414,10 @@ function markRead() {
                   class="tile"
                   @click="select(id)"
                 >
-                  <AppIcon :name="app(target).icon" :size="44" /><strong>{{ label }}</strong>
+                  <span v-if="id === 'tips'" class="keyboard"
+                    ><UiIcon name="keyboard" :size="26"
+                  /></span>
+                  <AppIcon v-else :name="app(target).icon" :size="44" /><strong>{{ label }}</strong>
                   <span v-if="state.read.includes(id)" class="check"
                     ><UiIcon name="confirm" :size="15" />{{ t('guide.readDone') }}</span
                   ><UiIcon v-else class="check" name="chevron-right" :size="16" />

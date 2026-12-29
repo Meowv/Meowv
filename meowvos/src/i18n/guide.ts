@@ -23,6 +23,11 @@ export const guide = {
   'guide.backResults': '返回搜索结果',
   'guide.results': '搜索结果 · {n} 章',
   'guide.undo': '撤销',
+  'guide.shortcutHint':
+    '先让焦点落在对应应用内。组合键中的 Ctrl / ⌘ 表示 Windows 用 Ctrl，Mac 用 ⌘。',
+  'guide.allTips': '全部',
+  'guide.tipCount': '{n} 条技巧',
+  'guide.tryApp': '打开{app}',
   'guide.title': '探索',
   'guide.welcome': '欢迎使用 MeowvOS',
   'guide.subtitle': '你的浏览器，你的桌面，无限可能。',
