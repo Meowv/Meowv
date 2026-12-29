@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | MeowvOS | [项目清单](meowvos/package.json)指定的 Node.js 与 pnpm | `http://localhost:4000` | [README](meowvos/README.md) |
 | Blog | Node.js、Yarn | `http://localhost:4001/blog/`（根脚本） | [README](blog/README.md) |
+| Zitie | Node.js、pnpm | `http://localhost:4002/zitie/` | [README](zitie/README.md) |
 | API | [.NET 10 SDK](api/global.json) | `http://localhost:5000` | [README](api/README.md) |
 | LiveWall | macOS 26+、Swift 6、Xcode Command Line Tools | 菜单栏应用 | [README](livewall/README.md) |
 | Wallpapers | Python 3.12+ | CLI | [README](wallpapers/README.md) |
@@ -26,21 +27,23 @@ cd Meowv
 ```bash
 ./run.sh meowvos
 ./run.sh blog
+./run.sh zitie
 ./run.sh api
 ./run.sh livewall
 ./run.sh meowvos api
 ./run.sh w stats
 ```
 
-`run.sh` 和 `build.sh` 无参数或单独传入 `all` 时按 `meowvos`、`blog`、`api`、`livewall` 顺序处理；支持多个项目并去重。别名为 `m`、`b`、`a`、`lw`、`w`。`wallpapers` 单独执行，不包含在默认项目组内。
+`run.sh` 和 `build.sh` 无参数或单独传入 `all` 时按 `meowvos`、`blog`、`zitie`、`api`、`livewall` 顺序处理；支持多个项目并去重。别名为 `m`、`b`、`z`、`a`、`lw`、`w`。`wallpapers` 单独执行，不包含在默认项目组内。
 
-`run.sh` 不安装依赖；对 `meowvos`、`blog`、`api` 会终止对应端口上的现有监听进程，LiveWall 无端口。多项目通过 Ctrl+C 停止本次启动的进程。LiveWall 会接管桌面壁纸层。`./run.sh w` 默认执行 `crawl`，需要统计时明确指定 `stats`。完整参数以脚本 `--help` 为准。
+`run.sh` 不安装依赖；对 `meowvos`、`blog`、`api` 会终止对应端口上的现有监听进程，字帖端口被占用时会报错退出，LiveWall 无端口。多项目通过 Ctrl+C 停止本次启动的进程。LiveWall 会接管桌面壁纸层。`./run.sh w` 默认执行 `crawl`，需要统计时明确指定 `stats`。完整参数以脚本 `--help` 为准。
 
 ## 构建与产物
 
 ```bash
 ./build.sh meowvos
 ./build.sh blog
+./build.sh zitie
 ./build.sh api                       # 默认 win-x64
 ./build.sh api --rid linux-x64
 ./build.sh wallpapers               # 重建壁纸与 LiveWall 目录（含签名），同步到已有 build/
@@ -52,6 +55,7 @@ cd Meowv
 | --- | --- |
 | `build/meowv.com/` | MeowvOS 静态站点 |
 | `build/blog/` | Blog 静态站点（首页在 `/blog/`，其余叠加到站点根路径） |
+| `build/zitie/` | 字帖静态站点，独立部署到 [字帖目录](https://meowv.com/zitie/) |
 | `build/meowv.com/api/<RID>/` | API 发布目录 |
 | `build/livewall/LiveWall.app/` | 原生 App，不直接上传 |
 | `build/meowv.com/data/livewall/` | 加密内容目录；指定 `--with-dmg` 时包含安装包和更新清单 |
@@ -83,11 +87,12 @@ DEPLOY_PASSWORD=''
 ./deploy.sh meowvos
 ./deploy.sh blog --dry-run
 ./deploy.sh blog
+./deploy.sh zitie
 ```
 
-无参数或单独传 `all` 部署全部项目（`meowvos`、`blog`、`api`）；支持 `meowvos/m`、`blog/b`、`api/a`。`--build` 先执行 `build.sh` 构建所选项目。dry-run 会连接远端但不修改远端，也不停止服务。
+无参数或单独传 `all` 部署全部项目（`meowvos`、`blog`、`zitie`、`api`）；支持 `meowvos/m`、`blog/b`、`zitie/z`、`api/a`。`--build` 先执行 `build.sh` 构建所选项目。dry-run 会连接远端但不修改远端，也不停止服务。
 
-脚本将站点产物上传到 Windows 服务器的站点根目录（地址见 `.deploy.env`；Blog 文件叠加在根目录，部署状态分别记录）。执行前核实实际环境。
+脚本将站点产物上传到 Windows 服务器的站点根目录（地址见 `.deploy.env`；Blog 文件叠加在根目录，字帖仅上传到 `/zitie/`，部署状态分别记录）。执行前核实实际环境。
 
 静态站点上传按本地 SHA-256 与上次部署记录增量处理；成功上传后清理上次记录中已消失的文件。首次部署不删除远端文件，不清理记录之外的手动文件。静态部署时 `api/` 不参与上传、删除和状态记录。
 

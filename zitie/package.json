@@ -1,0 +1,26 @@
+{
+  "name": "zitie",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "pnpm typecheck && vite build"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "hanzi-writer-data": "2.0.1",
+    "pinyin-pro": "3.28.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.9",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "6.0.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.1.5"
+  }
+}
