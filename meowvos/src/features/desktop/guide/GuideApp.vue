@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import WidgetDemo from './WidgetDemo.vue';
-import { computed, inject, ref, watch } from 'vue';
+import { UiIcon } from '@/shared/icons';
+import type { UiIconName } from '@/shared/icons/types';
+import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
+import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
+import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
+import { showToast } from '@/shared/composables/useToast';
+import { computed, inject, ref, watch, nextTick } from 'vue';
 import type { Translate } from '@/i18n';
 import { chapters } from '@/i18n/guideChapters';
 import { launcherApps } from '@/app/registry';
 import { APP_REGISTRY } from '@/domain/systemApps';
 import AppIcon from '@/shared/icons/AppIcon.vue';
-import { guideKey, awards } from './useGuide';
+import { guideKey, awards, steps } from './useGuide';
 const { t } = defineProps<{ t: Translate }>();
 const tour = inject(guideKey)!;
 const { state, ready } = tour;
@@ -16,12 +24,23 @@ function acknowledge() {
   state.value.known = apps.map((a) => a.id);
 }
 const content = ref<HTMLElement>();
-const query = ref('');
+const { query, searching } = tour;
+const root = ref<HTMLElement>();
+const {
+  state: sidebar,
+  sidebarVisible,
+  drawerVisible,
+  sidebarId,
+  closeDrawer,
+} = useCollapsibleSidebar({ app: 'guide', root, menu: t, narrowWidth: 700 });
+const mobileSearch = ref<HTMLElement>();
+const confirming = ref(false);
 const selected = ref('');
 watch(
   [ready, tour.front],
   ([loaded, front]) => {
     if (!loaded) {
+      confirming.value = false;
       selected.value = '';
       query.value = '';
       return;
@@ -46,270 +65,332 @@ const links: Record<string, string[]> = {
 };
 const app = (id: string) => APP_REGISTRY.find((a) => a.windowId === id)!;
 const read = computed(() => available.filter(([id]) => state.value.read.includes(id)).length);
+type ChapterId = (typeof chapters)[number][0];
+const icons: Record<ChapterId, UiIconName> = {
+  desktop: 'desktop',
+  personal: 'palette',
+  widgets: 'layout-grid',
+  sound: 'music',
+  work: 'notebook',
+  files: 'files',
+  tools: 'wrench',
+  sites: 'globe',
+  chat: 'messages',
+  camera: 'camera',
+  sync: 'cloud-check',
+  tips: 'keyboard',
+};
+const groups = [
+  ['basic', 'desktop', 'personal', 'widgets'],
+  ['services', 'sound', 'work', 'files', 'tools', 'sites', 'chat', 'camera'],
+  ['advanced', 'sync', 'tips'],
+].map(([label, ...ids]) => ({ label, items: available.filter(([id]) => ids.includes(id)) }));
+const index = computed(() => available.findIndex(([id]) => id === selected.value));
+const last = computed(() => available.find(([id]) => id === state.value.chapter));
+const actions = computed(() =>
+  detail.value
+    ? [detail.value[2], ...(links[selected.value] ?? [])].filter(
+        (id) => id === 'apps' || apps.some((a) => a.windowId === id),
+      )
+    : [],
+);
+let listTop = 0;
 function select(id: string) {
+  if (!selected.value && id) listTop = content.value?.scrollTop ?? 0;
   selected.value = id;
-  content.value?.scrollTo?.(0, 0);
+  if (detail.value) state.value.chapter = id;
+  confirming.value = false;
+  closeDrawer();
+  void nextTick(() => {
+    if (content.value) content.value.scrollTop = id ? 0 : listTop;
+    root.value
+      ?.querySelector<HTMLElement>('aside [aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  });
+}
+function navigate(id: string) {
   query.value = '';
+  searching.value = false;
+  select(id);
+}
+watch(
+  query,
+  () => {
+    listTop = 0;
+    select('');
+  },
+  { flush: 'sync' },
+);
+watch([searching, () => sidebar.narrow], async ([open, narrow]) => {
+  if (!open || !narrow) return;
+  await nextTick();
+  mobileSearch.value?.querySelector('input')?.focus();
+});
+function keyboard(e: KeyboardEvent) {
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+  const buttons = Array.from(root.value?.querySelectorAll<HTMLButtonElement>('aside button') ?? []);
+  const i = buttons.indexOf(e.target as HTMLButtonElement);
+  if (i < 0) return;
+  e.preventDefault();
+  buttons[
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? buttons.length - 1
+        : (i + (e.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length
+  ]?.focus();
+}
+function reset() {
+  tour.reset();
+  confirming.value = false;
+  showToast(t('guide.resetDone'), { kind: 'success' });
+}
+function setTips(value: boolean) {
+  state.value.tipsChosen = true;
+  state.value.tips = value;
+}
+function markRead() {
+  if (detail.value && !state.value.read.includes(selected.value))
+    state.value.read.push(selected.value);
 }
 </script>
 <template>
-  <div class="guide" v-if="ready">
-    <aside>
-      <button :class="{ active: !selected }" @click="select('')">{{ t('guide.home') }}</button>
-      <button
-        v-for="[id, label, target] in available"
-        :key="id"
-        :class="{ active: selected === id }"
-        @click="select(id)"
+  <div
+    ref="root"
+    class="guide desktop-split"
+    :data-sidebar="sidebarVisible"
+    :data-narrow="sidebar.narrow ? '' : undefined"
+  >
+    <div v-if="ready" class="desktop-split-columns desktop-split-columns--collapsible">
+      <Transition name="sidebar-scrim"
+        ><button
+          v-if="drawerVisible"
+          class="desktop-sidebar-backdrop"
+          tabindex="-1"
+          :aria-label="t('common.hideSidebar')"
+          @click="closeDrawer"
+      /></Transition>
+      <aside
+        :id="sidebarId"
+        class="desktop-sidebar"
+        :data-sidebar-motion="sidebar.narrow ? 'drawer' : 'reveal'"
+        :inert="!sidebarVisible"
+        :aria-label="t('guide.title')"
+        @keydown="keyboard"
       >
-        <AppIcon :name="app(target).icon" :size="23" />{{ label }}
-        <span v-if="state.read.includes(id)">✓</span>
-      </button>
-      <button :class="{ active: selected === 'awards' }" @click="select('awards')">
-        {{ t('guide.awards') }}
-      </button>
-    </aside>
-    <section ref="content" class="desktop-app-scroll">
-      <header>
-        <button v-if="selected" @click="select('')">‹ {{ t('guide.home') }}</button>
-        <input
-          v-model="query"
-          type="search"
-          :aria-label="t('guide.search')"
-          :placeholder="t('guide.search')"
-          @input="selected = ''"
-        />
-      </header>
-      <template v-if="detail">
-        <div class="banner">
-          <AppIcon :name="app(detail[2]).icon" :size="68" />
-          <h2>{{ detail[1] }}</h2>
-        </div>
-        <WidgetDemo v-if="selected === 'widgets'" :t="t" />
-        <p v-for="(line, i) in detail.slice(3)" :key="line">
-          <b>{{ i + 1 }}</b>{{ line }}
-        </p>
-        <nav>
-          <button
-            v-for="id in [detail[2], ...(links[selected] ?? [])].filter(
-              (id) => id === 'apps' || apps.some((a) => a.windowId === id),
-            )"
-            :key="id"
-            class="action"
-            @click="tour.open(id)"
+        <nav class="desktop-nav desktop-app-scroll" v-reveal-scrollbar>
+          <DesktopSidebarItem :selected="!selected" @click="navigate('')"
+            ><UiIcon name="book-open" :size="18" />{{ t('guide.home') }}</DesktopSidebarItem
           >
-            {{ t(app(id).titleKey) }} ↗
-          </button>
-          <button v-if="selected === 'files'" @click="tour.sample">{{ t('guide.sample') }}</button>
-          <button v-if="selected === 'desktop' || selected === 'tips'" @click="tour.train">
-            {{ t('guide.practice') }}
-          </button>
-          <button v-if="!state.read.includes(selected)" @click="state.read.push(selected)">
-            {{ t('guide.read') }}
-          </button>
-          <span v-else>✓ {{ t('guide.readDone') }}</span>
+          <DesktopSidebarItem
+            @click="
+              closeDrawer();
+              tour.start(Math.max(0, state.resume));
+            "
+            ><UiIcon name="rocket" :size="18" />{{
+              t(state.resume >= 0 ? 'guide.continue' : 'guide.start')
+            }}</DesktopSidebarItem
+          >
+          <template v-for="group in groups" :key="group.label">
+            <h3>{{ t('guide.' + group.label) }}</h3>
+            <DesktopSidebarItem
+              v-for="[id, label] in group.items"
+              :key="id"
+              :selected="selected === id"
+              @click="navigate(id)"
+            >
+              <UiIcon :name="icons[id]" :size="18" />{{ label
+              }}<UiIcon
+                v-if="state.read.includes(id)"
+                class="check"
+                name="confirm"
+                :size="15"
+                :title="t('guide.readDone')"
+              />
+            </DesktopSidebarItem>
+          </template>
         </nav>
-      </template>
-      <template v-else-if="selected === 'awards'">
-        <h2>{{ t('guide.awards') }}</h2>
-        <div class="grid-list">
-          <div
-            v-for="id in awards"
-            :key="id"
-            class="tile"
-            :class="{ muted: !state.earned.includes(id) }"
-          >
-            <span>{{ state.earned.includes(id) ? '✓' : '○' }}</span>{{ t('guide.award.' + id) }}
-          </div>
-        </div>
-      </template>
-      <template v-else>
-        <div v-if="!query" class="banner">
-          <AppIcon name="guide" :size="64" />
-          <div>
-            <h2>{{ t('guide.title') }}</h2>
-            <small>{{ t('guide.progress', { n: read, total: available.length }) }}</small>
-            <progress :value="read" :max="available.length" />
-          </div>
-          <button @click="tour.start(Math.max(0, state.resume))">
-            {{ t(state.resume >= 0 ? 'guide.continue' : 'guide.start') }}
-          </button>
-        </div>
-        <nav v-if="latest.length && !query">
-          <strong>{{ t('guide.new') }}</strong>
-          <button v-for="entry in latest" :key="entry.id" @click="tour.open(entry.windowId)">
-            <AppIcon :name="entry.icon" :size="24" />{{ t(entry.titleKey) }}
-          </button>
-          <button @click="acknowledge">{{ t('guide.read') }}</button>
-        </nav>
-        <div class="grid-list">
-          <button
-            class="tile"
-            v-for="[id, label, target, summary] in results"
-            :key="id"
-            @click="select(id)"
-          >
-            <AppIcon :name="app(target).icon" :size="42" /><strong>{{ label }}</strong
-            ><span>{{ state.read.includes(id) ? '✓' : '›' }}</span>
-            <small>{{ summary }}</small>
-          </button>
-        </div>
-        <p v-if="!results.length">{{ t('guide.empty') }}</p>
         <footer>
-          <button @click="select('awards')">{{ t('guide.awards') }} ›</button
-          ><label><input type="checkbox" v-model="state.tips" /> {{ t('guide.tips') }}</label>
+          <DesktopSidebarItem :selected="selected === 'awards'" @click="navigate('awards')"
+            ><UiIcon name="trophy" :size="18" />{{ t('guide.awards') }}</DesktopSidebarItem
+          >
+          <DesktopSidebarItem :selected="selected === 'settings'" @click="navigate('settings')"
+            ><UiIcon name="settings" :size="18" />{{ t('guide.settings') }}</DesktopSidebarItem
+          >
         </footer>
-      </template>
-    </section>
+      </aside>
+      <div class="desktop-split-main" :inert="drawerVisible">
+        <div
+          ref="mobileSearch"
+          v-if="sidebar.narrow && (searching || query)"
+          class="mobile-search"
+          @keydown.esc.stop="
+            query = '';
+            searching = false;
+          "
+        >
+          <DesktopSearch
+            v-model="query"
+            :label="t('guide.search')"
+            :clear-label="t('common.clearSearch')"
+          />
+        </div>
+        <section class="desktop-app-scroll" ref="content" v-reveal-scrollbar>
+          <div class="page" :class="{ reading: selected }">
+            <button v-if="selected" class="back" @click="select('')">
+              <UiIcon name="chevron-left" :size="16" />{{
+                t(query ? 'guide.backResults' : 'guide.back')
+              }}
+            </button>
+            <template v-if="detail">
+              <div class="chapter-title">
+                <AppIcon :name="app(detail[2]).icon" :size="58" />
+                <div>
+                  <small>{{ index + 1 }} / {{ available.length }}</small>
+                  <h2>{{ detail[1] }}</h2>
+                </div>
+              </div>
+              <WidgetDemo v-if="selected === 'widgets'" :t="t" />
+              <ol>
+                <li v-for="(line, i) in detail.slice(3)" :key="line">
+                  <b>{{ i + 1 }}</b>{{ line }}
+                </li>
+              </ol>
+              <div class="actions">
+                <button
+                  v-for="(id, i) in actions"
+                  :key="id"
+                  :class="{ primary: i === 0 }"
+                  @click="tour.open(id)"
+                >
+                  {{ t(app(id).titleKey) }}<UiIcon name="open-external" :size="15" />
+                </button>
+                <button v-if="selected === 'files'" @click="tour.sample">
+                  {{ t('guide.sample') }}
+                </button>
+                <button v-if="selected === 'desktop' || selected === 'tips'" @click="tour.train">
+                  {{ t('guide.practice') }}
+                </button>
+                <button v-if="!state.read.includes(selected)" @click="markRead">
+                  {{ t('guide.read') }}
+                </button>
+                <span v-else role="status"
+                  ><UiIcon name="confirm" :size="17" />{{ t('guide.readDone') }}</span
+                >
+              </div>
+              <div class="pager">
+                <button v-if="index > 0" @click="select(available[index - 1]![0])">
+                  <UiIcon name="chevron-left" :size="16" />{{ t('guide.prevChapter') }}
+                </button>
+                <button
+                  v-if="index + 1 < available.length"
+                  class="forward"
+                  @click="select(available[index + 1]![0])"
+                >
+                  {{ t('guide.nextChapter') }}<UiIcon name="chevron-right" :size="16" />
+                </button>
+              </div>
+            </template>
+            <template v-else-if="selected === 'settings'">
+              <h2>{{ t('guide.settings') }}</h2>
+              <div class="panel">
+                <SettingSwitch :checked="state.tips" :label="t('guide.tips')" @change="setTips" />
+              </div>
+              <div class="panel">
+                <p>{{ t('guide.progress', { n: read, total: available.length }) }}</p>
+                <div class="actions">
+                  <button @click="tour.start()">{{ t('guide.restart') }}</button>
+                  <button v-if="!confirming" @click="confirming = true">
+                    {{ t('guide.reset') }}
+                  </button>
+                </div>
+                <div v-if="confirming" role="alert" @keydown.esc.stop="confirming = false">
+                  <p>{{ t('guide.resetHint') }}</p>
+                  <div class="actions">
+                    <button @click="confirming = false">{{ t('common.cancel') }}</button><button
+                      class="primary"
+                      @click="reset"
+                    >
+                      {{ t('guide.reset') }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </template>
+            <template v-else-if="selected === 'awards'">
+              <h2>
+                {{ t('guide.awards') }} ·
+                {{ awards.filter((id) => state.earned.includes(id)).length }} / {{ awards.length }}
+              </h2>
+              <div class="cards">
+                <div v-for="id in awards" :key="id" class="award">
+                  <UiIcon :name="state.earned.includes(id) ? 'award' : 'lock'" :size="22" />{{
+                    t('guide.award.' + id)
+                  }}
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <div v-if="!query" class="banner">
+                <div class="hero-copy">
+                  <h2>{{ t('guide.headline') }}</h2>
+                  <p>{{ t('guide.homeHint') }}</p>
+                  <div class="start">
+                    <button class="primary" @click="tour.start(Math.max(0, state.resume))">
+                      {{ t(state.resume >= 0 ? 'guide.continue' : 'guide.start')
+                      }}<UiIcon name="arrow-right" :size="16" />
+                    </button>
+                    <small v-if="state.resume >= 0">{{
+                      t('guide.stepCount', { n: state.resume + 1, total: steps.length })
+                    }}</small>
+                  </div>
+                </div>
+                <AppIcon name="guide" :size="100" class="compass" />
+              </div>
+              <div v-if="latest.length && !query" class="actions">
+                <strong>{{ t('guide.new') }}</strong><button
+                  v-for="entry in latest"
+                  :key="entry.id"
+                  @click="tour.open(entry.windowId)"
+                >
+                  {{ t(entry.titleKey) }}</button
+                ><button @click="acknowledge">{{ t('guide.read') }}</button>
+              </div>
+              <div class="overview" v-if="!query">
+                <strong>{{ t('guide.home') }}</strong><small>{{
+                  t('guide.progress', { n: read, total: available.length })
+                }}</small
+                ><progress :aria-label="t('guide.home')" :value="read" :max="available.length" />
+              </div>
+              <div v-else class="overview">
+                <strong>{{ t('guide.results', { n: results.length }) }}</strong>
+              </div>
+              <button class="resume" v-if="last && !query" @click="select(last[0])">
+                {{ t('guide.readOn') }} · {{ last[1] }}<UiIcon name="chevron-right" :size="15" />
+              </button>
+              <div class="cards">
+                <button
+                  v-for="[id, label, target, summary] in results"
+                  :key="id"
+                  class="tile"
+                  @click="select(id)"
+                >
+                  <AppIcon :name="app(target).icon" :size="44" /><strong>{{ label }}</strong>
+                  <span v-if="state.read.includes(id)" class="check"
+                    ><UiIcon name="confirm" :size="15" />{{ t('guide.readDone') }}</span
+                  ><UiIcon v-else class="check" name="chevron-right" :size="16" />
+                  <small>{{ summary }}</small>
+                </button>
+              </div>
+              <div v-if="!results.length" class="panel">
+                <p>{{ t('guide.empty') }}</p>
+                <button class="back" @click="query = ''">{{ t('common.clearSearch') }}</button>
+              </div>
+            </template>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
 </template>
-<style scoped>
-.guide {
-  display: flex;
-  height: 100%;
-  color: var(--text);
-  font-size: 14px;
-  container-type: inline-size;
-}
-aside,
-section {
-  overflow: auto;
-  padding: 16px;
-}
-aside {
-  width: 212px;
-  background: #8881;
-  flex: none;
-}
-section {
-  flex: 1;
-  min-width: 0;
-  padding: clamp(14px, 3cqw, 30px);
-}
-button,
-input[type='search'],
-.tile {
-  border-radius: 11px;
-  padding: 9px 12px;
-  background: #8882;
-}
-button,
-.tile,
-p,
-header,
-nav,
-footer,
-.banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-button {
-  cursor: pointer;
-  text-align: left;
-}
-aside button {
-  width: 100%;
-  margin-bottom: 3px;
-  background: transparent;
-  padding: 8px;
-}
-button:hover,
-.active {
-  background: var(--meowv-os-selected);
-}
-header,
-footer,
-nav,
-.banner {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-input[type='search'] {
-  margin-left: auto;
-  max-width: 100%;
-  width: 240px;
-}
-h2 {
-  font-size: clamp(20px, 3.5cqw, 29px);
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-.banner {
-  background:
-    radial-gradient(circle at 90% 0%, #909aff, transparent 60%),
-    linear-gradient(125deg, #144681, #46388f);
-  color: white;
-  border-radius: 20px;
-  padding: 22px;
-  gap: 16px;
-  justify-content: flex-start;
-}
-.banner button {
-  background: white;
-  color: #223466;
-  margin-left: auto;
-  border-radius: 22px;
-  padding: 10px 18px;
-}
-progress {
-  display: block;
-  height: 6px;
-  margin-top: 6px;
-  accent-color: #95e4ff;
-}
-.grid-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 12px;
-  margin: 14px 0;
-}
-.tile {
-  padding: 16px;
-  flex-wrap: wrap;
-  border-radius: 16px;
-  align-content: flex-start;
-  transition: background 0.18s ease;
-  border: 1px solid #8882;
-  background: #8881;
-}
-.tile small {
-  width: 100%;
-  opacity: 0.8;
-  line-height: 1.6;
-  font-size: 13px;
-}
-span {
-  margin-left: auto;
-  color: var(--accent);
-}
-.muted {
-  opacity: 0.58;
-}
-p {
-  line-height: 1.8;
-  padding: 12px 0;
-  align-items: baseline;
-}
-b {
-  color: var(--accent);
-  padding: 0 8px;
-}
-nav {
-  margin-top: 20px;
-  justify-content: flex-start;
-}
-.action {
-  background: var(--accent);
-  color: white;
-}
-@container (max-width:670px) {
-  aside {
-    display: none;
-  }
-  .banner button {
-    margin-left: 0;
-  }
-}
-</style>
+<style scoped src="./guide.css"></style>

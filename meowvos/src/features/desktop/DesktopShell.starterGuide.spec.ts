@@ -279,3 +279,70 @@ it('does not show the guide for an existing layout, an account scope, or unavail
     wrapper = undefined;
   }
 });
+
+async function openExplorer() {
+  const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
+  const mounted = await mountDesktop(scope);
+  await mounted.desktop.get(guide + ' nav button:last-child').trigger('click');
+  const frame = await vi.waitFor(() => mounted.desktop.get('[data-window-id="guide"]'));
+  await vi.waitFor(() => expect(frame.find('.guide .tile').exists()).toBe(true));
+  const click = async (label: string) => {
+    const button = frame.findAll('button').find((b) => b.text().trim() === label);
+    expect(button, label).toBeDefined();
+    await button!.trigger('click');
+  };
+  return { ...mounted, frame, scope, click };
+}
+
+it('keeps search results while reading and resets only guide progress after confirmation', async () => {
+  const { frame, scope, click, store } = await openExplorer();
+  const layout = store.layout;
+  const input = await vi.waitFor(() =>
+    frame.get<HTMLInputElement>('[data-window-header] input[type=search]'),
+  );
+  await input.setValue('PDF');
+  expect(frame.findAll('.tile')).toHaveLength(2);
+  await frame.get('.tile').trigger('click');
+  await click('标为已读');
+  await click('下一章');
+  expect(frame.get('h2').text()).toBe('实用工具');
+  await click('返回搜索结果');
+  expect(input.element.value).toBe('PDF');
+  expect(frame.findAll('.tile')).toHaveLength(2);
+  await click('探索设置');
+  expect(input.element.value).toBe('');
+  await frame.get('[role=switch]').trigger('click');
+  await click('重置探索进度');
+  await click('取消');
+  await flushPromises();
+  expect(await scope.getJson('guide-progress-v1')).toMatchObject({ read: ['files'], tips: true });
+  await click('重置探索进度');
+  await frame.get('[role=alert] .primary').trigger('click');
+  await flushPromises();
+  expect(await scope.getJson('guide-progress-v1')).toMatchObject({
+    read: [],
+    tips: true,
+    chapter: '',
+  });
+  expect(store.layout).toBe(layout);
+});
+
+it('uses the shared sidebar and adds a preview to the current page with undo', async () => {
+  const { frame, store, click } = await openExplorer();
+  const toggle = frame.get('[data-sidebar-action="guide"]');
+  await toggle.trigger('click');
+  expect(toggle.attributes('aria-expanded')).toBe('false');
+  await toggle.trigger('click');
+  expect(toggle.attributes('aria-expanded')).toBe('true');
+  await click('小组件与侧边栏');
+  expect(frame.findAll('.demo [aria-haspopup=menu]')).toHaveLength(2);
+  const count = store.flatItems.length;
+  await click('添加到桌面');
+  await flushPromises();
+  expect(store.flatItems.length).toBe(count + 1);
+  expect(store.layout.pages[store.currentPage]?.at(-1)?.widgetType).toBe('clock');
+  const action = toastItems.value.find((toast) => toast.key === 'guide-widget')?.action;
+  expect(action).toBeDefined();
+  action!.run();
+  expect(store.flatItems.length).toBe(count);
+});

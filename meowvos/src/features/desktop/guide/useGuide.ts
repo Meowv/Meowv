@@ -6,8 +6,11 @@ import type { Translate } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
 import { useMediaStore } from '@/features/media';
 import { useWallpaperStore } from '@/features/wallpaper';
+import type { WidgetSelection } from '@/features/widgets';
 import { useDesktopStore } from '../stores/desktop';
 
+export const addGuideWidget: InjectionKey<(selection: WidgetSelection) => Promise<boolean>> =
+  Symbol('add-guide-widget');
 export const steps = [
   'intro',
   'wallpaper',
@@ -25,6 +28,8 @@ const defaults = () => ({
   earned: [] as string[],
   seen: [] as string[],
   tips: false,
+  tipsChosen: false,
+  chapter: '',
   started: false,
   known: [] as string[],
   resume: -1,
@@ -38,6 +43,8 @@ export function useGuide(
   sample: () => void,
   blocked: () => boolean,
 ) {
+  const query = ref('');
+  const searching = ref(false);
   const desktop = useDesktopStore();
   const wallpaper = useWallpaperStore();
   const media = useMediaStore();
@@ -55,6 +62,8 @@ export function useGuide(
       cleanup(() => (valid = false));
       ready.value = false;
       page.value = -1;
+      query.value = '';
+      searching.value = false;
       state.value = defaults();
       if (!storage) {
         ready.value = true;
@@ -71,6 +80,8 @@ export function useGuide(
             state.value[key] = [...new Set(data[key].filter((x) => typeof x === 'string'))];
         }
         state.value.tips = data.tips === true;
+        state.value.chapter = typeof data.chapter === 'string' ? data.chapter : '';
+        state.value.tipsChosen = data.tipsChosen === true;
         state.value.started = data.started === true;
         if (Number.isInteger(data.resume) && steps[data.resume]) state.value.resume = data.resume;
       }
@@ -84,7 +95,12 @@ export function useGuide(
       const storage = scope();
       if (!ready.value || !storage) return;
       const snapshot = JSON.stringify(value);
-      writes = writes.then(() => storage.set(progressKey, snapshot)).catch(() => {});
+      writes = writes
+        .then(() => storage.set(progressKey, snapshot))
+        .catch(() => {
+          if (scope() === storage)
+            showToast(t('guide.saveError'), { key: 'guide-save-error', kind: 'warning' });
+        });
     },
     { deep: true, flush: 'sync' },
   );
@@ -127,7 +143,7 @@ export function useGuide(
     open('guide');
   }
   function start(index = 0) {
-    if (!state.value.started) state.value.tips = true;
+    if (!state.value.started && !state.value.tipsChosen) state.value.tips = true;
     state.value.started = true;
     go(index);
   }
@@ -194,7 +210,20 @@ export function useGuide(
     state.value.seen.push(id);
     showToast(t('guide.tip.' + id), { key: 'guide-tip', duration: 5000 });
   });
+  function reset() {
+    pause();
+    state.value = {
+      ...defaults(),
+      known: state.value.known,
+      tips: state.value.tips,
+      tipsChosen: state.value.tipsChosen,
+      seen: state.value.seen,
+    };
+  }
   return {
+    query,
+    searching,
+    reset,
     state,
     ready,
     page,

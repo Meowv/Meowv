@@ -1,7 +1,11 @@
+import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
+import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
+import { defineAsyncComponent } from 'vue';
 import { centredRect } from '@/shared/windows/geometry';
 import type { RouteRecordRaw } from 'vue-router';
 import type { FeatureApp } from '@/contracts/feature';
 
+const GuideSearch = defineAsyncComponent(() => import('./guide/GuideSearch.vue'));
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -28,12 +32,21 @@ export const desktopFeature: FeatureApp = {
       desktopApp: true,
       load: () => import('./guide/GuideApp.vue'),
       placement: {
-        initialRect: (viewport) => centredRect(940, 660, viewport),
+        initialRect: (viewport) => centredRect(1000, 700, viewport),
         minimum: { width: 340, height: 340 },
         aboveDock: true,
         maximizable: true,
+        maximizeToFullscreen: true,
       },
-      context: ({ t }) => ({ props: { t } }),
+      context: ({ t }) => ({
+        props: { t },
+        titleActionStart: true,
+        titleAction: {
+          component: SidebarAction,
+          props: { state: windowSidebarState('guide'), controls: 'guide-app-sidebar', t },
+        },
+        titleActions: [{ component: GuideSearch, props: { t } }],
+      }),
     },
     {
       id: 'widgets',

@@ -78,7 +78,7 @@ import DesktopLinkDialog from './items/DesktopLinkDialog.vue';
 import DesktopFolderModal from './items/DesktopFolderModal.vue';
 import LockScreen from './items/LockScreen.vue';
 import SpaceLockHint from './shell/SpaceLockHint.vue';
-import { guideKey, useGuide } from './guide/useGuide';
+import { addGuideWidget, guideKey, useGuide } from './guide/useGuide';
 import GuideOverlay from './guide/GuideOverlay.vue';
 import DesktopStarterGuide from './shell/DesktopStarterGuide.vue';
 import { useDesktopStarterGuide } from './shell/useDesktopStarterGuide';
@@ -1642,6 +1642,39 @@ const tour = useGuide(
   () => locked.value || !!starterGuide.visibleStep.value,
 );
 provide(guideKey, tour);
+provide(addGuideWidget, async ({ type, size, config }) => {
+  const page = store.currentPage;
+  const storage = boot?.scopeStorage.value;
+  const place = (value: WidgetConfig) => {
+    if (storage !== boot?.scopeStorage.value || page !== store.currentPage || locked.value)
+      return false;
+    if (!store.canAddToPage(page)) {
+      showToast(t('widget.gallery.full'), { kind: 'warning' });
+      return false;
+    }
+    const before = store.layout;
+    if (!store.addWidget(type, size, value, page)) {
+      showToast(t('desktop.saveFailed'), { kind: 'error' });
+      return false;
+    }
+    store.saveSnapshot(before);
+    const added = store.layout;
+    showToast(t('guide.added'), {
+      kind: 'success',
+      key: 'guide-widget',
+      action: {
+        label: t('guide.undo'),
+        run: () => {
+          if (storage === boot?.scopeStorage.value && store.layout === added) undoLayout();
+          else showToast(t('guide.noUndo'), { kind: 'warning' });
+        },
+      },
+    });
+    return true;
+  };
+  if (type === 'stickyNote') return desktopNotes.createInWidget(place);
+  return !!config && place(config);
+});
 function showGuide() {
   starterGuide.dismiss();
   tour.browse();
