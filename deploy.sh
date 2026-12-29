@@ -19,11 +19,11 @@ HAS_API=0
 usage() {
   cat <<EOF
 用法：
-  ./deploy.sh [all | blog/b meowvos/m api/a ...] [--dry-run] [--build]
+  ./deploy.sh [all | blog/b zitie/z meowvos/m api/a ...] [--dry-run] [--build]
 
-无项目参数时部署全部（meowvos、blog、api）；只使用 build/ 中已有产物，不执行构建。
+无项目参数时部署全部（meowvos、blog、zitie、api）；只使用 build/ 中已有产物，不执行构建。
 --build    发布前先执行 ./build.sh <所选项目...>
-MeowvOS 与 Blog 均上传到远端 meowv.com 根目录，Blog 文件叠加在根路径（首页为 blog/index.html），各自记录部署状态；静态部署不上传也不删除 api/。
+MeowvOS 与 Blog 均上传到远端 meowv.com 根目录，Blog 文件叠加在根路径（首页为 blog/index.html），字帖独立上传到 meowv.com/zitie/，各自记录部署状态；静态部署不上传也不删除 api/。
 API（默认 win-x64）通过 SSH 读取远端哈希，仅暂存上传有变化的 Meowv.Api.exe；随后停止 Windows 服务（默认 ${DEFAULT_API_SERVICE}，可用 API_SERVICE 覆盖），备份并替换程序后启动，轮询 /api/v1/system/health/ready，失败时自动回滚。不替换 appsettings*.json、数据库、data/、identity/ 等运行数据。
 macOS 生成的 .DS_Store 不参与上传和删除。
 --dry-run  连接服务器并预览需要上传、删除或替换的内容，不修改远端，也不停止服务
@@ -42,6 +42,7 @@ for arg in "$@"; do
     --dry-run) DRY_RUN=1 ;;
     --build) DO_BUILD=1 ;;
     all) SAW_ALL=1 ;;
+    zitie|z) SELECTED_PROJECTS+=(zitie) ;;
     blog|b) SELECTED_PROJECTS+=(blog) ;;
     meowvos|m) SELECTED_PROJECTS+=(meowvos) ;;
     api|a) SELECTED_PROJECTS+=(api) ;;
@@ -53,7 +54,7 @@ if [ "$SAW_ALL" -eq 1 ] && [ -n "${SELECTED_PROJECTS[*]:-}" ]; then
   fail "all 不能与其他项目混用。"
 fi
 if [ -z "${SELECTED_PROJECTS[*]:-}" ]; then
-  SELECTED_PROJECTS=(meowvos blog api)
+  SELECTED_PROJECTS=(meowvos blog zitie api)
 fi
 
 PROJECTS=()
@@ -97,6 +98,7 @@ esac
 
 project_source() {
   case "$1" in
+    zitie) echo "zitie" ;;
     blog) echo "blog" ;;
     meowvos) echo "meowv.com" ;;
   esac
@@ -104,12 +106,14 @@ project_source() {
 
 project_remote() {
   case "$1" in
+    zitie) echo "meowv.com/zitie" ;;
     blog | meowvos) echo "meowv.com" ;;
   esac
 }
 
 project_state() {
   case "$1" in
+    zitie) echo "zitie" ;;
     blog) echo "blog" ;;
     meowvos) echo "meowv.com" ;;
   esac
@@ -118,7 +122,7 @@ project_state() {
 project_entry() {
   case "$1" in
     blog) echo "blog/index.html" ;;
-    meowvos) echo "index.html" ;;
+    meowvos | zitie) echo "index.html" ;;
   esac
 }
 

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ALL_PROJECTS=(meowvos blog api livewall)
+ALL_PROJECTS=(meowvos blog zitie api livewall)
 SELECTED_PROJECTS=()
 PIDS=()
 PID_PROJECTS=()
@@ -19,6 +19,7 @@ usage() {
 可选项目：
   meowvos, m  http://localhost:4000
   blog, b     http://localhost:4001/blog/
+  zitie, z    http://localhost:4002/zitie/
   api, a      http://localhost:5000
   livewall, lw  启动 macOS 动态壁纸 App
   wallpapers, w  crawl / publish / stats / check
@@ -49,12 +50,14 @@ project_port() {
   case "$1" in
     meowvos) echo "4000" ;;
     blog) echo "4001" ;;
+    zitie) echo "4002" ;;
     api) echo "5000" ;;
   esac
 }
 
 project_binary() {
   case "$1" in
+    zitie) echo "$ROOT_DIR/zitie/node_modules/.bin/vite" ;;
     blog) echo "$ROOT_DIR/blog/node_modules/.bin/hexo" ;;
     meowvos) echo "$ROOT_DIR/meowvos/node_modules/.bin/vite" ;;
     livewall) echo "$ROOT_DIR/livewall/run.sh" ;;
@@ -64,6 +67,7 @@ project_binary() {
 
 install_hint() {
   case "$1" in
+    zitie) echo "cd zitie && pnpm install --frozen-lockfile" ;;
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
     meowvos) echo "cd meowvos && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./run.sh" ;;
@@ -159,7 +163,7 @@ check_project() {
     exit 1
   fi
 
-  free_port "$project" "$port"
+  if [ "$project" != zitie ]; then free_port "$project" "$port"; fi
 }
 
 run_project() {
@@ -173,6 +177,11 @@ run_project() {
       echo "[$project] 启动中：http://localhost:$port/blog/"
       cd "$ROOT_DIR/blog"
       exec ./node_modules/.bin/hexo server --port "$port"
+      ;;
+    zitie)
+      echo "[$project] 启动中：http://localhost:$port/zitie/"
+      cd "$ROOT_DIR/zitie"
+      exec ./node_modules/.bin/vite --port "$port" --strictPort
       ;;
     meowvos)
       echo "[$project] 启动中：http://localhost:$port"
@@ -237,6 +246,7 @@ elif [ "$1" = "wallpapers" ] || [ "$1" = "w" ]; then
 else
   for argument in "$@"; do
     case "$argument" in
+      zitie | z) add_project "zitie" ;;
       blog | b) add_project "blog" ;;
       meowvos | m) add_project "meowvos" ;;
       livewall | lw) add_project "livewall" ;;

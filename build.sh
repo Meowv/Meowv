@@ -7,7 +7,7 @@ ORIGINAL_ARGUMENTS=("$@")
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$ROOT_DIR/tools/wallpapers-python.sh"
 BUILD_DIR="$ROOT_DIR/build"
-ALL_PROJECTS=(meowvos blog api livewall)
+ALL_PROJECTS=(meowvos blog zitie api livewall)
 SELECTED_PROJECTS=()
 STAGING_DIR="$ROOT_DIR/.build-staging.$$"
 BACKUP_PATH=""
@@ -32,6 +32,7 @@ usage() {
 可选项目：
   meowvos, m   -> build/meowv.com
   blog, b      -> build/blog
+  zitie, z     -> build/zitie
   api, a       -> build/meowv.com/api/<RID>/
   livewall, lw -> build/livewall/LiveWall.app
 
@@ -132,6 +133,7 @@ stage_livewall_catalog() {
 
 destination_name() {
   case "$1" in
+    zitie) echo "zitie" ;;
     blog) echo "blog" ;;
     meowvos) echo "meowv.com" ;;
     livewall) echo "livewall" ;;
@@ -141,6 +143,7 @@ destination_name() {
 
 source_path() {
   case "$1" in
+    zitie) echo "$ROOT_DIR/zitie/dist/zitie" ;;
     blog) echo "$ROOT_DIR/blog/public" ;;
     meowvos) echo "$ROOT_DIR/meowvos/dist" ;;
     livewall) echo "$ROOT_DIR/livewall/build/LiveWall.app" ;;
@@ -150,6 +153,7 @@ source_path() {
 
 project_binary() {
   case "$1" in
+    zitie) echo "$ROOT_DIR/zitie/node_modules/.bin/vite" ;;
     blog) echo "$ROOT_DIR/blog/node_modules/.bin/hexo" ;;
     meowvos) echo "$ROOT_DIR/meowvos/node_modules/.bin/vite" ;;
     livewall) echo "$ROOT_DIR/livewall/run.sh" ;;
@@ -159,6 +163,7 @@ project_binary() {
 
 install_hint() {
   case "$1" in
+    zitie) echo "cd zitie && pnpm install --frozen-lockfile" ;;
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
     meowvos) echo "cd meowvos && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./build.sh" ;;
@@ -229,6 +234,9 @@ check_project() {
   fi
 
   case "$project" in
+    zitie)
+      binaries=("$ROOT_DIR/zitie/node_modules/.bin/tsc" "$(project_binary "$project")")
+      ;;
     meowvos)
       binaries=(
         "$ROOT_DIR/$project/node_modules/.bin/vue-tsc"
@@ -240,8 +248,8 @@ check_project() {
       ;;
   esac
 
-  if [ "$project" = "meowvos" ] && ! command -v pnpm >/dev/null 2>&1 && ! command -v corepack >/dev/null 2>&1; then
-    echo "错误：未找到 pnpm，无法构建 meowvos。" >&2
+  if { [ "$project" = meowvos ] || [ "$project" = zitie ]; } && ! command -v pnpm >/dev/null 2>&1 && ! command -v corepack >/dev/null 2>&1; then
+    echo "错误：未找到 pnpm，无法构建 ${project}。" >&2
     echo "请安装 pnpm，或执行 corepack enable 启用 package.json 指定的版本。" >&2
     exit 1
   fi
@@ -262,6 +270,9 @@ build_project() {
   echo "[$project] 开始编译..."
 
   case "$project" in
+    zitie)
+      (cd "$ROOT_DIR/zitie" && run_pnpm build)
+      ;;
     blog)
       (
         cd "$ROOT_DIR/blog"
@@ -590,6 +601,7 @@ else
     case "$argument" in
       --with-wallpapers) WITH_WALLPAPERS=1 ;;
       --with-dmg) WITH_DMG=1 ;;
+      zitie | z) add_project "zitie" ;;
       blog | b) add_project "blog" ;;
       meowvos | m) add_project "meowvos" ;;
       livewall | lw) add_project "livewall" ;;
