@@ -111,6 +111,7 @@ export const APP_REGISTRY = [
     'tansuo',
     '探索 MeowvOS',
     '新手引导',
+    '使用指南',
     '教程',
     '帮助',
     '指南',

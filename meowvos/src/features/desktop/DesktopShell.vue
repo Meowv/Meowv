@@ -2300,6 +2300,7 @@ onBeforeUnmount(() => {
       "
       :t="t"
       :welcome="starterGuide.welcome.value"
+      :width="windows.viewport.width"
       @dismiss="dismissStarterGuide"
       @start="startTour"
       @browse="showGuide"

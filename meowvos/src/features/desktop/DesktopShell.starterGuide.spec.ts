@@ -129,7 +129,7 @@ it('resumes a paused task and keeps skipped steps out of achievements', async ()
   expect(await scope.getJson('guide-progress-v1')).toMatchObject({ resume: 2, earned: ['intro'] });
   await desktop.get('[data-system-menu-bar] [aria-label="MeowvOS 系统菜单"]').trigger('click');
   const menu = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (el) => el.textContent?.trim() === '新手引导',
+    (el) => el.textContent?.trim() === '探索',
   );
   menu!.click();
   const resume = await vi.waitFor(() => desktop.get('[data-window-id="guide"] .banner button'));
@@ -245,7 +245,7 @@ it('respects legacy skip markers and lets an account explicitly replay without w
     expect(desktop.find(guide).exists()).toBe(false);
     await desktop.get('[data-system-menu-bar] [aria-label="MeowvOS 系统菜单"]').trigger('click');
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (el) => el.textContent?.trim() === '新手引导',
+      (el) => el.textContent?.trim() === '探索',
     );
     expect(item).toBeDefined();
     item!.click();
@@ -345,4 +345,32 @@ it('uses the shared sidebar and adds a preview to the current page with undo', a
   expect(action).toBeDefined();
   action!.run();
   expect(store.flatItems.length).toBe(count);
+});
+
+it('shows responsive welcome shortcuts and lets visitors add widgets directly', async () => {
+  const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
+  const { desktop, windows, store } = await mountDesktop(scope);
+  for (const [width, count] of [
+    [390, 6],
+    [768, 8],
+    [1024, 10],
+    [1440, 10],
+  ] as const) {
+    windows.setViewport({ width, height: 800 });
+    await flushPromises();
+    expect(desktop.findAll('[data-welcome-app]')).toHaveLength(count);
+  }
+  const widgets = desktop.get('[data-welcome-app="widgets"]');
+  expect(widgets.attributes('aria-label')).toBe('小组件');
+  await widgets.trigger('click');
+  expect(desktop.find(guide).exists()).toBe(false);
+  expect(windows.isOpen('widgets')).toBe(true);
+  const gallery = await vi.waitFor(() => desktop.get('[data-widget-gallery]'));
+  const count = store.flatItems.length;
+  await gallery.get('.gallery-add').trigger('click');
+  expect(store.flatItems.length).toBe(count + 1);
+  windows.close('widgets');
+  await flushPromises();
+  expect(desktop.find(guide).exists()).toBe(false);
+  expect(await scope.get(guideKey)).toBe('dismissed');
 });

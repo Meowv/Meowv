@@ -1,6 +1,5 @@
 export const desktop = {
   'nav.desktop': '桌面',
-  'desktop.starter.name': '新手引导',
   'desktop.starter.progress': '第 {step} 步，共 {total} 步',
   'desktop.starter.apps': '从程序坞开始',
   'desktop.starter.appsHint': '点击高亮的「应用程序」，查看所有应用。',
@@ -12,7 +11,7 @@ export const desktop = {
   'desktop.starter.restore': '找回刚才的窗口',
   'desktop.starter.restoreHint': '点程序坞里的「计算器」，继续刚才的操作。',
   'desktop.starter.focus': '移到高亮位置',
-  'desktop.starter.complete': '窗口已恢复。点左上角系统菜单里的「新手引导」可再次打开。',
+  'desktop.starter.complete': '窗口已恢复。点左上角系统菜单里的「探索」可再次打开。',
   'desktop.starter.dismiss': '跳过引导',
   'desktop.addLink': '添加链接',
   'desktop.newFolder': '新建文件夹',

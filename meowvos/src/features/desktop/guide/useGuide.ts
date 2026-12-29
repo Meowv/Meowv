@@ -127,7 +127,9 @@ export function useGuide(
       showToast(t('guide.award.' + id), { kind: 'success', key: 'guide-award' });
   }
   function open(id: string) {
-    if (!gateway.openFeature?.(id)) showToast(t('guide.failed'), { kind: 'error' });
+    if (gateway.openFeature?.(id)) return true;
+    showToast(t('guide.failed'), { kind: 'error' });
+    return false;
   }
   function go(index: number) {
     if (index < 0 || index > steps.length) return;

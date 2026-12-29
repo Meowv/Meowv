@@ -7,7 +7,7 @@ export function systemMenuEntries(t: Translate, authenticated: boolean): MenuEnt
     { id: 'about-system', label: t('menuBar.about'), icon: 'info' },
     { id: 'settings', label: t('menuBar.settings'), icon: 'settings', divider: true },
     { id: 'apps', label: t('menuBar.apps'), icon: 'apps' },
-    { id: 'starter-guide', label: t('desktop.starter.name'), icon: 'book-open' },
+    { id: 'starter-guide', label: t('guide.title'), icon: 'compass' },
     { id: 'lock', label: t('menuBar.lock'), icon: 'lock', divider: true },
     authenticated
       ? { id: 'logout', label: t('menuBar.logout'), icon: 'logout' }

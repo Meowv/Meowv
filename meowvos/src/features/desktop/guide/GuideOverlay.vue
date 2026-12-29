@@ -1,12 +1,33 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue';
+import { launcherApps } from '@/app/registry';
 import type { Translate } from '@/i18n';
 import AppIcon from '@/shared/icons/AppIcon.vue';
 import { guideKey, steps } from './useGuide';
-const props = defineProps<{ t: Translate; welcome: boolean }>();
+const props = defineProps<{ t: Translate; welcome: boolean; width: number }>();
 const emit = defineEmits<{ dismiss: []; start: []; browse: [] }>();
 const tour = inject(guideKey)!;
 const { step, page, state, front } = tour;
+const featured = [
+  'wallpaper',
+  'widgets',
+  'weather',
+  'calendar',
+  'music',
+  'radio',
+  'notes',
+  'tools',
+  'preview',
+  'chat',
+];
+const shortcuts = computed(() => {
+  const apps = launcherApps();
+  const limit = props.width < 540 ? 6 : props.width < 900 ? 8 : 10;
+  return featured.flatMap((id) => apps.filter((app) => app.windowId === id)).slice(0, limit);
+});
+function launch(id: string) {
+  if (tour.open(id)) emit('dismiss');
+}
 const compact = ref(false);
 const card = ref<HTMLElement>();
 watch(
@@ -127,14 +148,19 @@ watch(
       <div class="hello" aria-hidden="true"><span>你好</span><span lang="en">Hello</span></div>
       <h1 id="desktop-starter-guide-title">{{ t('guide.welcome') }}</h1>
       <p>{{ t('guide.subtitle') }}</p>
-      <div aria-hidden="true" class="samples">
-        <AppIcon
-          v-for="(icon, i) in ['wallpapers', 'widgets', 'music', 'explore', 'notes'] as const"
-          :name="icon"
-          :key="icon"
-          :size="44"
-          :style="{ animationDelay: i * 0.08 + 's' }"
-        />
+      <div class="samples" role="group" :aria-label="t('desktop.apps')">
+        <button
+          type="button"
+          v-for="(app, i) in shortcuts"
+          :key="app.id"
+          :aria-label="t(app.titleKey)"
+          :data-welcome-app="app.windowId"
+          :style="{ animationDelay: Math.abs(i - (shortcuts.length - 1) / 2) * 70 + 'ms' }"
+          @click="launch(app.windowId)"
+        >
+          <AppIcon :name="app.icon" size="var(--icon-size)" />
+          <span aria-hidden="true">{{ t(app.titleKey) }}</span>
+        </button>
       </div>
       <nav>
         <button class="primary" @click="$emit('start')">{{ t('guide.start') }}</button><button
@@ -284,7 +310,7 @@ p {
 .welcome p {
   font-size: 15px;
   max-width: 32em;
-  margin: 10px auto 27px;
+  margin: 10px auto 44px;
   text-wrap: balance;
 }
 nav,
@@ -317,10 +343,66 @@ nav button {
   margin-left: auto;
 }
 .samples {
+  --icon-size: 48px;
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 6px;
   margin: 0 auto 26px;
+}
+.samples button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  padding: 4px;
+  border-radius: 14px;
+}
+.samples button:hover {
+  box-shadow: none;
+}
+.samples button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.samples button span {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  width: max-content;
+  border-radius: 8px;
+  background: #111827e6;
+  color: white;
+  font-size: 13px;
+  padding: 4px 10px;
+  opacity: 0;
+  pointer-events: none;
+}
+.samples button:focus-visible span {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .samples button:hover span {
+    opacity: 1;
+  }
+}
+@media (max-width: 1199px) {
+  .samples {
+    --icon-size: 44px;
+  }
+}
+@media (max-width: 899px) {
+  .samples {
+    --icon-size: 40px;
+  }
+}
+@media (max-width: 539px) {
+  .samples {
+    --icon-size: 36px;
+    gap: clamp(0px, calc(25vw - 75px), 6px);
+  }
+}
+@media (max-width: 309px) {
+  .samples {
+    --icon-size: calc((100vw - 90px) / 6);
+  }
 }
 .welcome nav {
   justify-content: center;
@@ -350,8 +432,27 @@ button:hover {
   box-shadow: 0 0 0 7px #78aaff50 !important;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .samples > * {
-    animation: rise 0.5s backwards;
+  .samples button {
+    animation: pop 0.44s cubic-bezier(0.22, 1.35, 0.45, 1) backwards;
+    transition: transform 0.18s ease-out;
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.65);
+    }
+  }
+  @media (hover: hover) and (min-width: 540px) {
+    .samples button:has(+ button:hover) {
+      transform: translateX(-6px) scale(1.06);
+    }
+    .samples button:hover + button {
+      transform: translateX(6px) scale(1.06);
+    }
+    .samples button:hover {
+      transform: translateY(-5px) scale(1.2);
+      z-index: 1;
+    }
   }
   .hero,
   aside:not(.welcome) {
@@ -375,16 +476,16 @@ button:hover {
     100% {
       opacity: 1;
     }
-    42%,
-    80% {
+    36%,
+    87% {
       opacity: 0;
       transform: translateY(-5px);
     }
   }
   @keyframes en {
     0%,
-    32%,
-    96% {
+    36%,
+    87% {
       opacity: 0;
     }
     48%,
