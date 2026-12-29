@@ -33,17 +33,22 @@ it('lays out the first page with large weather, calendar, large music, clock, li
       .filter((item) => item.type === 'link')
       .map(({ id, title, position }) => [id, title, position?.col, position?.row]),
   ).toEqual([
-    ['default-chatgpt', 'ChatGPT', 2, 2],
-    ['default-gemini', 'Gemini', 3, 2],
-    ['default-deepseek', 'DeepSeek', 4, 2],
-    ['default-claude', 'Claude', 5, 2],
-    ['default-blog', '阿星𝑷𝒍𝒖𝒔', 6, 2],
+    ['default-blog', '阿星𝑷𝒍𝒖𝒔', 2, 2],
+    ['default-zitie', '字帖生成', 3, 2],
+    ['default-chatgpt', 'ChatGPT', 4, 2],
+    ['default-gemini', 'Gemini', 5, 2],
+    ['default-deepseek', 'DeepSeek', 6, 2],
+    ['default-claude', 'Claude', 7, 2],
   ]);
   expect(page.find((item) => item.type === 'link' && item.id === 'default-blog')).toMatchObject({
     url: 'https://meowv.com/blog/',
     icon: 'https://meowv.com/favicon.png',
   });
-  expect(page[9]).toMatchObject({
+  expect(page[5]).toMatchObject({
+    url: 'https://meowv.com/zitie/',
+    icon: 'https://meowv.com/zitie/icon.png',
+  });
+  expect(page[10]).toMatchObject({
     type: 'widget',
     widgetType: 'woodenFish',
     widgetSize: 'medium',
