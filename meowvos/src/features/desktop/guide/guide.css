@@ -1,5 +1,4 @@
 .guide {
-  --meowv-os-scrollbar-thumb: color-mix(in srgb, var(--text-secondary) 40%, transparent);
   --accent: var(--meowv-os-accent);
   --line: var(--meowv-os-divider);
   --tile: color-mix(in srgb, var(--meowv-os-raised) 56%, transparent);
