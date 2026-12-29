@@ -1,3 +1,4 @@
+import { guide } from './guide';
 import { chat } from './chat';
 import { camera } from './camera';
 import { mermaid } from './mermaid';
@@ -26,6 +27,7 @@ type MessageMap = Record<string, string>;
 
 const zh: MessageMap = {
   ...common,
+  ...guide,
   ...files,
   ...chat,
   ...camera,

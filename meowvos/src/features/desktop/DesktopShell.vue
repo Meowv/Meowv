@@ -78,6 +78,8 @@ import DesktopLinkDialog from './items/DesktopLinkDialog.vue';
 import DesktopFolderModal from './items/DesktopFolderModal.vue';
 import LockScreen from './items/LockScreen.vue';
 import SpaceLockHint from './shell/SpaceLockHint.vue';
+import { guideKey, useGuide } from './guide/useGuide';
+import GuideOverlay from './guide/GuideOverlay.vue';
 import DesktopStarterGuide from './shell/DesktopStarterGuide.vue';
 import { useDesktopStarterGuide } from './shell/useDesktopStarterGuide';
 import {
@@ -158,7 +160,11 @@ const galleryPageIndex = ref<number>();
 watch(
   () => windows.isOpen(WIDGET_GALLERY_WINDOW_ID),
   (open) => {
-    if (!open) galleryPageIndex.value = undefined;
+    // 引导和直达入口没有指定目标页，沿用打开时的桌面页。
+    if (open) {
+      galleryPageIndex.value ??= store.currentPage;
+      galleryFeedback.value = null;
+    } else galleryPageIndex.value = undefined;
   },
 );
 const launcherDragging = ref(false);
@@ -1469,7 +1475,7 @@ function tidyLayout(): void {
 function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number): void {
   if (mode === 'add-widget') {
     galleryPageIndex.value = pageIndex;
-    if (!windows.isOpen(WIDGET_GALLERY_WINDOW_ID)) galleryFeedback.value = null;
+
     windowGateway.openFeature?.(WIDGET_GALLERY_WINDOW_ID);
     return;
   }
@@ -1614,18 +1620,48 @@ const starterGuide = useDesktopStarterGuide(
     return boot.scopeStorage.value;
   },
   windows,
-  () =>
+  () => {
+    tour.earn('practice');
     showToast(t('desktop.starter.complete'), {
       kind: 'success',
       key: 'starter-guide',
       duration: 5000,
-    }),
+    });
+  },
 );
-
-const guideStep = computed(() => {
-  if (
+const tour = useGuide(
+  () => (boot?.scopeReady.value && !boot.storageError.value ? boot.scopeStorage.value : null),
+  windows,
+  windowGateway,
+  t,
+  starterGuide.replay,
+  () =>
+    void files.openPreview(
+      new File([t('guide.sampleText')], 'MeowvOS.md', { type: 'text/markdown' }),
+    ),
+  () => locked.value || !!starterGuide.visibleStep.value,
+);
+provide(guideKey, tour);
+function showGuide() {
+  starterGuide.dismiss();
+  tour.browse();
+}
+function startTour() {
+  starterGuide.dismiss();
+  tour.start();
+}
+watch(
+  () => tour.front.value,
+  (id) => {
+    if (id === 'guide') {
+      starterGuide.dismiss();
+      tour.pause();
+    }
+  },
+);
+const guideBlocked = computed(() =>
+  Boolean(
     locked.value ||
-    (!starterGuide.replaying.value && store.currentPage !== 0) ||
     activePanel.value ||
     windows.activeModal ||
     dialog.value ||
@@ -1636,9 +1672,11 @@ const guideStep = computed(() => {
     launcherDragging.value ||
     windowHost.value?.stageDragging ||
     context.value ||
-    blankMenu.value
-  )
-    return;
+    blankMenu.value,
+  ),
+);
+const guideStep = computed(() => {
+  if (guideBlocked.value || (!starterGuide.replaying.value && store.currentPage !== 0)) return;
   return starterGuide.visibleStep.value;
 });
 
@@ -1873,7 +1911,7 @@ onBeforeUnmount(() => {
       @lock="locked = true"
       @login="openAuth"
       @logout="requestSignOut"
-      @guide="starterGuide.replay"
+      @guide="showGuide"
     />
     <Teleport defer to="#meowv-os-system-overlays">
       <Transition name="control-center-panel" :duration="{ enter: 220, leave: 160 }">
@@ -2220,6 +2258,19 @@ onBeforeUnmount(() => {
         :dock-disabled="!!dialog || !!openedFolder"
       />
     </WidgetWindowLayer>
+    <GuideOverlay
+      v-if="
+        !guideBlocked &&
+        tour.ready.value &&
+        (tour.running.value ||
+          (starterGuide.welcome.value && !tour.front.value && store.currentPage === 0))
+      "
+      :t="t"
+      :welcome="starterGuide.welcome.value"
+      @dismiss="dismissStarterGuide"
+      @start="startTour"
+      @browse="showGuide"
+    />
 
     <Teleport to="body">
       <div

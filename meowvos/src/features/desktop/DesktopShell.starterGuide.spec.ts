@@ -75,7 +75,7 @@ async function mountDesktop(scope: ScopedStorage, options: { storageError?: bool
     },
   });
   await flushPromises();
-  return { desktop: wrapper, windows: useWindowsStore(pinia), boot };
+  return { desktop: wrapper, store, windows: useWindowsStore(pinia), boot };
 }
 
 it('shows an optional guide without stealing focus, and skipping survives a new mount', async () => {
@@ -85,11 +85,8 @@ it('shows an optional guide without stealing focus, and skipping survives a new 
   expect(desktop.get(guide).attributes('aria-labelledby')).toBe('desktop-starter-guide-title');
   expect(document.activeElement).toBe(document.body);
   expect(desktop.get('[data-desktop-content]').attributes('inert')).toBeUndefined();
-  expect(desktop.get(guide).text()).toContain('从程序坞开始');
-  expect(desktop.get(apps).attributes('aria-describedby')).toBe(
-    desktop.get(guide + ' [aria-live]').attributes('id'),
-  );
-  const skip = desktop.get<HTMLButtonElement>(`${guide} header button`);
+  expect(desktop.get(guide).text()).toContain('你好Hello');
+  const skip = desktop.get<HTMLButtonElement>(guide + ' .skip');
   skip.element.focus();
   expect(document.activeElement).toBe(skip.element);
   await skip.trigger('click');
@@ -102,9 +99,76 @@ it('shows an optional guide without stealing focus, and skipping survives a new 
   expect(reloaded.desktop.find(guide).exists()).toBe(false);
 });
 
+async function practice(desktop: VueWrapper) {
+  await desktop.get(guide + ' nav button:last-child').trigger('click');
+  const button = async (label: string) => {
+    const item = await vi.waitFor(() => {
+      const found = desktop
+        .findAll('[data-window-id="guide"] button')
+        .find((b) => b.text().includes(label));
+      expect(found).toBeDefined();
+      return found!;
+    });
+    await item.trigger('click');
+  };
+  await button('认识桌面');
+  await button('练习窗口操作');
+  await flushPromises();
+}
+
+it('resumes a paused task and keeps skipped steps out of achievements', async () => {
+  const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
+  const { desktop, store, boot } = await mountDesktop(scope);
+  await desktop.get(guide + ' nav .primary').trigger('click');
+  expect(desktop.get(guide).text()).toContain('认识桌面');
+  await desktop.get(guide + ' nav .primary').trigger('click');
+  expect(desktop.get(guide).text()).toContain('换一张');
+  await desktop.get(guide + ' nav button:nth-child(2)').trigger('click');
+  await desktop.get(guide + ' header button:last-child').trigger('click');
+  await flushPromises();
+  expect(await scope.getJson('guide-progress-v1')).toMatchObject({ resume: 2, earned: ['intro'] });
+  await desktop.get('[data-system-menu-bar] [aria-label="MeowvOS 系统菜单"]').trigger('click');
+  const menu = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (el) => el.textContent?.trim() === '新手引导',
+  );
+  menu!.click();
+  const resume = await vi.waitFor(() => desktop.get('[data-window-id="guide"] .banner button'));
+  expect(resume.text()).toContain('继续上次引导');
+  await resume.trigger('click');
+  expect(desktop.get(guide).text()).toContain('把信息放到手边');
+  const before = new Set(store.flatItems.map((item) => item.id));
+  await desktop.get(guide + ' nav .primary').trigger('click');
+  const gallery = await vi.waitFor(() => desktop.get('[data-widget-gallery]'));
+  await gallery.get('[data-widget-option="calendar"]').trigger('click');
+  await gallery.get('[data-preview-preset="calendar-month"] .gallery-add').trigger('click');
+  const added = store.layout.pages[store.currentPage]?.find((item) => !before.has(item.id));
+  expect(added).toMatchObject({ widgetType: 'calendar', widgetConfig: { variant: 'month' } });
+  await store.flush();
+  await flushPromises();
+  expect(desktop.get(guide).text()).toContain('已完成');
+  await vi.waitFor(() => expect(desktop.get(guide).text()).toContain('给桌面配上音乐'), {
+    timeout: 3000,
+  });
+  boot.scopeStorage.value = new ScopedStorage(new MemoryStorageAdapter(), {
+    serverOrigin,
+    userId: 'other',
+  });
+  await flushPromises();
+  expect(desktop.find(guide).exists()).toBe(false);
+  expect(await boot.scopeStorage.value.get('guide-progress-v1')).toBeNull();
+  expect(await scope.getJson('guide-progress-v1')).toMatchObject({
+    earned: ['intro', 'widgets'],
+    resume: 3,
+  });
+  desktop.unmount();
+  const reloaded = await mountDesktop(scope);
+  expect(reloaded.store.flatItems.find((item) => item.id === added?.id)).toEqual(added);
+});
+
 it('follows the actual launch, minimize and restore controls, then remembers completion', async () => {
   const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
   const { desktop, windows } = await mountDesktop(scope);
+  await practice(desktop);
   const step = () => desktop.get(guide).attributes('data-desktop-starter-guide');
   expect(step()).toBe('apps');
   await desktop.get(apps).trigger('click');
@@ -117,7 +181,7 @@ it('follows the actual launch, minimize and restore controls, then remembers com
   await desktop.get(minimize).trigger('click');
   expect(windows.get('calculator')?.minimized).toBe(true);
   expect(step()).toBe('restore');
-  expect(await scope.get(guideKey)).toBeNull();
+  expect(await scope.get(guideKey)).toBe('dismissed');
   await desktop.get(restore).trigger('click');
   expect(windows.get('calculator')?.minimized).toBe(false);
   expect(desktop.find(guide).exists()).toBe(false);
@@ -131,6 +195,7 @@ it('follows the actual launch, minimize and restore controls, then remembers com
 it('follows filtered search and leaves search and composition keys to the launcher', async () => {
   const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
   const { desktop, windows } = await mountDesktop(scope);
+  await practice(desktop);
   await desktop.get(apps).trigger('click');
   const input = await vi.waitFor(() =>
     desktop.get<HTMLInputElement>('[data-window-id="apps"] input[type=search]'),
@@ -155,6 +220,7 @@ it('follows filtered search and leaves search and composition keys to the launch
 it('pauses for another app or a menu, and closing a window does not finish the tour', async () => {
   const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
   const { desktop, windows } = await mountDesktop(scope);
+  await practice(desktop);
   await desktop.get('[data-dock-item="app-settings"]').trigger('click');
   expect(desktop.find(guide).exists()).toBe(false);
   windows.close('settings');
@@ -167,7 +233,7 @@ it('pauses for another app or a menu, and closing a window does not finish the t
   expect(desktop.get(guide).attributes('data-desktop-starter-guide')).toBe('apps');
   await desktop.get('[data-desktop-root]').trigger('contextmenu');
   expect(desktop.find(guide).exists()).toBe(false);
-  expect(await scope.get(guideKey)).toBeNull();
+  expect(await scope.get(guideKey)).toBe('dismissed');
 });
 
 it('respects legacy skip markers and lets an account explicitly replay without writing its scope', async () => {
@@ -184,8 +250,9 @@ it('respects legacy skip markers and lets an account explicitly replay without w
     expect(item).toBeDefined();
     item!.click();
     await flushPromises();
-    expect(desktop.get(guide).attributes('data-desktop-starter-guide')).toBe('apps');
-    await desktop.get(guide + ' header button').trigger('click');
+    await vi.waitFor(() =>
+      expect(desktop.get('[data-window-id="guide"]').text()).toContain('快速上手'),
+    );
     expect(await scope.get(guideKey)).toBe(userId ? null : 'dismissed');
     desktop.unmount();
     wrapper = undefined;

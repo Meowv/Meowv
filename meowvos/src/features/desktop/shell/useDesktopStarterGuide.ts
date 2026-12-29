@@ -14,6 +14,7 @@ export function useDesktopStarterGuide(
 ) {
   const step = ref<GuideStep>();
   const replaying = ref(false);
+  const welcome = ref(false);
   const front = computed(() => windows.visible.at(-1)?.id);
   let dismissed = false;
 
@@ -26,11 +27,12 @@ export function useDesktopStarterGuide(
       });
       step.value = undefined;
       replaying.value = false;
+      welcome.value = false;
       if (!scope || scope.scope.userId !== null || dismissed) return;
       try {
         const saved = await scope.get(GUIDE_KEY);
         if (current && !dismissed && !replaying.value && saved === null) {
-          step.value = front.value === 'apps' ? 'calculator' : 'apps';
+          welcome.value = !front.value;
         }
       } catch {
         // 无法确定是否已跳过时，宁可不打扰用户，也不阻断桌面。
@@ -40,6 +42,7 @@ export function useDesktopStarterGuide(
   );
 
   function replay(): void {
+    welcome.value = false;
     replaying.value = true;
     step.value = front.value === 'apps' ? 'calculator' : 'apps';
   }
@@ -49,6 +52,7 @@ export function useDesktopStarterGuide(
     dismissed = true;
     step.value = undefined;
     replaying.value = false;
+    welcome.value = false;
     if (scope?.scope.userId === null) void scope.set(GUIDE_KEY, reason).catch(() => {});
   }
 
@@ -74,11 +78,11 @@ export function useDesktopStarterGuide(
 
   // 用户转去做其他事情时让出桌面，不遮挡无关应用。主动重播可从任意桌面开始。
   const visibleStep = computed(() => {
-    if (step.value === 'apps' && front.value && !replaying.value) return;
+    if (step.value === 'apps' && front.value) return;
     if (step.value === 'calculator' && front.value !== 'apps') return;
     if (step.value === 'minimize' && front.value !== 'calculator') return;
     return step.value;
   });
 
-  return { visibleStep, replaying, replay, dismiss };
+  return { welcome, visibleStep, replaying, replay, dismiss };
 }

@@ -9,6 +9,7 @@ const PLACEHOLDER = ART['../assets/apps/default-256.webp']!;
 
 export const APP_ICON_NAMES = [
   'apps',
+  'guide',
   'settings',
   'explore',
   'weather',

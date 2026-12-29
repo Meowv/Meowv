@@ -28,7 +28,6 @@ const explore = app('app-explore', 'explore', 'Explore', 'explore.title', 'explo
   'scj',
   'bookmarks',
   '网址',
-  '探索',
 ]);
 const wallpaper = app('app-wallpaper', 'wallpapers', 'Wallpaper', 'wallpaper.title', 'wallpaper', [
   'bizhi',
@@ -108,6 +107,15 @@ export const APP_REGISTRY = [
   widgets,
   explore,
   wallpaper,
+  app('app-guide', 'guide', '探索', 'guide.title', 'guide', [
+    'tansuo',
+    '探索 MeowvOS',
+    '新手引导',
+    '教程',
+    '帮助',
+    '指南',
+    'guide',
+  ]),
   settings,
 ] as const;
 
