@@ -3,7 +3,8 @@ import type { WidgetConfig, WidgetType } from './widget';
 export type DesktopItemType = 'app' | 'link' | 'folder' | 'widget';
 
 /** 组件尺寸预设。网格跨度定义在 `WIDGET_SIZE_MAP` 中。 */
-export type WidgetSize = 'mini' | 'small' | 'medium' | 'large' | 'tall' | 'xlarge' | 'slim' | 'portrait';
+export type WidgetSize =
+  'mini' | 'small' | 'medium' | 'large' | 'tall' | 'xlarge' | 'slim' | 'portrait';
 
 /** 各尺寸预设的网格跨度。 */
 export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }> = {
@@ -19,7 +20,14 @@ export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }>
 
 /** 所有组件尺寸，按选择器展示顺序排列。 */
 export const WIDGET_SIZES: readonly WidgetSize[] = [
-  'mini', 'small', 'medium', 'large', 'tall', 'xlarge', 'slim', 'portrait',
+  'mini',
+  'small',
+  'medium',
+  'large',
+  'tall',
+  'xlarge',
+  'slim',
+  'portrait',
 ];
 
 /**
@@ -44,7 +52,10 @@ export const FOLDER_SIZES: readonly WidgetSize[] = ['slim', 'small', 'medium', '
  * 文件夹内部预览网格。窄高与宽扁布局分别沿纵向和横向排开。
  * 未设置尺寸的 1×1 文件夹使用 3×3 小格预览。
  */
-export const FOLDER_PREVIEW_GRID: Record<Exclude<WidgetSize, 'mini'>, { cols: number; rows: number }> = {
+export const FOLDER_PREVIEW_GRID: Record<
+  Exclude<WidgetSize, 'mini'>,
+  { cols: number; rows: number }
+> = {
   small: { cols: 3, rows: 1 },
   slim: { cols: 1, rows: 3 },
   medium: { cols: 2, rows: 2 },
@@ -114,9 +125,16 @@ export const DESKTOP_LIMITS = {
 } as const;
 
 export function isDesktopPosition(value: unknown): value is DesktopPosition {
-  if (value === null || typeof value !== 'object' || !('col' in value) || !('row' in value)) return false;
-  return typeof value.col === 'number' && Number.isInteger(value.col) &&
-    value.col >= 0 && value.col <= DESKTOP_LIMITS.maxGridColumn &&
-    typeof value.row === 'number' && Number.isInteger(value.row) &&
-    value.row >= 0 && value.row <= DESKTOP_LIMITS.maxGridRow;
+  if (value === null || typeof value !== 'object' || !('col' in value) || !('row' in value))
+    return false;
+  return (
+    typeof value.col === 'number' &&
+    Number.isInteger(value.col) &&
+    value.col >= 0 &&
+    value.col <= DESKTOP_LIMITS.maxGridColumn &&
+    typeof value.row === 'number' &&
+    Number.isInteger(value.row) &&
+    value.row >= 0 &&
+    value.row <= DESKTOP_LIMITS.maxGridRow
+  );
 }

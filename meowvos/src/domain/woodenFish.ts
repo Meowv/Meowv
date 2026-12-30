@@ -30,11 +30,7 @@ export function normalizeWoodenFish(value: unknown): WoodenFishSynced | undefine
     if (!DAY_PATTERN.test(day) || !validCount(count)) return undefined;
     cleanDays[day] = count;
   }
-  if (
-    !Array.isArray(muted) ||
-    muted.length > WOODEN_FISH_MAX_MUTED ||
-    !muted.every(validMuted)
-  )
+  if (!Array.isArray(muted) || muted.length > WOODEN_FISH_MAX_MUTED || !muted.every(validMuted))
     return undefined;
   return {
     version: 1,

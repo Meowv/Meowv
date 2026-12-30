@@ -36,7 +36,10 @@ export interface MediaResolvedSource {
  */
 export interface MediaAdapter {
   /** 准备可播放条目的元数据；媒体地址由 resolve 单独解析。 */
-  prepareStart?(signal: AbortSignal, remembered?: MediaItem): MediaItem | null | Promise<MediaItem | null>;
+  prepareStart?(
+    signal: AbortSignal,
+    remembered?: MediaItem,
+  ): MediaItem | null | Promise<MediaItem | null>;
   onScopeChanged?(): void;
   capabilities?(item: MediaItem): { canPrevious: boolean; canNext: boolean };
   /** 候选通过意图检查后才提交队列游标。 */

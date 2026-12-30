@@ -21,16 +21,19 @@ describe('normalizeWoodenFish', () => {
     expect(
       normalizeWoodenFish({ version: 1, total: 1, days: { bad: 1 }, muted: [] }),
     ).toBeUndefined();
-    expect(
-      normalizeWoodenFish({ version: 1, total: 1, days: {}, muted: [''] }),
-    ).toBeUndefined();
+    expect(normalizeWoodenFish({ version: 1, total: 1, days: {}, muted: [''] })).toBeUndefined();
   });
 });
 
 describe('mergeWoodenFish', () => {
   it('is idempotent and keeps the larger count per day', () => {
     const left = { version: 1, total: 10, days: { '2026-12-21': 4 }, muted: ['a'] };
-    const right = { version: 1, total: 15, days: { '2026-12-21': 6, '2026-12-22': 2 }, muted: ['b'] };
+    const right = {
+      version: 1,
+      total: 15,
+      days: { '2026-12-21': 6, '2026-12-22': 2 },
+      muted: ['b'],
+    };
     const merged = mergeWoodenFish(left, right);
     expect(merged).toEqual({
       version: 1,
