@@ -164,9 +164,12 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry]; action: [id
 .meowv-os-menu-item:hover:not(:disabled) {
   background-color: var(--meowv-os-accent-hover);
 }
-.meowv-os-menu-item:focus-visible:not(:disabled),
-.meowv-os-menu-item[aria-expanded='true'] {
+.meowv-os-menu-item[aria-checked='true']:not(:disabled) {
   background-color: var(--meowv-os-selected);
+}
+.meowv-os-menu-item:focus-visible:not(:disabled),
+.meowv-os-menu-item[aria-expanded='true']:not(:disabled) {
+  background-color: var(--meowv-os-focus);
 }
 .meowv-os-menu-item--danger {
   color: var(--meowv-os-danger);
