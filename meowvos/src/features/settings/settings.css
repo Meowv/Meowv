@@ -8,7 +8,7 @@
   height: 40px;
   place-items: center;
   border-radius: 50%;
-  background: var(--meowv-os-selected);
+  background: var(--meowv-os-control);
   overflow: hidden;
 }
 .settings-account-chevron {
