@@ -24,7 +24,7 @@ export const stickyNoteDefinition: WidgetDefinition<'stickyNote'> = {
   config: {
     // Gallery and desktop hosts supply the note reference before saving a widget.
     backupKeys: ['mode', 'noteId'],
-    backupErrorField: draft => {
+    backupErrorField: (draft) => {
       if (draft.mode !== 'single') return 'mode';
       return isNoteId(draft.noteId) ? undefined : 'noteId';
     },
