@@ -4,9 +4,20 @@ import LockScreen from './LockScreen.vue';
 
 const mounted: VueWrapper[] = [];
 
-function mountLock(avatarUrl?: string | null, timeZone?: string | null, name?: string | null): VueWrapper {
+function mountLock(
+  avatarUrl?: string | null,
+  timeZone?: string | null,
+  name?: string | null,
+): VueWrapper {
   const wrapper = mount(LockScreen, {
-    props: { sharedWallpaper: true, language: 'zh', unlockLabel: '解锁', avatarUrl, timeZone, name },
+    props: {
+      sharedWallpaper: true,
+      language: 'zh',
+      unlockLabel: '解锁',
+      avatarUrl,
+      timeZone,
+      name,
+    },
   });
   mounted.push(wrapper);
   return wrapper;

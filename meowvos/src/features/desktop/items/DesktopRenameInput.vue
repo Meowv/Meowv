@@ -1,31 +1,31 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue';
 
-const props = defineProps<{ title: string; label: string; fitContent?: boolean }>()
-const emit = defineEmits<{ finish: [title: string | null, restoreFocus: boolean] }>()
-const draft = ref(props.title)
-const input = ref<HTMLInputElement | null>(null)
-let finished = false
+const props = defineProps<{ title: string; label: string; fitContent?: boolean }>();
+const emit = defineEmits<{ finish: [title: string | null, restoreFocus: boolean] }>();
+const draft = ref(props.title);
+const input = ref<HTMLInputElement | null>(null);
+let finished = false;
 
 function finish(title: string | null, restoreFocus: boolean): void {
-  if (finished) return
-  finished = true
-  emit('finish', title, restoreFocus)
+  if (finished) return;
+  finished = true;
+  emit('finish', title, restoreFocus);
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing || event.keyCode === 229) return
+  if (event.isComposing || event.keyCode === 229) return;
   if (event.key === 'Enter' || event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    finish(event.key === 'Enter' ? draft.value : null, true)
+    event.preventDefault();
+    event.stopPropagation();
+    finish(event.key === 'Enter' ? draft.value : null, true);
   }
 }
 
 onMounted(() => {
-  input.value?.focus()
-  input.value?.select()
-})
+  input.value?.focus();
+  input.value?.select();
+});
 </script>
 
 <template>

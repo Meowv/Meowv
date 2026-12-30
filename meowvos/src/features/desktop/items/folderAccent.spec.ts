@@ -18,7 +18,9 @@ const icon = sources['/src/features/desktop/items/DesktopIcon.vue']!.replace(
 );
 
 it('文件夹滚动条用主题色混色替代纯白', () => {
-  expect(readFileSync('src/shared/styles/tokens.css', 'utf8')).toMatch(/--meowv-os-scrollbar-thumb:\s*color-mix\(in srgb, var\(--meowv-os-accent\)/);
+  expect(readFileSync('src/shared/styles/tokens.css', 'utf8')).toMatch(
+    /--meowv-os-scrollbar-thumb:\s*color-mix\(in srgb, var\(--meowv-os-accent\)/,
+  );
   expect(modal).toMatch(
     /\.folder-scrollbar::before\s*\{\s*background:\s*var\(--meowv-os-scrollbar-track\)/,
   );
