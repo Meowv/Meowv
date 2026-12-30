@@ -141,9 +141,7 @@ body.popup-dragging * {
 /* 主菜单与子菜单独立成面，控制中心详情沿用较厚的底色。 */
 .context-menu-glass.liquid-lite[role='menu'] {
   --liquid-menu: var(--menu-glass-fill, var(--surface));
-  box-shadow:
-    var(--menu-glass-edge, 0 0 transparent), var(--liquid-lite-rim), var(--liquid-depth),
-    var(--glass-shadow);
+  box-shadow: var(--glass-shadow);
 }
 
 .liquid-lite .meowv-os-menu-item:active:enabled {
