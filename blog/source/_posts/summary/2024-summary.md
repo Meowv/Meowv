@@ -1,5 +1,6 @@
 ---
 title: 2024年终总结
+img: /images/summary/2024-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2025-01-24 09:00:00
 categories: Summary

@@ -1,5 +1,6 @@
 ---
 title: 2023年终总结
+img: /images/summary/2023-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2024-01-27 20:30:00
 categories: Summary

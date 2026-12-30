@@ -1,5 +1,6 @@
 ---
 title: 2020年终总结
+img: /images/summary/2020-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2021-01-14 15:11:14
 categories: Summary

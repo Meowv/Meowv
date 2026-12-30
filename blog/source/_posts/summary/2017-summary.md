@@ -1,5 +1,6 @@
 ---
 title: 2017年终总结
+img: /images/summary/2017-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2018-01-02 13:01:02
 categories: Summary

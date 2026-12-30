@@ -1,5 +1,6 @@
 ---
 title: 2021年终总结
+img: /images/summary/2021-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2022-01-11 19:08:44
 categories: Summary

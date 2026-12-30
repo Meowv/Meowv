@@ -1,5 +1,6 @@
 ---
 title: 2022年终总结
+img: /images/summary/2022-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2023-01-16 11:46:26
 categories: Summary
