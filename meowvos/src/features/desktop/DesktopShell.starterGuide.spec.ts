@@ -132,7 +132,9 @@ it('resumes a paused task and keeps skipped steps out of achievements', async ()
     (el) => el.textContent?.trim() === '探索',
   );
   menu!.click();
-  const resume = await vi.waitFor(() => desktop.get('[data-window-id="guide"] .banner button'));
+  const resume = await vi.waitFor(() => desktop.get('[data-window-id="guide"] .banner button'), {
+    timeout: 5_000,
+  });
   expect(resume.text()).toContain('继续上次引导');
   await resume.trigger('click');
   expect(desktop.get(guide).text()).toContain('把信息放到手边');

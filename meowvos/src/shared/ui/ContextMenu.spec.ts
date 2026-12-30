@@ -249,6 +249,11 @@ it('菜单空白区可拖动，菜单项仍保持点击语义', async () => {
   expect(wrapper.emitted('close')).toBeUndefined();
 
   window.dispatchEvent(pointer('pointerup', 55, 65));
+  // 拖动结束产生的 click 应被拦截，下一次独立点击才能选择菜单项。
+  const release = new MouseEvent('click', { bubbles: true, cancelable: true });
+  menu.dispatchEvent(release);
+  expect(release.defaultPrevented).toBe(true);
+  expect(wrapper.emitted('select')).toBeUndefined();
   const item = menu.querySelector('button') as HTMLButtonElement;
   item.click();
   expect(wrapper.emitted('select')?.[0]).toEqual(['edit']);

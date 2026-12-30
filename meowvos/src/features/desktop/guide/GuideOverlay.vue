@@ -360,8 +360,7 @@ nav button {
   box-shadow: none;
 }
 .samples button:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 2px;
+  background: var(--meowv-os-focus);
 }
 .samples button span {
   position: absolute;
@@ -413,7 +412,7 @@ nav button {
   padding: 12px 25px;
   font-size: 15px;
   background: #ffffff26;
-  border: 1px solid #ffffff42;
+  border: 1px solid transparent;
 }
 .welcome .primary {
   background: #fff;

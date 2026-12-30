@@ -37,5 +37,5 @@ it('源文件仅空文件夹场景引入 FolderGlyph，不替换站点图标与�
   expect(icon).toMatch(/<FolderGlyph v-if="!previewLinks.length"/);
   expect(icon).not.toMatch(/<FolderGlyph v-else/);
   expect(dock).toMatch(/<FolderGlyph v-else size="72%" data-dock-empty-folder \/>/);
-  expect(dock).toMatch(/<FolderPreviewIcon v-for="item in entry.folderCover.items"/);
+  expect(dock).toMatch(/<FolderPreviewIcon\s+v-for="item in entry.folderCover.items"/);
 });

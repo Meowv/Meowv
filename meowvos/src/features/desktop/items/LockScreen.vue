@@ -273,10 +273,7 @@ onBeforeUnmount(() => {
 .meowv-os-lock-avatar {
   width: min(72px, 14dvh);
   aspect-ratio: 1;
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 76%),
-    0 0 0 4px rgb(255 255 255 / 22%),
-    0 8px 24px rgb(0 0 0 / 32%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 32%);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {

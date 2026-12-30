@@ -1386,7 +1386,6 @@ defineExpose({
   inset: 0;
   pointer-events: none;
   border-radius: 14px;
-  border: 2px solid rgb(255 255 255 / 88%);
   background: rgb(255 255 255 / 15%);
   box-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 12%),

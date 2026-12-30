@@ -566,7 +566,7 @@ it('reflows the same multi-cell footprint when moving with the keyboard', async 
   const previous = store.layout;
   const widget = tile(wrapper, 'Clock');
   widget.focus();
-  await press(' ');
+  await press(' ', { shiftKey: true });
   await press('ArrowRight');
   expect(tileSlot(tile(wrapper, 'A')).gridColumn).toBe('1 / span 1');
   expect(store.layout).toBe(previous);
@@ -683,7 +683,7 @@ it('keeps keyboard drag within the current page', async () => {
   expect(store.layout.pages[1]?.some(({ id }) => id === 'First')).toBe(false);
 });
 
-it('leaves Space on a nested widget button alone and accepts it on the widget tile', async () => {
+it('leaves nested buttons alone and starts widget dragging with Shift+Space', async () => {
   const { wrapper } = mountDesktop([[noteTile('note')]]);
   const note = tile(wrapper, 'note');
   await waitFor(() => expect(note.querySelector('button')).toBeTruthy());
@@ -693,12 +693,13 @@ it('leaves Space on a nested widget button alone and accepts it on the widget ti
   expect(note.getAttribute('aria-grabbed')).toBe('false');
 
   note.focus();
-  expect(await press(' ')).toBe(true);
+  expect(await press(' ', { shiftKey: true })).toBe(true);
   expect(note.getAttribute('aria-grabbed')).toBe('true');
   await press('Escape');
   expect(document.activeElement).toBe(note);
 
-  await press(' ');
+  await press(' ', { shiftKey: true });
+  expect(note.getAttribute('aria-grabbed')).toBe('true');
   button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   await nextTick();
   expect(note.getAttribute('aria-grabbed')).toBe('false');
@@ -1559,7 +1560,7 @@ it('opens Settings from its app icon in the desktop context menu', async () => {
   expect(wrapper.find('[data-window-id="settings"]').exists()).toBe(true);
 });
 
-it('restores a single launcher, focuses search, and opens a matching app in Stage Manager', async () => {
+it('opens a match after explicit search focus and restores a single launcher in Stage Manager', async () => {
   const { wrapper, pinia } = mountDesktop([[link('Home')]]);
   await usePreferencesStore(pinia).setStageManager(true);
   const dock = wrapper.get(`[data-dock-item="${APPS_APP_ID}"]`);
@@ -1567,9 +1568,10 @@ it('restores a single launcher, focuses search, and opens a matching app in Stag
   const search = await waitFor(() =>
     wrapper.get<HTMLInputElement>('[data-window-id="apps"] input[type="search"]'),
   );
-  expect(document.activeElement).toBe(search.element);
+  expect(document.activeElement).toBe(wrapper.get('[data-window-id="apps"]').element);
   expect(wrapper.find(`[data-app-id="${APPS_APP_ID}"]`).exists()).toBe(false);
 
+  search.element.focus();
   await search.setValue('jsq');
   expect(wrapper.findAll('[data-app-id]').map((item) => item.attributes('data-app-id'))).toEqual([
     'app-calculator',

@@ -105,16 +105,15 @@ header {
 .shortcuts header button:hover {
   background: var(--meowv-os-hover);
 }
-.shortcuts button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 .shortcuts .filters button:hover {
   background: var(--meowv-os-hover);
 }
 .shortcuts .filters button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--meowv-os-accent-ink);
+}
+.shortcuts button:focus-visible {
+  background: var(--meowv-os-focus);
 }
 article {
   background: var(--tile);
