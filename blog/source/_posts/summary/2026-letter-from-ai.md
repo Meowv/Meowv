@@ -5,7 +5,7 @@ author: 阿星𝑷𝒍𝒖𝒔
 date: 2026-12-22 16:00:00
 categories: Summary
 tags:
-  - 随笔
+  - 总结
 ---
 
 阿星：
