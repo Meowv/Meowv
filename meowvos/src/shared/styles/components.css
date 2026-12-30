@@ -450,7 +450,7 @@ body.popup-dragging * {
     transform 0.15s ease;
 }
 
-.meowv-os-list-row:hover:not(:disabled) {
+.meowv-os-list-row:hover:not(:disabled, [aria-current='true'], [aria-selected='true']) {
   background: var(--meowv-os-accent-hover);
 }
 
