@@ -160,6 +160,6 @@ function dayLabel(date: string): string {
 }
 .weather-day-forecast small {
   color: var(--weather-accent-soft);
-  font-size: 9px;
+  font-size: var(--text-micro-size);
 }
 </style>
