@@ -1,7 +1,7 @@
 import { appearanceIcons } from '@/shared/icons/maps';
 import type { ControlSize } from '@/domain/controlCenter';
 import type { useDeviceStore } from '@/features/device';
-import type { usePreferencesStore } from '@/features/preferences';
+import { APPEARANCE_MODES, type usePreferencesStore } from '@/features/preferences';
 import type { Translate } from '@/i18n';
 import type { AppIconName, SystemIconName, UiIconName } from '@/shared/icons/types';
 import type { MediaSource } from '@/domain/media';
@@ -39,11 +39,11 @@ interface ControlState {
 }
 
 const compactSizes = ['1x1', '2x1'] as const;
-export const appearanceOptions = [
-  { id: 'light', label: 'settings.appearance.light', icon: appearanceIcons.light },
-  { id: 'dark', label: 'settings.appearance.dark', icon: appearanceIcons.dark },
-  { id: 'system', label: 'settings.appearance.system', icon: appearanceIcons.system },
-] as const;
+export const appearanceOptions = APPEARANCE_MODES.map((id) => ({
+  id,
+  label: `settings.appearance.${id}` as const,
+  icon: appearanceIcons[id],
+}));
 
 type ActionResult = void | Promise<void | boolean>;
 
@@ -172,11 +172,11 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     id: 'appearance',
     title: 'controlCenter.appearance',
     category: 'appearance',
-    icon: appearanceOptions[2].icon,
+    icon: appearanceIcons.system,
     kind: 'selector',
     run: ({ preferences }) => {
       const current = appearanceOptions.findIndex(({ id }) => id === preferences.appearance);
-      const next = appearanceOptions[current + 1] ?? appearanceOptions[0];
+      const next = appearanceOptions[current + 1] ?? appearanceOptions[0]!;
       return preferences.setAppearance(next.id);
     },
     supportsMenuBar: true,
@@ -185,7 +185,7 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     keywords: ['主题', '浅色', '深色', '自动', 'light', 'dark', 'auto'],
     state: ({ preferences, t }) => {
       const { icon, label } =
-        appearanceOptions.find(({ id }) => id === preferences.appearance) ?? appearanceOptions[2];
+        appearanceOptions.find(({ id }) => id === preferences.appearance) ?? appearanceOptions[0]!;
       return { icon, subtitle: t(label) };
     },
   },

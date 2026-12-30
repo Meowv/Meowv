@@ -12,6 +12,38 @@ import { useControlCenterStore } from './store';
 vi.mock('@/features/music', () => ({ useMusicStore: vi.fn() }));
 vi.mock('@/features/radio', () => ({ useRadioStore: vi.fn() }));
 
+it('uses the settings appearance order and moves the selection with arrow keys', async () => {
+  setActivePinia(createPinia());
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        const runtime = useControlRuntime({
+          dynamicWallpaper: false,
+          wallpaperPaused: false,
+          wallpaperLoading: false,
+          toggleWallpaper() {},
+          nextWallpaper() {},
+          lock() {},
+          openApp() {},
+        });
+        return () => h(ControlCenter, { inset: 0, editing: false, runtime });
+      },
+    }),
+    { attachTo: document.body },
+  );
+  try {
+    const options = wrapper.get('.control-appearance-options').findAll('[role="radio"]');
+    expect(options.map((option) => option.text())).toEqual(['跟随系统', '浅色', '深色']);
+    await options[0]!.trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    expect(document.activeElement).toBe(options[2]!.element);
+    expect(options[2]!.attributes('aria-checked')).toBe('true');
+    expect(options.map((option) => option.attributes('tabindex'))).toEqual(['-1', '-1', '0']);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('follows the active or paused source without retargeting dedicated cards', async () => {
   setActivePinia(createPinia());
   const media = useMediaStore();

@@ -262,12 +262,12 @@
   font-weight: 600;
 }
 
-.control-appearance-options button[aria-pressed='true'] {
+.control-appearance-options button[aria-checked='true'] {
   background: var(--meowv-os-selected);
   color: var(--meowv-os-accent);
 }
 
-.control-appearance-options button:hover:not(:disabled) {
+.control-appearance-options button:hover:not(:disabled, [aria-checked='true']) {
   background: var(--meowv-os-accent-hover);
 }
 
@@ -662,7 +662,7 @@
 .control-tile-button:focus-visible,
 .control-edit-button:focus-visible,
 .control-detail-back:focus-visible,
-.control-appearance-options button:focus-visible {
+.control-appearance-options button:enabled:focus-visible {
   background-color: var(--meowv-os-focus);
 }
 
