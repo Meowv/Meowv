@@ -338,8 +338,8 @@ nav button {
   min-height: 36px;
 }
 .primary {
-  background: var(--accent);
-  color: white;
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
   margin-left: auto;
 }
 .samples {

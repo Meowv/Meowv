@@ -16,6 +16,33 @@ it('keeps the CSS accent token in sync with the default theme color', () => {
   expect(cssAccent!.toLowerCase()).toBe(THEME_COLORS.green.toLowerCase());
 });
 
+it('keeps primary button text readable for every accent in both appearances', () => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  function luminance(channels: number[]) {
+    const [r, g, b] = channels.map((v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  }
+  const mixes = [
+    ...tokenSource.matchAll(/color-mix\(in srgb, var\(--accent\) (\d+)%, (#[a-f0-9]{6})\)/g),
+  ];
+  expect(mixes).toHaveLength(2);
+  expect(tokenSource).toContain('--meowv-os-accent-ink: light-dark(#fff, #111827)');
+  for (const accent of Object.values(THEME_COLORS)) {
+    mixes.forEach(([, percent, base], mode) => {
+      const ratio = Number(percent) / 100;
+      const channels = rgb(base!);
+      const bg = luminance(rgb(accent).map((v, i) => v * ratio + channels[i]! * (1 - ratio)));
+      const fg = luminance(rgb(mode === 0 ? '#ffffff' : '#111827'));
+      expect((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05), accent).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    });
+  }
+});
+
 it('stores both ends of the Dock size range', async () => {
   const { settings, target } = setupStorage();
   for (const size of [24, 32]) {
