@@ -278,7 +278,7 @@
 }
 .calculator-history-mode {
   color: var(--calc-ink);
-  font-size: 10px;
+  font-size: var(--text-micro-size);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -384,7 +384,7 @@
   display: flex;
   justify-content: space-between;
   color: var(--calc-muted);
-  font-size: 10px;
+  font-size: var(--text-micro-size);
 }
 
 @container (width < 570px) {
