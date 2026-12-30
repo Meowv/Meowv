@@ -247,14 +247,12 @@ aside {
   max-height: calc(100dvh - 136px);
   overflow: auto;
   padding: 17px;
-  border-radius: 23px;
+  border-radius: var(--radius-window);
   background: var(--meowv-os-raised);
   color: var(--text);
-  box-shadow:
-    0 14px 50px #0003,
-    inset 0 0 0 1px #8883;
+  box-shadow: var(--panel-shadow);
   backdrop-filter: blur(32px);
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .welcome {
   inset: 0;
@@ -369,7 +367,7 @@ nav button {
   border-radius: 8px;
   background: #111827e6;
   color: white;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   padding: 4px 10px;
   opacity: 0;
   pointer-events: none;
@@ -433,7 +431,7 @@ button:hover {
 @media (prefers-reduced-motion: no-preference) {
   .samples button {
     animation: pop 0.44s cubic-bezier(0.22, 1.35, 0.45, 1) backwards;
-    transition: transform 0.18s ease-out;
+    transition: transform var(--duration-normal) ease-out;
   }
   @keyframes pop {
     from {
