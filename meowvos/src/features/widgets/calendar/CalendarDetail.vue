@@ -1140,7 +1140,7 @@ function handleDayMenu(id: string): void {
   margin-inline-end: 4px;
   border-radius: 999px;
   background: color-mix(in srgb, currentColor 15%, transparent);
-  font-size: 10px;
+  font-size: var(--text-micro-size);
   font-weight: 700;
   line-height: 1.35;
 }
@@ -1168,7 +1168,7 @@ function handleDayMenu(id: string): void {
 .calendar-upcoming time,
 .calendar-upcoming small {
   color: var(--calendar-secondary);
-  font-size: 10px;
+  font-size: var(--text-micro-size);
   font-variant-numeric: tabular-nums;
 }
 @container calendar-detail (max-width: 479px) {
