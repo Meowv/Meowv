@@ -10,9 +10,9 @@
  */
 export function disableNativeContextMenu(target: EventTarget = window): () => void {
   const prevent = (event: Event): void => {
-    event.preventDefault()
-  }
+    event.preventDefault();
+  };
 
-  target.addEventListener('contextmenu', prevent, true)
-  return () => target.removeEventListener('contextmenu', prevent, true)
+  target.addEventListener('contextmenu', prevent, true);
+  return () => target.removeEventListener('contextmenu', prevent, true);
 }
