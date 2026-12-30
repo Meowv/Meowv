@@ -116,6 +116,28 @@ body.popup-dragging * {
   box-shadow: var(--liquid-lite-rim), var(--glass-shadow);
 }
 
+.meowv-os-select-trigger {
+  min-height: var(--control-size-compact);
+  border-radius: var(--radius-control-compact);
+  background-color: var(--meowv-os-control);
+  color: var(--text);
+  transition: background-color var(--duration-fast);
+}
+.meowv-os-select-trigger:hover:enabled {
+  background-color: var(--meowv-os-accent-hover);
+}
+.meowv-os-select-trigger:enabled:is(:focus-visible, [aria-expanded='true']) {
+  background-color: var(--meowv-os-focus);
+}
+.meowv-os-select-trigger:disabled {
+  opacity: 0.45;
+}
+@media (any-pointer: coarse) {
+  .meowv-os-select-trigger {
+    min-height: var(--control-size-touch);
+  }
+}
+
 /* 主菜单与子菜单独立成面，控制中心详情沿用较厚的底色。 */
 .context-menu-glass.liquid-lite[role='menu'] {
   --liquid-menu: var(--menu-glass-fill, var(--surface));

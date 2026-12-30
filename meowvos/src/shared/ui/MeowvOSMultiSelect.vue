@@ -80,7 +80,7 @@ function choose(id: string): void {
   <button
     type="button"
     v-bind="$attrs"
-    class="meowv-os-multi-select meowv-os-control-glow"
+    class="meowv-os-multi-select meowv-os-select-trigger meowv-os-control-glow"
     :aria-label="label + '：' + summary"
     aria-haspopup="menu"
     :aria-expanded="!!anchor"
@@ -112,14 +112,7 @@ function choose(id: string): void {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  min-height: 30px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: var(--meowv-os-selected);
-  color: var(--text);
-}
-.meowv-os-multi-select:is(:hover, [aria-expanded='true']) {
-  background: var(--meowv-os-hover);
+  padding: 3px 10px;
 }
 .meowv-os-multi-select > span {
   min-width: 0;
@@ -130,7 +123,7 @@ function choose(id: string): void {
 .meowv-os-multi-select-arrow {
   flex: none;
   transform: rotate(90deg);
-  color: var(--meowv-os-accent);
+  color: var(--text-secondary);
 }
 </style>
 <style>

@@ -115,7 +115,7 @@ function clearSearch(event: KeyboardEvent) {
       v-else
       :id="fieldId"
       type="button"
-      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--meowv-os-selected)] text-left text-[var(--text)] transition-all focus:outline-none"
+      class="meowv-os-select-trigger flex w-full items-center justify-between text-left"
       :class="
         compact
           ? 'px-2.5 py-1.5 text-(length:--text-control-size)'
@@ -131,7 +131,7 @@ function clearSearch(event: KeyboardEvent) {
       <UiIcon
         name="chevron-down"
         :size="14"
-        class="ml-2 h-3.5 w-3.5 shrink-0 text-[var(--meowv-os-accent)] transition-transform"
+        class="ml-2 h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)] transition-transform"
         :class="open ? 'rotate-180' : ''"
       />
     </button>

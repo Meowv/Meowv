@@ -53,7 +53,7 @@ function choose(id: string): void {
   <button
     type="button"
     v-bind="$attrs"
-    class="meowv-os-select settings-select meowv-os-control-glow"
+    class="meowv-os-select meowv-os-select-trigger settings-select meowv-os-control-glow"
     :aria-label="label + '：' + (entries.find((item) => item.checked)?.label ?? '')"
     aria-haspopup="menu"
     :aria-expanded="!!anchor"
@@ -72,7 +72,7 @@ function choose(id: string): void {
       :x="anchor.x"
       :y="anchor.y"
       :return-target="anchor.trigger"
-      :min-width="anchor.width"
+      :min-width="Math.max(anchor.width, 120)"
       @select="choose"
       @close="anchor = undefined"
     />
@@ -85,17 +85,7 @@ function choose(id: string): void {
   align-items: center;
   gap: 6px;
   max-width: 56%;
-  min-height: var(--control-size-compact);
-  padding: 3px 8px;
-  border-radius: var(--radius-control-compact);
-  background: var(--meowv-os-selected);
-  color: var(--text);
-}
-.meowv-os-select:hover {
-  background: var(--meowv-os-hover);
-}
-.meowv-os-select:is(:focus-visible, [aria-expanded='true']) {
-  background: var(--meowv-os-focus);
+  padding: 3px 10px;
 }
 .meowv-os-select > span {
   min-width: 0;
@@ -106,12 +96,7 @@ function choose(id: string): void {
 .meowv-os-select-arrow {
   flex: none;
   transform: rotate(90deg);
-  color: var(--meowv-os-accent);
-}
-@media (pointer: coarse) {
-  .meowv-os-select {
-    min-height: var(--control-size-touch);
-  }
+  color: var(--text-secondary);
 }
 </style>
 <style>
