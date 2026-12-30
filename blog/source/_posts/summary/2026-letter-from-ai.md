@@ -1,5 +1,6 @@
 ---
 title: 在 2026 年即将结束的时候
+img: /images/summary/2026-letter-from-ai.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2026-12-22 16:00:00
 categories: Summary
