@@ -1,1 +1,1 @@
-export * from '@/shared/drag/flipAnimation'
+export * from '@/shared/drag/flipAnimation';
