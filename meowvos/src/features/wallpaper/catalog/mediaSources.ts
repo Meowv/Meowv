@@ -9,5 +9,10 @@ export function catalogMedia(item: WallpaperItem) {
   const cover = allowed(item.coverUrl);
   const preview = item.contentType === 'dynamic' ? allowed(item.previewVideoUrl) : cover;
   const apply = allowed(item.applicationUrl);
-  return { thumbnail: allowed(item.thumbnailUrl) ?? cover, cover, preview, apply: apply ?? preview };
+  return {
+    thumbnail: allowed(item.thumbnailUrl) ?? cover,
+    cover,
+    preview,
+    apply: apply ?? preview,
+  };
 }

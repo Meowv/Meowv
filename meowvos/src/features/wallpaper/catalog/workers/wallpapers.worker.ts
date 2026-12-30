@@ -391,7 +391,8 @@ self.onmessage = async (event: MessageEvent<WallpaperWorkerRequest>) => {
     switch (request.action) {
       case 'categories':
         response.data = filterCategories(
-          (await loadCatalog(bucketKey(request.payload.device, request.payload.content))).catalog.categories,
+          (await loadCatalog(bucketKey(request.payload.device, request.payload.content))).catalog
+            .categories,
           request.payload.device,
           request.payload.content,
         );

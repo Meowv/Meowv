@@ -23,9 +23,12 @@ const video = computed(() =>
 watch(url, () => {
   failed.value = false;
 });
-watch(() => props.videoUrl, () => {
-  failedVideo.value = false;
-});
+watch(
+  () => props.videoUrl,
+  () => {
+    failedVideo.value = false;
+  },
+);
 </script>
 
 <template>

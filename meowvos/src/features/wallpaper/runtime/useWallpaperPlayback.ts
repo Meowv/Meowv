@@ -6,7 +6,8 @@ export function useWallpaperPlayback(
   covered: () => boolean = () => false,
 ) {
   const hidden = ref(typeof document !== 'undefined' && document.hidden);
-  const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+  const motion =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
   const reducedMotion = ref(motion?.matches ?? false);
 
   function refresh(): void {
@@ -24,7 +25,10 @@ export function useWallpaperPlayback(
     motion?.removeEventListener?.('change', refresh);
   });
 
-  const canPlay = computed(() => !reducedMotion.value &&
-    (mode() === 'always' || (!hidden.value && (mode() !== 'performance' || !covered()))));
+  const canPlay = computed(
+    () =>
+      !reducedMotion.value &&
+      (mode() === 'always' || (!hidden.value && (mode() !== 'performance' || !covered()))),
+  );
   return { canPlay, reducedMotion };
 }

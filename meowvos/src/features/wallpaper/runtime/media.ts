@@ -1,7 +1,4 @@
-import {
-  wallpaperUrlIsAllowed,
-  type WallpaperSource,
-} from '@/domain/wallpaper';
+import { wallpaperUrlIsAllowed, type WallpaperSource } from '@/domain/wallpaper';
 import { canDisplayWallpaper } from '../wallpaperImage';
 
 export type PreparedWallpaper =
