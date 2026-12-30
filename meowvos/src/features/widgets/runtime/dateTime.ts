@@ -1,7 +1,6 @@
 import { effectiveTimeZone } from '@/shared/time/timeZones';
 
-const ISO_DATE =
-  /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+const ISO_DATE = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 const WALL_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const OFFSET_SAMPLE_DISTANCE = 36 * 60 * 60 * 1000;
 

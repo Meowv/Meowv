@@ -17,7 +17,13 @@ it('rejects impossible dates, times and date-only instants', () => {
   for (const value of ['', 'invalid', '2026-02-30T12:00', '2026-11-27T25:00', '2026-01-01T24:00']) {
     expect(dateTimeInputIso(value, 'UTC'), value).toBeNull();
   }
-  for (const value of ['', '2026-02-17', '2026-02-29', '2026-02-30T00:00:00Z', '2026-01-01T24:00:00Z']) {
+  for (const value of [
+    '',
+    '2026-02-17',
+    '2026-02-29',
+    '2026-02-30T00:00:00Z',
+    '2026-01-01T24:00:00Z',
+  ]) {
     expect(parseTargetDate(value), value).toBeNaN();
   }
   expect(parseTargetDate('2026-12-27T00:00:00+08:00')).toBe(Date.parse('2026-12-26T16:00:00Z'));

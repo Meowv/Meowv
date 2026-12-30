@@ -27,7 +27,6 @@ defineProps<{ t: Translate; saveState: WidgetConfigSaveState }>();
   </button>
 </template>
 
-
 <style scoped>
 .meowv-os-title-confirm:disabled {
   cursor: default;
