@@ -65,6 +65,11 @@
   flex: 0 0 var(--desktop-page-dot-button-size);
 }
 
+.desktop-page-dot-button > span,
+.desktop-page-dot-current {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
 .desktop-page-dot-current {
   --desktop-page-dot-position: calc(
     var(--desktop-page-dot-button-size) / 2 + var(--desktop-page-index) *
