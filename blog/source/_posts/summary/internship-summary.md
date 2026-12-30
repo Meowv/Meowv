@@ -1,5 +1,6 @@
 ---
 title: 我的实习记录
+img: /images/summary/internship-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2016-04-18 16:00:31
 categories: Summary

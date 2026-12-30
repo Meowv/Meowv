@@ -1,5 +1,6 @@
 ---
 title: 从读大学到工作，我的这几年时光是如何度过的
+img: /images/summary/from-college-to-work.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2020-10-22 11:04:22
 categories: Summary

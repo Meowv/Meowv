@@ -1,5 +1,6 @@
 ---
 title: 实习“满月”工作感受
+img: /images/summary/internship-month-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2016-05-18 15:27:18
 categories: Summary

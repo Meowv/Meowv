@@ -1,5 +1,6 @@
 ---
 title: 新冠病毒战疫总结
+img: /images/summary/COVID-19-battle-summary.jpg
 author: 阿星𝑷𝒍𝒖𝒔
 date: 2020-08-20
 categories: Summary
