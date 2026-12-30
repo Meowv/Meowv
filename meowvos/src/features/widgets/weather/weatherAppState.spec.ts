@@ -34,7 +34,10 @@ function open(scopeStorage: ReturnType<typeof shallowRef<ScopedStorage | null>>)
 
 it('restores order and selection across reopen without leaking them into another account', async () => {
   const adapter = new MemoryStorageAdapter();
-  const first = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.example', userId: 'a' });
+  const first = new ScopedStorage(adapter, {
+    serverOrigin: 'https://meowv-os.example',
+    userId: 'a',
+  });
   const second = new ScopedStorage(adapter, { ...first.scope, userId: 'b' });
   const storage = shallowRef<ScopedStorage | null>(first);
   const window = open(storage);

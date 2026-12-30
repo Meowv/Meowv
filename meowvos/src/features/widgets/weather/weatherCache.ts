@@ -1,22 +1,22 @@
-import type { ScopedStorage } from '@/core/storage/scopedStorage'
-import type { WeatherPayload } from '@/core/api/types'
+import type { ScopedStorage } from '@/core/storage/scopedStorage';
+import type { WeatherPayload } from '@/core/api/types';
 
-import { isWeatherReading } from './weatherReading'
+import { isWeatherReading } from './weatherReading';
 
-const KEY = 'weather-readings-v2'
-const MAX_ENTRIES = 32
-const MAX_STALE_MS = 6 * 60 * 60 * 1000
-const CLOCK_TOLERANCE_MS = 5 * 60 * 1000
-const writes = new WeakMap<ScopedStorage, Promise<void>>()
+const KEY = 'weather-readings-v2';
+const MAX_ENTRIES = 32;
+const MAX_STALE_MS = 6 * 60 * 60 * 1000;
+const CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
+const writes = new WeakMap<ScopedStorage, Promise<void>>();
 
 export function isRecentWeather(reading: WeatherPayload): boolean {
-  const age = Date.now() - reading.updatedAt
-  return age >= -CLOCK_TOLERANCE_MS && age < MAX_STALE_MS
+  const age = Date.now() - reading.updatedAt;
+  return age >= -CLOCK_TOLERANCE_MS && age < MAX_STALE_MS;
 }
 
 async function entries(storage: ScopedStorage, key = KEY): Promise<Record<string, WeatherPayload>> {
-  const record = await storage.getJson<Record<string, WeatherPayload>>(key).catch(() => null)
-  return record && typeof record === 'object' && !Array.isArray(record) ? record : {}
+  const record = await storage.getJson<Record<string, WeatherPayload>>(key).catch(() => null);
+  return record && typeof record === 'object' && !Array.isArray(record) ? record : {};
 }
 
 export async function readWeatherCache(
@@ -24,25 +24,39 @@ export async function readWeatherCache(
   key: string,
   unit: 'C' | 'F',
 ): Promise<WeatherPayload | undefined> {
-  await writes.get(storage)
-  const reading = (await entries(storage))[key]
-  return isWeatherReading(reading, unit) && isRecentWeather(reading) ? { ...reading, stale: true } : undefined
+  await writes.get(storage);
+  const reading = (await entries(storage))[key];
+  return isWeatherReading(reading, unit) && isRecentWeather(reading)
+    ? { ...reading, stale: true }
+    : undefined;
 }
 
-export function saveWeatherCache(storage: ScopedStorage, key: string, reading: WeatherPayload): Promise<void> {
-  if (reading.stale || !isRecentWeather(reading)) return Promise.resolve()
-  const next = (writes.get(storage) ?? Promise.resolve()).then(async () => {
-    const record = await entries(storage)
-    const previous = record[key]
-    if (isWeatherReading(previous, reading.unit) && isRecentWeather(previous) &&
-      previous.updatedAt > reading.updatedAt) return
-    record[key] = reading
-    const kept = Object.entries(record)
-      .filter(([, value]) => isWeatherReading(value, value?.unit) && isRecentWeather(value))
-      .sort((left, right) => right[1].updatedAt - left[1].updatedAt)
-      .slice(0, MAX_ENTRIES)
-    await storage.setJson(KEY, Object.fromEntries(kept))
-  }).catch(() => { /* The weather card still works when local storage is full or unavailable. */ })
-  writes.set(storage, next)
-  return next
+export function saveWeatherCache(
+  storage: ScopedStorage,
+  key: string,
+  reading: WeatherPayload,
+): Promise<void> {
+  if (reading.stale || !isRecentWeather(reading)) return Promise.resolve();
+  const next = (writes.get(storage) ?? Promise.resolve())
+    .then(async () => {
+      const record = await entries(storage);
+      const previous = record[key];
+      if (
+        isWeatherReading(previous, reading.unit) &&
+        isRecentWeather(previous) &&
+        previous.updatedAt > reading.updatedAt
+      )
+        return;
+      record[key] = reading;
+      const kept = Object.entries(record)
+        .filter(([, value]) => isWeatherReading(value, value?.unit) && isRecentWeather(value))
+        .sort((left, right) => right[1].updatedAt - left[1].updatedAt)
+        .slice(0, MAX_ENTRIES);
+      await storage.setJson(KEY, Object.fromEntries(kept));
+    })
+    .catch(() => {
+      /* The weather card still works when local storage is full or unavailable. */
+    });
+  writes.set(storage, next);
+  return next;
 }

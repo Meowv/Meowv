@@ -29,8 +29,13 @@ function markAge(reading: WeatherPayload): WeatherPayload {
 
 function isTemporaryFailure(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.code === 'weather_invalid_response') return false;
-  return error.code === 'network_error' || error.code === 'timeout' ||
-    error.status === 502 || error.status === 503 || error.status === 504;
+  return (
+    error.code === 'network_error' ||
+    error.code === 'timeout' ||
+    error.status === 502 ||
+    error.status === 503 ||
+    error.status === 504
+  );
 }
 
 interface WeatherResource {
@@ -68,7 +73,9 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
   let retryCount = 0;
   function schedule(delay = REFRESH_MS): void {
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => { void refresh(); }, delay);
+    timer = window.setTimeout(() => {
+      void refresh();
+    }, delay);
   }
   void cached?.then((previous) => {
     if (!signal.aborted && state.value.status === 'loading' && !reading.value)
