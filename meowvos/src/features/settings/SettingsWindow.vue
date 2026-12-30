@@ -314,6 +314,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                       :model-value="settings.timeZone"
                       :t="t"
                       :local-label="followSystemLabel"
+                      :local-summary="narrow ? t('common.timeZone.followSystemShort') : undefined"
                       compact
                       @update:model-value="(zone) => save(() => settings.setTimeZone(zone))"
                     />

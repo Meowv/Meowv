@@ -22,6 +22,8 @@ const props = defineProps<{
   t: Translate;
   /** 空值选项的文案，默认「本地时间」。 */
   localLabel?: string;
+  /** 仅缩短空值时的按钮文字，保留完整的选项和读屏名称。 */
+  localSummary?: string;
   compact?: boolean;
   /** 在内容自适应的配置窗中直接展示搜索和选项，让列表参与窗口测量。 */
   inline?: boolean;
@@ -122,12 +124,16 @@ function clearSearch(event: KeyboardEvent) {
           : 'px-4 py-3.5 text-(length:--text-body-size)'
       "
       :aria-expanded="open"
+      :aria-label="selectedLabel"
+      :title="selectedLabel"
       ref="anchor"
       aria-haspopup="dialog"
       :aria-controls="open ? fieldId + '-panel' : undefined"
       @click="open ? close(true) : (open = true)"
     >
-      <span class="min-w-0 truncate">{{ selectedLabel }}</span>
+      <span class="min-w-0 truncate">{{
+        !modelValue && localSummary ? localSummary : selectedLabel
+      }}</span>
       <UiIcon
         name="chevron-down"
         :size="14"
@@ -186,7 +192,9 @@ function clearSearch(event: KeyboardEvent) {
             :aria-selected="modelValue === option.value"
             @click="choose(option.value)"
           >
-            <span class="min-w-0 truncate">{{ option.label }}</span>
+            <span class="min-w-0" :class="option.value ? 'truncate' : 'wrap-anywhere'">{{
+              option.label
+            }}</span>
             <span
               v-if="option.value"
               class="zone-code shrink-0 text-(length:--text-micro-size) text-[var(--text-subtle)]"

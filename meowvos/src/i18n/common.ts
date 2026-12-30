@@ -65,5 +65,6 @@ export const common = {
   'common.timeZone.search': '搜索城市或时区',
   'common.timeZone.empty': '没有匹配时区',
   'common.timeZone.followSystem': '跟随系统：{zone}',
+  'common.timeZone.followSystemShort': '跟随系统',
   'common.timeZone.zone.Asia/Shanghai': '中国（北京／上海）',
 };
