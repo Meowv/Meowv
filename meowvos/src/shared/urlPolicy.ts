@@ -5,12 +5,12 @@
  * 现在两端执行同一套白名单：客户端即时反馈，服务端作为不可绕过的执行点。
  */
 
-const ALLOWED_SCHEMES = new Set(['http:', 'https:'])
+const ALLOWED_SCHEMES = new Set(['http:', 'https:']);
 
 export interface UrlCheck {
-  ok: boolean
+  ok: boolean;
   /** `ok` 为 false 时填充。 */
-  reason?: string
+  reason?: string;
 }
 
 /**
@@ -21,52 +21,62 @@ export interface UrlCheck {
  */
 export function checkLinkUrl(url: unknown): UrlCheck {
   if (typeof url !== 'string' || url.trim() === '') {
-    return { ok: false, reason: 'URL is empty.' }
+    return { ok: false, reason: 'URL is empty.' };
   }
 
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F]/.test(url)) {
-    return { ok: false, reason: 'URL contains control characters.' }
+    return { ok: false, reason: 'URL contains control characters.' };
   }
 
-  let parsed: URL
+  let parsed: URL;
   try {
-    parsed = new URL(url)
+    parsed = new URL(url);
   } catch {
-    return { ok: false, reason: 'URL is not absolute.' }
+    return { ok: false, reason: 'URL is not absolute.' };
   }
 
   if (!ALLOWED_SCHEMES.has(parsed.protocol)) {
     return {
       ok: false,
       reason: `Scheme '${parsed.protocol.replace(':', '')}' is not allowed; only http and https are permitted.`,
-    }
+    };
   }
 
-  return { ok: true }
+  return { ok: true };
 }
 
 /** 只需要布尔结果时的便捷判定。 */
 export function isAllowedLinkUrl(url: unknown): url is string {
-  return checkLinkUrl(url).ok
+  return checkLinkUrl(url).ok;
 }
 
 /** 只在新增或编辑链接时补全网址，已有链接仍按绝对 URL 校验。 */
 export function prepareLinkUrl(value: string): string | null {
-  const trimmed = value.trim()
-  if (!trimmed || /[\s\\]/.test(trimmed) || /^https?:\/\/\//i.test(trimmed)) return null
-  const explicit = /^https?:\/\//i.test(trimmed)
-  if (!explicit && /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return null
-  const candidate = explicit ? trimmed : `https://${trimmed}`
-  if (!isAllowedLinkUrl(candidate)) return null
-  const parsed = new URL(candidate)
+  const trimmed = value.trim();
+  if (!trimmed || /[\s\\]/.test(trimmed) || /^https?:\/\/\//i.test(trimmed)) return null;
+  const explicit = /^https?:\/\//i.test(trimmed);
+  if (!explicit && /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return null;
+  const candidate = explicit ? trimmed : `https://${trimmed}`;
+  if (!isAllowedLinkUrl(candidate)) return null;
+  const parsed = new URL(candidate);
   // URL 会把 1、127.1 等简写扩展成 IPv4，输入时只接受完整的点分十进制地址。
   if (/^\d+(?:\.\d+){3}$/.test(parsed.hostname)) {
-    const authority = candidate.slice(candidate.indexOf('//') + 2).split(/[/?#]/, 1)[0]!
-    const host = authority.slice(authority.lastIndexOf('@') + 1).split(':', 1)[0]
-    if (host !== parsed.hostname) return null
+    const authority = candidate.slice(candidate.indexOf('//') + 2).split(/[/?#]/, 1)[0]!;
+    const host = authority.slice(authority.lastIndexOf('@') + 1).split(':', 1)[0];
+    if (host !== parsed.hostname) return null;
   }
-  if (!explicit && (trimmed.startsWith('/') || parsed.username || parsed.password ||
-    !(parsed.hostname.includes('.') || parsed.hostname.startsWith('[') || parsed.hostname === 'localhost'))) return null
-  return candidate
+  if (
+    !explicit &&
+    (trimmed.startsWith('/') ||
+      parsed.username ||
+      parsed.password ||
+      !(
+        parsed.hostname.includes('.') ||
+        parsed.hostname.startsWith('[') ||
+        parsed.hostname === 'localhost'
+      ))
+  )
+    return null;
+  return candidate;
 }
