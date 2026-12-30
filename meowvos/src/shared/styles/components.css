@@ -390,11 +390,10 @@ body.popup-dragging * {
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-control);
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    transform 0.15s ease,
-    opacity 0.15s ease;
+    background-color var(--duration-fast),
+    color var(--duration-fast),
+    filter var(--duration-fast),
+    opacity var(--duration-fast);
 }
 
 .meowv-os-primary-button {
@@ -411,7 +410,7 @@ body.popup-dragging * {
 .meowv-os-primary-button:active:not(:disabled),
 .meowv-os-secondary-button:active:not(:disabled),
 .meowv-os-danger-button:active:not(:disabled) {
-  transform: scale(0.98);
+  filter: brightness(0.92);
 }
 
 .meowv-os-secondary-button {
@@ -421,7 +420,7 @@ body.popup-dragging * {
 }
 
 .meowv-os-secondary-button:hover:not(:disabled) {
-  background-color: var(--meowv-os-selected);
+  background-color: var(--meowv-os-accent-hover);
   color: var(--text);
 }
 
@@ -439,7 +438,7 @@ body.popup-dragging * {
 .meowv-os-secondary-button:disabled,
 .meowv-os-danger-button:disabled {
   cursor: not-allowed;
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .meowv-os-list-row {
