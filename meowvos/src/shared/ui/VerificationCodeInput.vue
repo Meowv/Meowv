@@ -2,7 +2,12 @@
 import { nextTick, onMounted, ref } from 'vue';
 import type { Translate } from '@/i18n';
 
-const props = defineProps<{ t: Translate; disabled?: boolean; invalid?: boolean; describedBy?: string }>();
+const props = defineProps<{
+  t: Translate;
+  disabled?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+}>();
 const code = defineModel<string>({ required: true });
 const emit = defineEmits<{ complete: [] }>();
 const digits = ref<string[]>(Array(6).fill(''));
@@ -70,7 +75,6 @@ function onKeydown(index: number, event: KeyboardEvent): void {
     void focusDigit(Math.max(0, Math.min(5, index + (event.key === 'ArrowLeft' ? -1 : 1))));
   }
 }
-
 </script>
 
 <template>
@@ -130,10 +134,11 @@ function onKeydown(index: number, event: KeyboardEvent): void {
   background: var(--meowv-os-focus);
 }
 
-.auth-code-input[aria-invalid='true'] { background: var(--meowv-os-danger-bg); }
+.auth-code-input[aria-invalid='true'] {
+  background: var(--meowv-os-danger-bg);
+}
 
 .auth-code-input:disabled {
   opacity: 0.6;
 }
-
 </style>
