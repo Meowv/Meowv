@@ -1,4 +1,4 @@
-export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'
+export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 export const FULL = {
   end: 1200,
   progress: { delay: 0, duration: 100 },
@@ -12,7 +12,7 @@ export const FULL = {
   pagination: { delay: 700, duration: 400 },
   dock: { delay: 680, duration: 470, y: 24 },
   menu: { delay: 780, duration: 400, y: -6 },
-}
+};
 
 export const QUICK = {
   end: 480,
@@ -25,12 +25,12 @@ export const QUICK = {
   pagination: { delay: 250, duration: 170 },
   dock: { delay: 245, duration: 195 },
   menu: { delay: 290, duration: 170 },
-}
+};
 
-export const VISUAL_WAIT_MS = 350
-export const ANIMATION_TIMEOUT_MS = 1500
-export const LAST_START_KEY = 'meowv-os:last-boot-at'
-export const RECENT_START_MS = 30 * 60 * 1000
-export const FADE_MS = 180
-export const SLOW_FRAME_MS = 34
-export const SLOW_FRAME_RUN = 4
+export const VISUAL_WAIT_MS = 350;
+export const ANIMATION_TIMEOUT_MS = 1500;
+export const LAST_START_KEY = 'meowv-os:last-boot-at';
+export const RECENT_START_MS = 30 * 60 * 1000;
+export const FADE_MS = 180;
+export const SLOW_FRAME_MS = 34;
+export const SLOW_FRAME_RUN = 4;
