@@ -1,5 +1,5 @@
-import { useSyncStore } from './stores/sync'
-import SyncConflictModal from './sync/SyncConflictModal.vue'
+import { useSyncStore } from './stores/sync';
+import SyncConflictModal from './sync/SyncConflictModal.vue';
 
-export { useSyncStore, SyncConflictModal }
-export { useLayoutBackup } from './sync/useLayoutBackup'
+export { useSyncStore, SyncConflictModal };
+export { useLayoutBackup } from './sync/useLayoutBackup';
