@@ -16,7 +16,10 @@ function update(event: Event) {
 
 <template>
   <label class="sound-volume" :title="t('controlCenter.volume')">
-    <span>{{ t('controlCenter.sound') }}</span>
+    <span
+      >{{ t('controlCenter.sound')
+      }}<span class="range-value" aria-hidden="true">{{ percent }}%</span></span
+    >
     <span class="sound-volume-track">
       <UiIcon name="volume" :size="15" />
       <input
@@ -38,6 +41,14 @@ function update(event: Event) {
 </template>
 
 <style scoped>
+.range-value {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+}
+label:has(input:is(:active, :focus-visible, :hover)) .range-value {
+  visibility: visible;
+}
 .sound-volume {
   display: grid;
   align-content: center;
@@ -91,7 +102,7 @@ input::-webkit-slider-thumb {
   margin-top: -3.5px;
   border-radius: 50%;
   background: var(--liquid-thumb);
-  opacity: 0;
+  opacity: 0.8;
 }
 input::-moz-range-thumb {
   width: 12px;
@@ -99,7 +110,7 @@ input::-moz-range-thumb {
   border: none;
   border-radius: 50%;
   background: var(--liquid-thumb);
-  opacity: 0;
+  opacity: 0.8;
 }
 input:is(:hover, :active, :focus-visible)::-webkit-slider-thumb {
   opacity: 1;
