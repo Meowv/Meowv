@@ -141,7 +141,7 @@ function cancel() {
   min-width: 0;
   min-height: 16px;
   color: var(--media-secondary, var(--text-muted));
-  font-size: 10px;
+  font-size: var(--text-micro-size);
   font-variant-numeric: tabular-nums;
 }
 .media-progress span {
