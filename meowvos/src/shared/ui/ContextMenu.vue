@@ -105,10 +105,12 @@ function clamp(value: number, length: number, available: number): number {
   return Math.max(PAD, Math.min(value, available - length - PAD));
 }
 
+const viewportWidth = ref(window.innerWidth);
 function positionMain(): void {
   const element = menuRef.value;
   if (!element) return;
 
+  viewportWidth.value = innerWidth;
   if (props.placement === 'left-start') {
     const rect = props.anchor?.getBoundingClientRect();
     if (!rect) return;
@@ -405,7 +407,8 @@ onBeforeUnmount(() => {
     :style="{
       left: `${position.left}px`,
       top: `${position.top}px`,
-      minWidth: `${minWidth ?? 190}px`,
+      minWidth: `${Math.min(minWidth ?? 190, Math.max(0, viewportWidth - 2 * PAD))}px`,
+      maxWidth: `calc(100vw - ${2 * PAD}px)`,
       zIndex: layer,
     }"
     role="menu"
