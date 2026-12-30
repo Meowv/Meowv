@@ -62,6 +62,16 @@ it('cancels restored items individually and stops drawing once the other burst f
   expect(vi.getTimerCount()).toBe(0)
 })
 
+it('reduces particle work during overlapping bursts without dropping the second effect', () => {
+  const { dissolve, tile, draws } = setup()
+  vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(8)
+  dissolve.play('a', tile, '#000000', 'tile')
+  dissolve.play('b', tile, '#ffffff', 'tile')
+  vi.advanceTimersByTime(16)
+  expect(draws.filter((draw) => draw.fillStyle === '#000000')).toHaveLength(72)
+  expect(draws.filter((draw) => draw.fillStyle === '#ffffff')).toHaveLength(36)
+})
+
 it('skips drawing for reduced motion', () => {
   const { dissolve, tile, canvases } = setup(true)
   dissolve.play('a', tile, '#2f9e9e')

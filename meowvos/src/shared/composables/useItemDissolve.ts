@@ -84,8 +84,8 @@ function sampleIcon(tile: HTMLElement, count: number): Seed[] {
   }
 }
 
-function makeParticles(tile: HTMLElement, color: string, source: 'icon' | 'tile'): Particle[] {
-  const count = source === 'icon' ? ICON_PARTICLES : TILE_PARTICLES
+function makeParticles(tile: HTMLElement, color: string, source: 'icon' | 'tile', compact: boolean): Particle[] {
+  const count = (source === 'icon' ? ICON_PARTICLES : TILE_PARTICLES) / (compact ? 2 : 1)
   const sampled = source === 'icon' ? sampleIcon(tile, count) : []
   const seeds = sampled.length > 0 ? sampled : Array.from({ length: count }, (_, index) => {
     if (source === 'tile') {
@@ -179,7 +179,7 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
     const requestedDuration = options?.durationMs ?? DISSOLVE_MOTION.durationMs[source]
     const { min, max } = DISSOLVE_MOTION.durationRangeMs
     return {
-      bounds, rect, particles: makeParticles(tile, tone, source), generation,
+      bounds, rect, particles: makeParticles(tile, tone, source, bursts.size > 0 || navigator.hardwareConcurrency <= 2), generation,
       duration: Number.isFinite(requestedDuration)
         ? Math.max(min, Math.min(max, requestedDuration))
         : DISSOLVE_MOTION.durationMs[source],
