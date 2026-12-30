@@ -12,9 +12,21 @@ export const vRevealScrollbar: ObjectDirective<HTMLElement> = {
         delete element.dataset.scrolling;
       }, 650);
     }
+    const hint = () => {
+      if (
+        element.scrollHeight > element.clientHeight ||
+        element.scrollWidth > element.clientWidth
+      ) {
+        reveal();
+      }
+    };
+    const frame = requestAnimationFrame(hint);
     element.addEventListener('scroll', reveal, { passive: true });
+    element.addEventListener('pointerleave', hint);
     cleanup.set(element, () => {
+      cancelAnimationFrame(frame);
       element.removeEventListener('scroll', reveal);
+      element.removeEventListener('pointerleave', hint);
       clearTimeout(timer);
     });
   },
