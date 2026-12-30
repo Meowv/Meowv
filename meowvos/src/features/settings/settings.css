@@ -300,13 +300,13 @@
 .settings-appearance-option:hover span {
   background: var(--meowv-os-hover);
 }
-.settings-appearance-option input:focus-visible + span {
-  background: var(--meowv-os-focus);
-}
 .settings-appearance-option input:checked + span {
   background: var(--meowv-os-selected);
   color: var(--text);
   font-weight: 600;
+}
+.settings-appearance-option input:focus-visible + span {
+  background: var(--meowv-os-focus);
 }
 .settings-theme-colors {
   display: grid;
