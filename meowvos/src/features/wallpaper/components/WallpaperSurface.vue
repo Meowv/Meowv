@@ -38,8 +38,13 @@ const startupSource = props.bootBackdrop ? props.profile.source : undefined;
 const bootPosterFinished = ref(false);
 const bootPoster = computed(() => {
   const source = props.profile.source;
-  if (bootPosterFinished.value || source !== startupSource ||
-      !('posterUrl' in source) || source.mediaType !== 'video') return undefined;
+  if (
+    bootPosterFinished.value ||
+    source !== startupSource ||
+    !('posterUrl' in source) ||
+    source.mediaType !== 'video'
+  )
+    return undefined;
   return source.posterUrl && wallpaperUrlIsAllowed(source.posterUrl) ? source.posterUrl : undefined;
 });
 const posterReady = ref(false);
@@ -48,7 +53,10 @@ const fadeIn = ref(false);
 const switchPending = ref(false);
 const SWITCH_FRAME_TIMEOUT = 2000;
 const effects = computed(() => props.profile.effects);
-const { canPlay, reducedMotion } = useWallpaperPlayback(() => effects.value.playback, () => Boolean(props.covered));
+const { canPlay, reducedMotion } = useWallpaperPlayback(
+  () => effects.value.playback,
+  () => Boolean(props.covered),
+);
 let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
 let switchTimer: ReturnType<typeof setTimeout> | undefined;
 let controller = new AbortController();
@@ -65,7 +73,10 @@ const duration = computed(() =>
 );
 const surface = ref<HTMLElement>();
 const contrast = useWallpaperContrast(
-  surface, () => props.contrastStripHeight ?? 0, () => active.value?.resource, () => effects.value,
+  surface,
+  () => props.contrastStripHeight ?? 0,
+  () => active.value?.resource,
+  () => effects.value,
 );
 async function updateVideo() {
   await nextTick();
@@ -107,7 +118,7 @@ function showBootFallback(): void {
 
 async function waitForVisualReady(timeoutMs: number, signal: AbortSignal): Promise<void> {
   if (!bootVisualReady.value && !signal.aborted) {
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       const stop = watch(bootVisualReady, finish);
       const timer = window.setTimeout(showBootFallback, timeoutMs);
       signal.addEventListener('abort', finish, { once: true });
@@ -123,7 +134,12 @@ async function waitForVisualReady(timeoutMs: number, signal: AbortSignal): Promi
 }
 
 watch(
-  [() => props.profile.source, () => props.scopeVersion, () => props.scope, () => props.deferInitialColor],
+  [
+    () => props.profile.source,
+    () => props.scopeVersion,
+    () => props.scope,
+    () => props.deferInitialColor,
+  ],
   async ([source, version, , deferColor]) => {
     controller.abort();
     controller = new AbortController();
@@ -144,7 +160,9 @@ watch(
         switchPending.value = true;
         outgoing.value = active.value;
       } else active.value?.resource.release();
-      const waitForBootFrame = Boolean(props.bootBackdrop && frameId.value === undefined && resource.kind !== 'color');
+      const waitForBootFrame = Boolean(
+        props.bootBackdrop && frameId.value === undefined && resource.kind !== 'color',
+      );
       const layer: Layer = { id: ++id, resource, waitForBootFrame };
       active.value = layer;
       if (resource.kind === 'color') {
@@ -180,14 +198,27 @@ const layers = computed(() =>
   [outgoing.value, active.value].filter((layer): layer is Layer => !!layer),
 );
 const failed = ref<number>();
-const hasVideo = computed(() => active.value?.resource.kind === 'video' && failed.value !== active.value.id);
-const isDynamic = computed(() => 'mediaType' in props.profile.source && props.profile.source.mediaType === 'video');
+const hasVideo = computed(
+  () => active.value?.resource.kind === 'video' && failed.value !== active.value.id,
+);
+const isDynamic = computed(
+  () => 'mediaType' in props.profile.source && props.profile.source.mediaType === 'video',
+);
 const menuBarPoster = computed(() => {
   const resource = active.value?.resource;
   if (resource?.kind !== 'video' || !resource.poster) return;
-  return { url: resource.poster, fit: wallpaperMediaStyle(effects.value).objectFit, brightness: effects.value.brightness };
+  return {
+    url: resource.poster,
+    fit: wallpaperMediaStyle(effects.value).objectFit,
+    brightness: effects.value.brightness,
+  };
 });
-defineExpose({ hasVideo, menuBarForeground: contrast.foreground, menuBarPoster, waitForVisualReady });
+defineExpose({
+  hasVideo,
+  menuBarForeground: contrast.foreground,
+  menuBarPoster,
+  waitForVisualReady,
+});
 
 function showFrame(layer: Layer): void {
   if (layer !== active.value) return;
@@ -232,10 +263,14 @@ async function showPoster(event: Event): Promise<void> {
 }
 
 function fillImage(layer: Layer): string | undefined {
-  const { resource } = layer
-  const url = resource.kind === 'image' ? resource.url
-    : resource.kind === 'video' ? resource.poster : undefined
-  return url ? `url("${encodeURI(url).replace(/["']/g, '')}")` : undefined
+  const { resource } = layer;
+  const url =
+    resource.kind === 'image'
+      ? resource.url
+      : resource.kind === 'video'
+        ? resource.poster
+        : undefined;
+  return url ? `url("${encodeURI(url).replace(/["']/g, '')}")` : undefined;
 }
 
 function failImage(layer: Layer): void {
@@ -265,7 +300,6 @@ function failVideo(layer: Layer): void {
     contrast.useFallback();
   }
 }
-
 </script>
 
 <template>
@@ -294,9 +328,12 @@ function failVideo(layer: Layer): void {
       class="wallpaper-layer"
       :data-active-wallpaper-layer="layer === active ? '' : undefined"
       :class="{
-        'wallpaper-waiting-frame': layer === active && frameId !== layer.id && (layer.waitForBootFrame || switchPending),
-        'wallpaper-enter': layer === active && duration && (fadeIn ||
-          (layer.waitForBootFrame && frameId === layer.id && bootFallback)),
+        'wallpaper-waiting-frame':
+          layer === active && frameId !== layer.id && (layer.waitForBootFrame || switchPending),
+        'wallpaper-enter':
+          layer === active &&
+          duration &&
+          (fadeIn || (layer.waitForBootFrame && frameId === layer.id && bootFallback)),
         'wallpaper-zoom': effects.transition === 'zoom',
         'wallpaper-has-blur': effects.blur > 0,
       }"

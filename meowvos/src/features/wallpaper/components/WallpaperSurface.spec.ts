@@ -11,14 +11,18 @@ defaultColorStyle.backgroundColor = DEFAULT_WALLPAPER_COLOR;
 const defaultBackground = defaultColorStyle.backgroundColor;
 
 const imageProfile = defaultWallpaperConfig({
-  kind: 'remote', mediaType: 'image', url: 'https://example.test/wallpaper.webp',
+  kind: 'remote',
+  mediaType: 'image',
+  url: 'https://example.test/wallpaper.webp',
 }).desktop.manual;
 
 afterEach(() => vi.resetAllMocks());
 
 it('holds startup readiness until the initial image can be displayed', async () => {
   vi.mocked(prepareWallpaper).mockResolvedValue({
-    kind: 'image', url: 'https://example.test/wallpaper.webp', release: vi.fn(),
+    kind: 'image',
+    url: 'https://example.test/wallpaper.webp',
+    release: vi.fn(),
   });
   const wrapper = mount(WallpaperSurface, {
     props: { profile: imageProfile, scope: null, scopeVersion: 0, bootBackdrop: true },
@@ -32,7 +36,10 @@ it('holds startup readiness until the initial image can be displayed', async () 
     expect(wrapper.get('.wallpaper-layer').classes()).toContain('wallpaper-waiting-frame');
     const image = wrapper.get('img');
     let completeDecode!: () => void;
-    image.element.decode = () => new Promise<void>(resolve => { completeDecode = resolve; });
+    image.element.decode = () =>
+      new Promise<void>((resolve) => {
+        completeDecode = resolve;
+      });
     await image.trigger('load');
     expect(ready).not.toHaveBeenCalled();
     completeDecode();
@@ -45,12 +52,17 @@ it('holds startup readiness until the initial image can be displayed', async () 
 
 it('defers the default color while the first daily wallpaper is requested', async () => {
   vi.mocked(prepareWallpaper).mockResolvedValue({
-    kind: 'color', color: DEFAULT_WALLPAPER_COLOR, release: vi.fn(),
+    kind: 'color',
+    color: DEFAULT_WALLPAPER_COLOR,
+    release: vi.fn(),
   });
   const wrapper = mount(WallpaperSurface, {
     props: {
-      profile: defaultWallpaperConfig().desktop.manual, scope: null, scopeVersion: 0,
-      bootBackdrop: true, deferInitialColor: true,
+      profile: defaultWallpaperConfig().desktop.manual,
+      scope: null,
+      scopeVersion: 0,
+      bootBackdrop: true,
+      deferInitialColor: true,
     },
   });
   try {
@@ -67,7 +79,9 @@ it('defers the default color while the first daily wallpaper is requested', asyn
 it('keeps the fallback visible when the wallpaper is slow and fades in once its frame arrives', async () => {
   vi.useFakeTimers();
   vi.mocked(prepareWallpaper).mockResolvedValue({
-    kind: 'image', url: 'https://example.test/wallpaper.webp', release: vi.fn(),
+    kind: 'image',
+    url: 'https://example.test/wallpaper.webp',
+    release: vi.fn(),
   });
   const wrapper = mount(WallpaperSurface, {
     props: { profile: imageProfile, scope: null, scopeVersion: 0, bootBackdrop: true },
@@ -90,7 +104,9 @@ it('keeps the fallback visible when the wallpaper is slow and fades in once its 
 
 it('accepts a loaded video poster while the live wallpaper is still pending', async () => {
   const profile = defaultWallpaperConfig({
-    kind: 'remote', mediaType: 'video', url: 'https://example.test/wallpaper.mp4',
+    kind: 'remote',
+    mediaType: 'video',
+    url: 'https://example.test/wallpaper.mp4',
     posterUrl: 'https://example.test/poster.webp',
   }).desktop.manual;
   vi.mocked(prepareWallpaper).mockImplementation(() => new Promise(() => {}));
@@ -114,11 +130,15 @@ it('accepts a loaded video poster while the live wallpaper is still pending', as
 
 it('pauses and resumes the current video without preparing it again', async () => {
   const profile = defaultWallpaperConfig({
-    kind: 'remote', mediaType: 'video', url: 'https://example.test/wallpaper.mp4',
+    kind: 'remote',
+    mediaType: 'video',
+    url: 'https://example.test/wallpaper.mp4',
   }).desktop.manual;
   profile.effects.playback = 'always';
   vi.mocked(prepareWallpaper).mockResolvedValue({
-    kind: 'video', url: 'https://example.test/wallpaper.mp4', release: vi.fn(),
+    kind: 'video',
+    url: 'https://example.test/wallpaper.mp4',
+    release: vi.fn(),
   });
   const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
@@ -143,14 +163,15 @@ it('pauses and resumes the current video without preparing it again', async () =
   }
 });
 
-
 it('chooses readable menu bar ink from the applied color and brightness', async () => {
   const profile = (color: string, brightness = 100) => {
     const profile = defaultWallpaperConfig({ kind: 'color', color }).desktop.manual;
     return { ...profile, effects: { ...profile.effects, brightness } };
   };
   vi.mocked(prepareWallpaper).mockImplementation(async (source) => ({
-    kind: 'color', color: source.kind === 'color' ? source.color : DEFAULT_WALLPAPER_COLOR, release() {},
+    kind: 'color',
+    color: source.kind === 'color' ? source.color : DEFAULT_WALLPAPER_COLOR,
+    release() {},
   }));
   const wrapper = mount(WallpaperSurface, {
     props: { profile: profile('#f8f8f8'), scope: null, scopeVersion: 0, contrastStripHeight: 28 },
@@ -171,19 +192,32 @@ it('chooses readable menu bar ink from the applied color and brightness', async 
 
 it('locks menu ink to the first readable frame across playback, resize and tab changes', async () => {
   const url = new URL('/wallpaper.mp4', location.href).href;
-  const profile = defaultWallpaperConfig({ kind: 'remote', mediaType: 'video', url }).desktop.manual;
+  const profile = defaultWallpaperConfig({ kind: 'remote', mediaType: 'video', url }).desktop
+    .manual;
   vi.mocked(prepareWallpaper).mockResolvedValue({ kind: 'video', url, release: vi.fn() });
   let channel = 0;
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   const time = vi.spyOn(performance, 'now').mockReturnValue(0);
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-  const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 960, 640));
+  const box = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 960, 640));
   const read = vi.fn(() => ({ data: new Uint8ClampedArray([channel, channel, channel, 255]) }));
-  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+    this: HTMLCanvasElement,
+  ) {
     return {
-      canvas: this, getImageData: read, resetTransform: vi.fn(), clearRect: vi.fn(),
-      setTransform: vi.fn(), drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(),
-      beginPath: vi.fn(), rect: vi.fn(), clip: vi.fn(),
+      canvas: this,
+      getImageData: read,
+      resetTransform: vi.fn(),
+      clearRect: vi.fn(),
+      setTransform: vi.fn(),
+      drawImage: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
   });
   const wrapper = mount(WallpaperSurface, {
@@ -193,7 +227,9 @@ it('locks menu ink to the first readable frame across playback, resize and tab c
     await flushPromises();
     const video = wrapper.get('video');
     Object.defineProperties(video.element, {
-      readyState: { value: 2 }, videoWidth: { value: 1920 }, videoHeight: { value: 1080 },
+      readyState: { value: 2 },
+      videoWidth: { value: 1920 },
+      videoHeight: { value: 1080 },
     });
     await video.trigger('loadeddata');
     expect(wrapper.vm.menuBarForeground).toBe('light');
@@ -229,7 +265,10 @@ it('uses the static cover for cross-origin video ink without reading canvas pixe
   const url = 'https://example.test/wallpaper.mp4';
   const poster = 'https://example.test/poster.jpg';
   const profile = defaultWallpaperConfig({
-    kind: 'remote', mediaType: 'video', url, posterUrl: poster,
+    kind: 'remote',
+    mediaType: 'video',
+    url,
+    posterUrl: poster,
   }).desktop.manual;
   vi.mocked(prepareWallpaper).mockResolvedValue({ kind: 'video', url, poster, release: vi.fn() });
   const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -241,7 +280,10 @@ it('uses the static cover for cross-origin video ink without reading canvas pixe
     await flushPromises();
     const video = wrapper.get('video');
     expect(video.attributes('crossorigin')).toBeUndefined();
-    Object.defineProperties(video.element, { readyState: { value: 2 }, videoWidth: { value: 1920 } });
+    Object.defineProperties(video.element, {
+      readyState: { value: 2 },
+      videoWidth: { value: 1920 },
+    });
     await video.trigger('loadeddata');
     expect(wrapper.vm.hasVideo).toBe(true);
     expect(wrapper.vm.menuBarForeground).toBe('adaptive');
@@ -266,11 +308,17 @@ it('uses the static cover for cross-origin video ink without reading canvas pixe
 it('crossfades switches in performance playback mode only after the new frame is ready', async () => {
   vi.useFakeTimers();
   vi.mocked(prepareWallpaper).mockImplementation(async (source) => ({
-    kind: 'image', url: source.kind === 'color' ? '' : source.url, release: vi.fn(),
+    kind: 'image',
+    url: source.kind === 'color' ? '' : source.url,
+    release: vi.fn(),
   }));
   const profile = {
     ...imageProfile,
-    effects: { ...imageProfile.effects, playback: 'performance' as const, transition: 'fade' as const },
+    effects: {
+      ...imageProfile.effects,
+      playback: 'performance' as const,
+      transition: 'fade' as const,
+    },
   };
   const wrapper = mount(WallpaperSurface, { props: { profile, scope: null, scopeVersion: 0 } });
   try {
@@ -278,7 +326,14 @@ it('crossfades switches in performance playback mode only after the new frame is
     await wrapper.get('img').trigger('load');
     expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(1);
 
-    const next = { ...profile, source: { kind: 'remote' as const, mediaType: 'image' as const, url: 'https://example.test/next.webp' } };
+    const next = {
+      ...profile,
+      source: {
+        kind: 'remote' as const,
+        mediaType: 'image' as const,
+        url: 'https://example.test/next.webp',
+      },
+    };
     await wrapper.setProps({ profile: next });
     await flushPromises();
     let layers = wrapper.findAll('.wallpaper-layer');
@@ -308,7 +363,10 @@ it('crossfades switches in performance playback mode only after the new frame is
     expect(zoomActive.classes()).toContain('wallpaper-enter');
     expect(zoomActive.classes()).toContain('wallpaper-zoom');
 
-    const noneProfile = { ...zoomProfile, effects: { ...zoomProfile.effects, transition: 'none' as const } };
+    const noneProfile = {
+      ...zoomProfile,
+      effects: { ...zoomProfile.effects, transition: 'none' as const },
+    };
     await wrapper.setProps({ profile: noneProfile });
     await flushPromises();
     expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(1);
@@ -322,14 +380,21 @@ it('crossfades switches in performance playback mode only after the new frame is
 it('finishes a pending switch after the fallback timeout when media never fires load', async () => {
   vi.useFakeTimers();
   vi.mocked(prepareWallpaper).mockImplementation(async (source) => ({
-    kind: 'image', url: source.kind === 'color' ? '' : source.url, release: vi.fn(),
+    kind: 'image',
+    url: source.kind === 'color' ? '' : source.url,
+    release: vi.fn(),
   }));
-  const wrapper = mount(WallpaperSurface, { props: { profile: imageProfile, scope: null, scopeVersion: 0 } });
+  const wrapper = mount(WallpaperSurface, {
+    props: { profile: imageProfile, scope: null, scopeVersion: 0 },
+  });
   try {
     await flushPromises();
     await wrapper.get('img').trigger('load');
     await wrapper.setProps({
-      profile: { ...imageProfile, source: { kind: 'remote', mediaType: 'image', url: 'https://example.test/slow.webp' } },
+      profile: {
+        ...imageProfile,
+        source: { kind: 'remote', mediaType: 'image', url: 'https://example.test/slow.webp' },
+      },
     });
     await flushPromises();
     expect(wrapper.findAll('.wallpaper-layer')).toHaveLength(2);
