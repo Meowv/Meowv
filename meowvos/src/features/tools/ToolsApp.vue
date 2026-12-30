@@ -785,11 +785,7 @@ useWindowCommands(
             v-reveal-scrollbar
             class="tools-page desktop-app-scroll"
           >
-            <header class="tools-page-header tools-home-header">
-              <div>
-                <h1 class="tools-page-title">{{ pageHeading }}</h1>
-              </div>
-            </header>
+            <h1 class="sr-only">{{ pageHeading }}</h1>
 
             <template v-if="page === 'home'">
               <div v-if="quick.length" class="tools-shortcuts">

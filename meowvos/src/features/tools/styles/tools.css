@@ -101,16 +101,6 @@
   align-items: center;
   gap: 8px;
 }
-.toolbox .tools-page-title {
-  font-size: var(--text-title-size);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-title);
-  color: var(--text);
-}
-.toolbox .tools-home-header p {
-  margin: 4px 0 0;
-}
-
 /* 横向功能卡片：单色线性图标 + 标题/说明 + 收藏按钮，不使用毛玻璃 */
 .toolbox .tools-grid {
   display: grid;
