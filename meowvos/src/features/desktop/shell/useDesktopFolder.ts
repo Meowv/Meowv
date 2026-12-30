@@ -85,13 +85,18 @@ export function useDesktopFolder({
     const visible = store.desktopLayout.pages[pageIndex] ?? [];
     const before =
       rect &&
-      visible[nearestFolderInsertion(visible, columns.value, {
-        col: Math.max(
-          0,
-          Math.min(columns.value - 1, Math.round((x - rect.left - columnWidth / 2) / (columnWidth + gap))),
-        ),
-        row: Math.max(0, Math.round((y - rect.top - rowHeight / 2) / (rowHeight + gap))),
-      })];
+      visible[
+        nearestFolderInsertion(visible, columns.value, {
+          col: Math.max(
+            0,
+            Math.min(
+              columns.value - 1,
+              Math.round((x - rect.left - columnWidth / 2) / (columnWidth + gap)),
+            ),
+          ),
+          row: Math.max(0, Math.round((y - rect.top - rowHeight / 2) / (rowHeight + gap))),
+        })
+      ];
     const index = before ? store.layout.pages[pageIndex]?.indexOf(before) : undefined;
     const previous = store.layout;
     const folder = store.createFolder(title, pageIndex, index);

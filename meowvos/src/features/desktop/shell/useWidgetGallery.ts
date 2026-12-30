@@ -26,7 +26,8 @@ export function useWidgetGallery({
   getDrag,
   pageIndexForGallery,
   goToPage,
-  t, notes,
+  t,
+  notes,
 }: WidgetGalleryOptions) {
   const galleryWidget = shallowRef<DesktopItem | null>(null);
   let grabbedSelection: WidgetSelection | undefined;
@@ -67,7 +68,7 @@ export function useWidgetGallery({
   function chooseGalleryNote(selection: WidgetSelection): void {
     const pageIndex = pageIndexForGallery();
     if (pageIndex === undefined || !store.canAddToPage(pageIndex)) return;
-    notes?.select('notes.choose', selection.size, config => {
+    notes?.select('notes.choose', selection.size, (config) => {
       if (!store.canAddToPage(pageIndex)) return false;
       const previous = store.layout;
       if (!store.addWidget(selection.type, selection.size, config, pageIndex)) return false;

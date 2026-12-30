@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import type { WidgetSize } from '@/domain/desktop'
-import type { Translate } from '@/i18n'
-import { WidgetGallery, WidgetRenderer, type WidgetSelection } from '@/features/widgets'
-import DesktopWidgetTile from '../items/DesktopWidgetTile.vue'
+import type { WidgetSize } from '@/domain/desktop';
+import type { Translate } from '@/i18n';
+import { WidgetGallery, WidgetRenderer, type WidgetSelection } from '@/features/widgets';
+import DesktopWidgetTile from '../items/DesktopWidgetTile.vue';
 
 defineProps<{
-  t: Translate
-  language: string
-  timeZone?: string
-  pixelSize: (size: WidgetSize) => { width: number; height: number }
-  dragging: boolean
-  lastAdded: WidgetSelection | null
-  collapsible?: boolean
-  appId?: string
-}>()
+  t: Translate;
+  language: string;
+  timeZone?: string;
+  pixelSize: (size: WidgetSize) => { width: number; height: number };
+  dragging: boolean;
+  lastAdded: WidgetSelection | null;
+  collapsible?: boolean;
+  appId?: string;
+}>();
 
 const emit = defineEmits<{
-  chooseNote: [selection: WidgetSelection]
-  add: [selection: WidgetSelection, event: MouseEvent]
-  grab: [selection: WidgetSelection, event: PointerEvent]
-}>()
+  chooseNote: [selection: WidgetSelection];
+  add: [selection: WidgetSelection, event: MouseEvent];
+  grab: [selection: WidgetSelection, event: PointerEvent];
+}>();
 </script>
 
 <template>
@@ -35,7 +35,13 @@ const emit = defineEmits<{
     @grab="(selection, event) => emit('grab', selection, event)"
   >
     <template #preview="{ item }">
-      <DesktopWidgetTile :item="item" preview class="gallery-tile-content absolute top-0 left-0 origin-top-left" aria-hidden="true" inert>
+      <DesktopWidgetTile
+        :item="item"
+        preview
+        class="gallery-tile-content absolute top-0 left-0 origin-top-left"
+        aria-hidden="true"
+        inert
+      >
         <WidgetRenderer :item="item" :language="language" :time-zone="timeZone" :t="t" preview />
       </DesktopWidgetTile>
     </template>

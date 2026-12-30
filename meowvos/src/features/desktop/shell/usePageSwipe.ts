@@ -37,9 +37,10 @@ export function usePageSwipe(
       transform: horizontal.value
         ? `translate3d(${offset}px, 0, 0)`
         : `translate3d(0, ${offset}px, 0)`,
-      transition: trackAnimated.value && !reducedMotion.value
-        ? 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)'
-        : 'none',
+      transition:
+        trackAnimated.value && !reducedMotion.value
+          ? 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)'
+          : 'none',
     };
   });
 
@@ -66,8 +67,11 @@ export function usePageSwipe(
   let capturePointerId: number | null = null;
 
   function releaseCapture(): void {
-    if (captureTarget && capturePointerId !== null &&
-      typeof captureTarget.releasePointerCapture === 'function') {
+    if (
+      captureTarget &&
+      capturePointerId !== null &&
+      typeof captureTarget.releasePointerCapture === 'function'
+    ) {
       try {
         captureTarget.releasePointerCapture(capturePointerId);
       } catch {
@@ -176,11 +180,13 @@ export function usePageSwipe(
     const distance = Math.abs(primary);
     const accepted = state.axisAccepted ?? distance > Math.abs(cross);
     const elapsed = Math.max(1, event.timeStamp - state.startTime);
-    const threshold = event.pointerType === 'mouse'
-      ? MOUSE_SWIPE_DISTANCE_PX
-      : Math.min(56, Math.max(32, pageExtent.value * 0.05));
+    const threshold =
+      event.pointerType === 'mouse'
+        ? MOUSE_SWIPE_DISTANCE_PX
+        : Math.min(56, Math.max(32, pageExtent.value * 0.05));
     const passedDistance = distance >= threshold;
-    const passedVelocity = distance >= SWIPE_FLICK_MIN_PX && distance / elapsed >= SWIPE_FLICK_SPEED;
+    const passedVelocity =
+      distance >= SWIPE_FLICK_MIN_PX && distance / elapsed >= SWIPE_FLICK_SPEED;
 
     if (!blocked() && accepted && (passedDistance || passedVelocity)) {
       suppressClick = true;
