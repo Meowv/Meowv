@@ -9,10 +9,7 @@ const OPEN = 'file.recent.open:';
 const REMOVE = 'file.recent.remove:';
 const CLEAR = 'file.recent.clear';
 
-export function useRecentFileMenu(
-  getActions: () => RecentFileActions | undefined,
-  t: Translate,
-) {
+export function useRecentFileMenu(getActions: () => RecentFileActions | undefined, t: Translate) {
   const rows = shallowRef<readonly RecentFileItem[]>([]);
   let listRevision = 0;
   let pending: object | undefined;
