@@ -68,9 +68,7 @@ const copy = computed(() =>
     ? mediaErrorMessage('music', props.errorCode, props.t)
     : [
         props.item?.subtitle,
-        statusPhases.includes(props.phase)
-          ? props.t('media.status.' + props.phase)
-          : undefined,
+        statusPhases.includes(props.phase) ? props.t('media.status.' + props.phase) : undefined,
       ]
         .filter(Boolean)
         .join(' · '),
