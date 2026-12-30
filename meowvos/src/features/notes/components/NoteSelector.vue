@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { noteSummary, noteText } from '@/domain/note'
-import type { Translate } from '@/i18n'
-import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue'
-import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
-import { paperStyle } from '../runtime/colors'
-import { useNotesStore } from '../store'
+import { computed, onMounted, ref } from 'vue';
+import { noteSummary, noteText } from '@/domain/note';
+import type { Translate } from '@/i18n';
+import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
+import { paperStyle } from '../runtime/colors';
+import { useNotesStore } from '../store';
 
 const props = defineProps<{
-  t: Translate
-  title: string
-  allowNew?: boolean
-}>()
-const emit = defineEmits<{ choose: [id: string]; new: []; close: [] }>()
-const notes = useNotesStore()
-const query = ref('')
+  t: Translate;
+  title: string;
+  allowNew?: boolean;
+}>();
+const emit = defineEmits<{ choose: [id: string]; new: []; close: [] }>();
+const notes = useNotesStore();
+const query = ref('');
 const matching = computed(() => {
-  const value = query.value.trim().toLocaleLowerCase()
-  return notes.recent.filter((note) => noteText(note.content).toLocaleLowerCase().includes(value))
-})
-onMounted(() => void notes.init())
+  const value = query.value.trim().toLocaleLowerCase();
+  return notes.recent.filter((note) => noteText(note.content).toLocaleLowerCase().includes(value));
+});
+onMounted(() => void notes.init());
 </script>
 
 <template>
@@ -54,7 +54,13 @@ onMounted(() => void notes.init())
       </button>
     </div>
     <div class="note-selector-actions">
-      <button v-if="allowNew" type="button" class="meowv-os-control-glow" :disabled="!notes.ready" @click="emit('new')">
+      <button
+        v-if="allowNew"
+        type="button"
+        class="meowv-os-control-glow"
+        :disabled="!notes.ready"
+        @click="emit('new')"
+      >
         {{ t('notes.new') }}
       </button>
     </div>

@@ -1,3 +1,3 @@
-import { reactive } from 'vue'
+import { reactive } from 'vue';
 
-export const detailEditing = reactive(new Map<string, boolean>())
+export const detailEditing = reactive(new Map<string, boolean>());

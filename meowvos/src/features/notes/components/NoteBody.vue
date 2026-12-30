@@ -1,41 +1,41 @@
 <script setup lang="ts">
-import { computed, inject } from 'vue'
-import { noteSummary, type Note } from '@/domain/note'
-import type { Translate } from '@/i18n'
-import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
-import { showToast } from '@/shared/composables/useToast'
-import { useNotesStore } from '../store'
-import NoteEditor from './NoteEditor.vue'
-import NoteSaveStatus from './NoteSaveStatus.vue'
-import NotePreview from './NotePreview.vue'
+import { computed, inject } from 'vue';
+import { noteSummary, type Note } from '@/domain/note';
+import type { Translate } from '@/i18n';
+import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve';
+import { showToast } from '@/shared/composables/useToast';
+import { useNotesStore } from '../store';
+import NoteEditor from './NoteEditor.vue';
+import NoteSaveStatus from './NoteSaveStatus.vue';
+import NotePreview from './NotePreview.vue';
 
-const props = defineProps<{ note: Note; editing: boolean; t: Translate; hideTitle?: boolean }>()
-const emit = defineEmits<{ edit: []; preview: [] }>()
-const notes = useNotesStore()
-const dissolve = inject(ITEM_DISSOLVE, null)
+const props = defineProps<{ note: Note; editing: boolean; t: Translate; hideTitle?: boolean }>();
+const emit = defineEmits<{ edit: []; preview: [] }>();
+const notes = useNotesStore();
+const dissolve = inject(ITEM_DISSOLVE, null);
 const content = computed(() =>
   props.hideTitle ? noteSummary(props.note.content).body : props.note.content,
-)
-const attachments = computed(() => notes.attachmentsFor(props.note.id))
+);
+const attachments = computed(() => notes.attachmentsFor(props.note.id));
 async function removeImage(id: string, image: HTMLElement | null) {
-  const note = notes.find(props.note.id)
-  if (!note || note.deletedAt) return
+  const note = notes.find(props.note.id);
+  if (!note || note.deletedAt) return;
   const source = note.content.replace(
     new RegExp(`!\\[[^\\]\\n]*\\]\\(attachment:${id}\\)`, 'g'),
     '',
-  )
-  if (source === note.content) return
-  const snapshot = dissolve?.capture(image)
+  );
+  if (source === note.content) return;
+  const snapshot = dissolve?.capture(image);
   try {
-    notes.updateContent(note.id, source)
-    await notes.save(note.id)
-    dissolve?.playCaptured(`notes:image:${note.id}:${id}`, snapshot)
+    notes.updateContent(note.id, source);
+    await notes.save(note.id);
+    dissolve?.playCaptured(`notes:image:${note.id}:${id}`, snapshot);
   } catch {
-    showToast(props.t('notes.saveFailed'), { kind: 'error' })
+    showToast(props.t('notes.saveFailed'), { kind: 'error' });
   }
 }
 function editOnClick() {
-  if (window.getSelection()?.isCollapsed !== false) emit('edit')
+  if (window.getSelection()?.isCollapsed !== false) emit('edit');
 }
 </script>
 

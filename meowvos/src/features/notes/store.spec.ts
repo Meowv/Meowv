@@ -1,36 +1,36 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
-import { useNotesStore } from './store'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { useNotesStore } from './store';
 
 function stubIndexedDb(): string[] {
-  const deleted: string[] = []
+  const deleted: string[] = [];
   vi.stubGlobal('indexedDB', {
     deleteDatabase(name: string) {
-      deleted.push(name)
+      deleted.push(name);
       const request = {
         onsuccess: null as (() => void) | null,
         onerror: null as (() => void) | null,
         onblocked: null as (() => void) | null,
-      }
-      queueMicrotask(() => request.onsuccess?.())
-      return request
+      };
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
     },
-  })
-  return deleted
+  });
+  return deleted;
 }
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => setActivePinia(createPinia()));
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => vi.unstubAllGlobals());
 
 it('deletes the notes database of an account that was never opened', async () => {
-  const deleted = stubIndexedDb()
-  const notes = useNotesStore()
+  const deleted = stubIndexedDb();
+  const notes = useNotesStore();
 
-  await notes.eraseScope('meowv-os-desktop-notes:account-a')
+  await notes.eraseScope('meowv-os-desktop-notes:account-a');
 
-  expect(deleted).toEqual(['meowv-os-desktop-notes:account-a'])
-})
+  expect(deleted).toEqual(['meowv-os-desktop-notes:account-a']);
+});
 
 it('surfaces a blocked deletion so the caller can ask for a retry', async () => {
   vi.stubGlobal('indexedDB', {
@@ -39,12 +39,12 @@ it('surfaces a blocked deletion so the caller can ask for a retry', async () => 
         onsuccess: null as (() => void) | null,
         onerror: null as (() => void) | null,
         onblocked: null as (() => void) | null,
-      }
-      queueMicrotask(() => request.onblocked?.())
-      return request
+      };
+      queueMicrotask(() => request.onblocked?.());
+      return request;
     },
-  })
-  const notes = useNotesStore()
+  });
+  const notes = useNotesStore();
 
-  await expect(notes.eraseScope('meowv-os-desktop-notes:account-b')).rejects.toThrow('其他标签页')
-})
+  await expect(notes.eraseScope('meowv-os-desktop-notes:account-b')).rejects.toThrow('其他标签页');
+});

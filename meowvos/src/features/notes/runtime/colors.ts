@@ -1,5 +1,5 @@
-import type { CSSProperties } from 'vue'
-import type { NoteColor } from '@/domain/note'
+import type { CSSProperties } from 'vue';
+import type { NoteColor } from '@/domain/note';
 
 const colors: Record<NoteColor, [string, string]> = {
   yellow: ['#fef3c7', '#443b25'],
@@ -14,10 +14,10 @@ const colors: Record<NoteColor, [string, string]> = {
   gray: ['#e2e8f0', '#343a42'],
   cream: ['#fefce8', '#3e3d32'],
   brown: ['#e7d7c9', '#40372f'],
-}
+};
 
 export function paperStyle(color: NoteColor, opacity = 1): CSSProperties {
-  const [light, dark] = colors[color]
+  const [light, dark] = colors[color];
   return {
     '--note-light': light,
     '--note-dark': dark,
@@ -27,5 +27,5 @@ export function paperStyle(color: NoteColor, opacity = 1): CSSProperties {
     '--note-accent': 'light-dark(#464076, #ddd0ff)',
     '--note-fill': `${Math.round(opacity * 100)}%`,
     '--note-glass-alpha': `${Math.round(opacity * 80)}%`,
-  }
+  };
 }

@@ -1,37 +1,37 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
-import { NOTE_COLORS, type NoteColor } from '@/domain/note'
-import type { Translate } from '@/i18n'
-import { UiIcon } from '@/shared/icons'
-import PickerPopover from '@/shared/ui/PickerPopover.vue'
-import { paperStyle } from '../runtime/colors'
+import { ref, useId } from 'vue';
+import { NOTE_COLORS, type NoteColor } from '@/domain/note';
+import type { Translate } from '@/i18n';
+import { UiIcon } from '@/shared/icons';
+import PickerPopover from '@/shared/ui/PickerPopover.vue';
+import { paperStyle } from '../runtime/colors';
 
-const props = defineProps<{ color: NoteColor; t: Translate }>()
-const emit = defineEmits<{ select: [color: NoteColor] }>()
-const anchor = ref<HTMLButtonElement>()
-const open = ref(false)
-const active = ref(0)
-const id = useId()
+const props = defineProps<{ color: NoteColor; t: Translate }>();
+const emit = defineEmits<{ select: [color: NoteColor] }>();
+const anchor = ref<HTMLButtonElement>();
+const open = ref(false);
+const active = ref(0);
+const id = useId();
 
 function toggle() {
-  active.value = NOTE_COLORS.indexOf(props.color)
-  open.value = !open.value
+  active.value = NOTE_COLORS.indexOf(props.color);
+  open.value = !open.value;
 }
 function close(restore: boolean) {
-  open.value = false
-  if (restore) anchor.value?.focus({ preventScroll: true })
+  open.value = false;
+  if (restore) anchor.value?.focus({ preventScroll: true });
 }
 function move(event: KeyboardEvent) {
-  const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 }[event.key]
-  if (offset === undefined || event.isComposing) return
-  event.preventDefault()
-  active.value = (active.value + offset + NOTE_COLORS.length) % NOTE_COLORS.length
-  const button = (event.currentTarget as HTMLElement).querySelectorAll('button')[active.value]
-  button?.focus()
+  const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 }[event.key];
+  if (offset === undefined || event.isComposing) return;
+  event.preventDefault();
+  active.value = (active.value + offset + NOTE_COLORS.length) % NOTE_COLORS.length;
+  const button = (event.currentTarget as HTMLElement).querySelectorAll('button')[active.value];
+  button?.focus();
 }
 function select(color: NoteColor) {
-  emit('select', color)
-  close(true)
+  emit('select', color);
+  close(true);
 }
 </script>
 
