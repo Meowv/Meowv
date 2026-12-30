@@ -195,11 +195,7 @@ export function createCounter(
           else next.delete(id);
         }
         const ids = [...next].slice(-MAX_MUTED);
-        if (
-          edits.size ||
-          ids.length !== storedIds.size ||
-          ids.some((id) => !storedIds.has(id))
-        ) {
+        if (edits.size || ids.length !== storedIds.size || ids.some((id) => !storedIds.has(id))) {
           await target.setJson(PREFERENCES, { version: 1, muted: ids });
         }
         muted.value = ids;
