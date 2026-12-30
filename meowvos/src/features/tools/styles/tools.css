@@ -115,12 +115,9 @@
   border-radius: var(--radius-card);
   background: var(--meowv-os-tile);
   overflow: hidden;
-  transition:
-    border-color var(--duration-fast),
-    background-color var(--duration-fast);
+  transition: background-color var(--duration-fast);
 }
 .toolbox .tools-card:hover {
-  border-color: color-mix(in srgb, var(--meowv-os-accent) 34%, var(--meowv-os-divider));
   background: var(--meowv-os-hover);
 }
 .toolbox .tools-card:has(.tools-card-open:focus-visible) {
@@ -186,6 +183,9 @@
   margin-inline-end: 4px;
   border-radius: var(--radius-control-compact);
   color: var(--text-muted);
+  transition:
+    opacity var(--duration-fast),
+    background-color var(--duration-fast);
 }
 .toolbox .tools-fav-btn:hover {
   background: var(--meowv-os-hover);
