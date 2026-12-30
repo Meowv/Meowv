@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { AppIcon as MeowvOSAppIcon, type AppIconName, type UiIconName } from '@/shared/icons'
+import { AppIcon as MeowvOSAppIcon, type AppIconName, type UiIconName } from '@/shared/icons';
 
-defineProps<{ icon: AppIconName | UiIconName }>()
+defineProps<{ icon: AppIconName | UiIconName }>();
 </script>
 
 <template>

@@ -70,14 +70,23 @@ it('groups a locked companion window with its parent and refuses to detach it', 
   const windows = useWindowsStore(pinia);
   windows.stageMode = true;
   windows.open('wallpaper', '壁纸', placement, 'app-wallpaper', {
-    modal: false, stageManaged: true, stageKey: 'app-wallpaper',
+    modal: false,
+    stageManaged: true,
+    stageKey: 'app-wallpaper',
   });
   windows.open('wallpaper-detail', '详情', placement, '42', {
-    modal: false, stageManaged: true, stageKey: 'app-wallpaper', stageLocked: true, parentId: 'wallpaper',
+    modal: false,
+    stageManaged: true,
+    stageKey: 'app-wallpaper',
+    stageLocked: true,
+    parentId: 'wallpaper',
   });
   const stage = useStageManager(windows);
   expect(stage.groups.value).toHaveLength(1);
-  expect(stage.groups.value[0]?.windows.map((window) => window.id)).toEqual(['wallpaper', 'wallpaper-detail']);
+  expect(stage.groups.value[0]?.windows.map((window) => window.id)).toEqual([
+    'wallpaper',
+    'wallpaper-detail',
+  ]);
   expect(stage.separate(windows.get('wallpaper-detail')!)).toBeUndefined();
   expect(stage.groups.value[0]?.windows).toHaveLength(2);
 });
@@ -86,10 +95,16 @@ it('keeps the wallpaper detail window overlapping its parent in Stage Manager', 
   const { view, frame } = openHost(true);
   try {
     view.vm.openWindow('wallpaper', '壁纸', placement, 'app-wallpaper', {
-      modal: false, stageManaged: true, stageKey: 'app-wallpaper',
+      modal: false,
+      stageManaged: true,
+      stageKey: 'app-wallpaper',
     });
     view.vm.openWindow('wallpaper-detail', '详情', placement, '42', {
-      modal: false, stageManaged: true, stageKey: 'app-wallpaper', stageLocked: true, parentId: 'wallpaper',
+      modal: false,
+      stageManaged: true,
+      stageKey: 'app-wallpaper',
+      stageLocked: true,
+      parentId: 'wallpaper',
     });
     await nextTick();
     expect(frame('wallpaper').attributes('style')).toContain('left: 216px');
@@ -286,7 +301,9 @@ it.each(['pointercancel', 'blur', 'Escape', 'outside', 'group'])(
       const row = source.element.closest('.stage-item')!;
       await view.setProps({ stageAutoHide: true });
       await view.get('[data-stage-reveal]').trigger('pointerenter', { pointerType: 'mouse' });
-      await vi.waitFor(() => expect(view.get('[data-stage-rail]').attributes('inert')).toBeUndefined());
+      await vi.waitFor(() =>
+        expect(view.get('[data-stage-rail]').attributes('inert')).toBeUndefined(),
+      );
       row.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
       await nextTick();
       const decoration = row.querySelector<HTMLElement>('.stage-decoration')!;
@@ -378,7 +395,9 @@ it('restores a stage-managed modal to a modal when Stage Manager is turned off',
   try {
     await open('legacy-modal', true);
     expect(windows.activeModal).toBeUndefined();
-    expect(view.get('[data-window-id="legacy-modal"]').attributes('data-stage-view')).toBe('workspace');
+    expect(view.get('[data-window-id="legacy-modal"]').attributes('data-stage-view')).toBe(
+      'workspace',
+    );
     await view.setProps({ stageEnabled: false });
     expect(windows.activeModal?.id).toBe('legacy-modal');
     expect(view.find('[data-window-backdrop]').exists()).toBe(true);
@@ -420,7 +439,10 @@ it('hides the stage rail while a true fullscreen window is in front', async () =
     await open('notes-a', true);
     await open('notes-b', true);
     view.vm.openWindow(
-      'notes-c', 'notes-c', { ...placement, maximizeToFullscreen: true }, 'notes-c',
+      'notes-c',
+      'notes-c',
+      { ...placement, maximizeToFullscreen: true },
+      'notes-c',
       { modal: true, stageManaged: true },
     );
     await nextTick();
@@ -451,13 +473,16 @@ it('drops a pending stage reveal when fullscreen hides the rail', async () => {
     await open('notes-a', true);
     await open('notes-b', true);
     view.vm.openWindow(
-      'notes-c', 'notes-c', { ...placement, maximizeToFullscreen: true }, 'notes-c',
+      'notes-c',
+      'notes-c',
+      { ...placement, maximizeToFullscreen: true },
+      'notes-c',
       { modal: true, stageManaged: true },
     );
     await nextTick();
-    view.get('[data-stage-reveal]').element.dispatchEvent(
-      new PointerEvent('pointerenter', { pointerType: 'mouse' }),
-    );
+    view
+      .get('[data-stage-reveal]')
+      .element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
 
     windows.setFullscreen('notes-c', true);
     windows.setFlushFullscreen('notes-c', true);
