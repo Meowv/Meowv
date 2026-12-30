@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { WidgetCardProps } from '../contract'
-import { AppIcon } from '@/shared/icons'
-defineProps<WidgetCardProps>()
-const emit = defineEmits<{ 'open-detail': [] }>()
+import type { WidgetCardProps } from '../contract';
+import { AppIcon } from '@/shared/icons';
+defineProps<WidgetCardProps>();
+const emit = defineEmits<{ 'open-detail': [] }>();
 </script>
 
 <template>
