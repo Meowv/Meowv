@@ -1919,6 +1919,7 @@ onBeforeUnmount(() => {
       :handle-widget-escape="() => widgetCenter?.escape() ?? false"
       @focus-widgets="widgetCenter?.focus()"
       :foreground="wallpaperSurface?.menuBarForeground"
+      :ink-poster="wallpaperSurface?.menuBarPoster"
       :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
       :app-commands="windowHost?.activeCommands"
       :time-zone="appTimeZone"

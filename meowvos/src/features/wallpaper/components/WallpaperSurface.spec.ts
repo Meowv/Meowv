@@ -169,7 +169,7 @@ it('chooses readable menu bar ink from the applied color and brightness', async 
   }
 });
 
-it('changes video foreground only after two timed frames and skips sampling in the background', async () => {
+it('locks menu ink to the first readable frame across playback, resize and tab changes', async () => {
   const url = new URL('/wallpaper.mp4', location.href).href;
   const profile = defaultWallpaperConfig({ kind: 'remote', mediaType: 'video', url }).desktop.manual;
   vi.mocked(prepareWallpaper).mockResolvedValue({ kind: 'video', url, release: vi.fn() });
@@ -209,19 +209,23 @@ it('changes video foreground only after two timed frames and skips sampling in t
     hidden.mockReturnValue(true);
     time.mockReturnValue(3000);
     await video.trigger('timeupdate');
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(wrapper.vm.menuBarForeground).toBe('light');
 
     hidden.mockReturnValue(false);
     await video.trigger('timeupdate');
-    expect(wrapper.vm.menuBarForeground).toBe('dark');
+    window.dispatchEvent(new Event('resize'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await video.trigger('loadeddata');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(wrapper.vm.menuBarForeground).toBe('light');
   } finally {
     wrapper.unmount();
     for (const spy of [pause, time, hidden, box, context]) spy.mockRestore();
   }
 });
 
-it('requests adaptive foreground for an external video and its poster without opening a canvas', async () => {
+it('uses the static cover for cross-origin video ink without reading canvas pixels', async () => {
   const url = 'https://example.test/wallpaper.mp4';
   const poster = 'https://example.test/poster.jpg';
   const profile = defaultWallpaperConfig({
@@ -241,6 +245,7 @@ it('requests adaptive foreground for an external video and its poster without op
     await video.trigger('loadeddata');
     expect(wrapper.vm.hasVideo).toBe(true);
     expect(wrapper.vm.menuBarForeground).toBe('adaptive');
+    expect(wrapper.vm.menuBarPoster?.url).toBe(poster);
 
     await video.trigger('error');
     const image = wrapper.get('img');
@@ -249,6 +254,7 @@ it('requests adaptive foreground for an external video and its poster without op
     Object.defineProperty(image.element, 'naturalWidth', { value: 1920 });
     await image.trigger('load');
     expect(wrapper.vm.menuBarForeground).toBe('adaptive');
+    expect(wrapper.vm.menuBarPoster?.url).toBe(poster);
     expect(context).not.toHaveBeenCalled();
   } finally {
     wrapper.unmount();

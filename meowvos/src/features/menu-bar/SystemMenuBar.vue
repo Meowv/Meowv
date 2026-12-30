@@ -33,6 +33,7 @@ const props = defineProps<{
   filesDisabled: boolean;
   chatUnread?: number;
   layoutSyncDeferred?: boolean;
+  inkPoster?: { url: string; fit: 'cover' | 'contain' | 'fill' | 'none'; brightness: number };
   foreground?: 'light' | 'dark' | 'adaptive';
   timeZone?: string;
   locked: boolean;
@@ -341,7 +342,9 @@ function unpin(id: string) {
       ref="bar"
       class="system-menu-bar"
       role="group"
-      :data-foreground="foreground"
+      :data-foreground="
+        inkPoster && foreground === 'adaptive' && !contrastMask ? 'light' : foreground
+      "
       :data-adaptive-ink="contrastMask ? '' : undefined"
       :aria-label="t('menuBar.label')"
     >
@@ -521,7 +524,15 @@ function unpin(id: string) {
           '--menu-ink-filter': `url(#${contrastFilterId})`,
           '--menu-ink-mask': contrastMask.mask,
         }"
-      />
+      >
+        <img
+          v-if="inkPoster"
+          :src="inkPoster.url"
+          alt=""
+          referrerpolicy="no-referrer"
+          :style="{ objectFit: inkPoster.fit, filter: 'brightness(' + inkPoster.brightness + '%)' }"
+        />
+      </span>
     </div>
 
     <svg v-if="contrastMask" class="system-menu-ink-filter" aria-hidden="true" width="0" height="0">
@@ -535,11 +546,22 @@ function unpin(id: string) {
         color-interpolation-filters="sRGB"
       >
         <feGaussianBlur
-          :stdDeviation="`${contrastMask.width / 5} ${contrastMask.height / 4}`"
+          :stdDeviation="`${Math.min(60, contrastMask.width / 8)} ${contrastMask.height / 4}`"
           edgeMode="duplicate"
           result="soft"
         />
-        <feColorMatrix in="soft" type="saturate" values="0" result="gray" />
+        <!-- Average the two occupied ends into one shade for the entire bar. -->
+        <feOffset in="soft" :dx="contrastMask.sampleOffset" result="start" />
+        <feOffset in="soft" :dx="-contrastMask.sampleOffset" result="end" />
+        <feComposite
+          in="start"
+          in2="end"
+          operator="arithmetic"
+          k2="0.5"
+          k3="0.5"
+          result="average"
+        />
+        <feColorMatrix in="average" type="saturate" values="0" result="gray" />
         <!-- feTile needs a whole CSS pixel for the single-color sample. -->
         <feComponentTransfer
           in="gray"

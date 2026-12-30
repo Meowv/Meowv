@@ -36,7 +36,6 @@
   padding: var(--desktop-safe-top) max(16px, var(--menu-edge-right)) 0
     max(16px, var(--menu-edge-left));
   color: var(--menu-bar-foreground);
-  transition: color 200ms ease;
   font-size: var(--text-control-size);
   font-weight: var(--font-weight-medium);
   line-height: var(--leading-control);
@@ -75,6 +74,19 @@
     backdrop-filter: var(--menu-ink-filter);
     mask: var(--menu-ink-mask);
     visibility: visible;
+  }
+
+  /* Use the static cover rather than the moving backdrop for cross-origin video. */
+  .system-menu-bar[data-adaptive-ink] .system-menu-ink:has(img) {
+    backdrop-filter: none;
+    background: #11141b;
+    overflow: hidden;
+    filter: var(--menu-ink-filter);
+  }
+  .system-menu-ink img {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
   }
 
   .system-menu-bar[data-adaptive-ink] [data-menu-glyph] {

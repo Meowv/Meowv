@@ -182,7 +182,12 @@ const layers = computed(() =>
 const failed = ref<number>();
 const hasVideo = computed(() => active.value?.resource.kind === 'video' && failed.value !== active.value.id);
 const isDynamic = computed(() => 'mediaType' in props.profile.source && props.profile.source.mediaType === 'video');
-defineExpose({ hasVideo, menuBarForeground: contrast.foreground, waitForVisualReady });
+const menuBarPoster = computed(() => {
+  const resource = active.value?.resource;
+  if (resource?.kind !== 'video' || !resource.poster) return;
+  return { url: resource.poster, fit: wallpaperMediaStyle(effects.value).objectFit, brightness: effects.value.brightness };
+});
+defineExpose({ hasVideo, menuBarForeground: contrast.foreground, menuBarPoster, waitForVisualReady });
 
 function showFrame(layer: Layer): void {
   if (layer !== active.value) return;
@@ -224,10 +229,6 @@ async function showPoster(event: Event): Promise<void> {
   if (image.getAttribute('src') !== bootPoster.value) return;
   posterReady.value = true;
   showBootFallback();
-}
-
-function sampleVideoFrame(layer: Layer): void {
-  if (layer === active.value) contrast.sampleVideoFrame();
 }
 
 function fillImage(layer: Layer): string | undefined {
@@ -332,7 +333,6 @@ function failVideo(layer: Layer): void {
         playsinline
         preload="auto"
         @loadeddata="showFrame(layer)"
-        @timeupdate="sampleVideoFrame(layer)"
         @seeked="showFrame(layer)"
         @error="failVideo(layer)"
       />

@@ -7,7 +7,7 @@ function canFilterBackdrop() {
   // WebKit accepts the syntax but can discard the SVG backdrop filter at paint time.
   // https://bugs.webkit.org/show_bug.cgi?id=245510
   return (
-    /\b(?:Chrome|Chromium)\//.test(navigator.userAgent) &&
+    /\b(?:Chrome|HeadlessChrome|Chromium)\//.test(navigator.userAgent) &&
     globalThis.CSS?.supports?.('backdrop-filter', 'url("#menu-ink")')
   );
 }
@@ -74,6 +74,7 @@ function createMask(bar: HTMLElement) {
     mask: layers.join(', '),
     width: bounds.width,
     height: bounds.height,
+    sampleOffset: Math.round(bounds.width / 2 - Math.min(120, bounds.width / 4)),
     sampleX: Math.floor(bounds.width / 2),
     sampleY: Math.floor(bounds.height / 2),
   };
@@ -91,7 +92,12 @@ export function useMenuBarMask(bar: Ref<HTMLElement | undefined>, adaptive: () =
     function measure() {
       frame = 0;
       const next = createMask(element!);
-      if (next?.mask !== result.value?.mask) result.value = next;
+      if (
+        next?.mask !== result.value?.mask ||
+        next?.width !== result.value?.width ||
+        next?.height !== result.value?.height
+      )
+        result.value = next;
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(measure);

@@ -24,31 +24,23 @@ function blend(pixel: Pixel, background: Pixel, alpha: number): Pixel {
   ];
 }
 
-export function wallpaperForeground(level: number, previous?: WallpaperInk): WallpaperInk {
-  const threshold = previous === 'dark' ? 0.15 : previous === 'light' ? 0.22 : CONTRAST_MIDPOINT;
-  return level >= threshold ? 'dark' : 'light';
+// The empty center of a wide desktop should not outweigh the text at either end.
+export function menuStripForeground(pixels: readonly Pixel[], width: number, columns: number) {
+  const edge = Math.min(columns / 2, Math.ceil((240 / width) * columns));
+  return sampledWallpaperForeground(
+    pixels.filter((_, index) => {
+      const x = index % columns;
+      return x < edge || x >= columns - edge;
+    }),
+  );
 }
 
-export function mixedMenuContrast(pixels: readonly Pixel[]) {
-  let dark = 0,
-    light = 0;
-  for (const pixel of pixels) {
-    const level = luminance(pixel);
-    if (level < 0.15) dark++;
-    if (level > 0.22) light++;
-  }
-  return pixels.length >= 8 && Math.min(dark, light) >= pixels.length * 0.12;
-}
-
-/** Uses the median to keep isolated reflections or shadows from changing the entire bar. */
-export function sampledWallpaperForeground(
-  pixels: readonly Pixel[],
-  previous?: WallpaperInk,
-): WallpaperInk {
+/** Use the median to ignore isolated reflections and shadows. */
+export function sampledWallpaperForeground(pixels: readonly Pixel[]): WallpaperInk {
   const sorted = pixels.map(luminance).sort((a, b) => a - b);
   const middle = (sorted.length - 1) / 2;
   const median = (sorted[Math.floor(middle)]! + sorted[Math.ceil(middle)]!) / 2;
-  return wallpaperForeground(median, previous);
+  return median >= CONTRAST_MIDPOINT ? 'dark' : 'light';
 }
 
 export function wallpaperColorPixel(hex: string, brightness = 1): Pixel {
