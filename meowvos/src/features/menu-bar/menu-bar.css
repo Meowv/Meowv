@@ -225,7 +225,7 @@
 
 @media (max-width: 767px) {
   .system-menu-app:has(+ .app-command-navigation .app-command-compact) {
-    min-width: 2.8em;
+    min-width: calc(2em + 12px);
   }
 
   .system-status-button {
@@ -242,7 +242,7 @@
     gap: 4px;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 480px) {
   .system-menu-date {
     display: none;
   }
