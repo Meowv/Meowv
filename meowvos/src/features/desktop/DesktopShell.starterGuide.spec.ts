@@ -87,10 +87,16 @@ it('shows an optional guide without stealing focus, and skipping survives a new 
   expect(document.activeElement).toBe(document.body);
   expect(desktop.get('[data-desktop-content]').attributes('inert')).toBeUndefined();
   expect(desktop.get(guide).text()).toContain('你好Hello');
+  const menuBar = desktop.get('[data-system-menu-bar]');
+  expect(menuBar.attributes('inert')).toBeDefined();
+  await menuBar.get('[aria-label="MeowvOS 系统菜单"]').trigger('click');
+  expect(desktop.find(guide).exists()).toBe(true);
+  expect(document.querySelector('[role="menu"]')).toBeNull();
   const skip = desktop.get<HTMLButtonElement>(guide + ' .skip');
   skip.element.focus();
   expect(document.activeElement).toBe(skip.element);
   await skip.trigger('click');
+  expect(menuBar.attributes('inert')).toBeUndefined();
   expect(desktop.find(guide).exists()).toBe(false);
   expect(document.activeElement).toBe(desktop.get('[data-desktop-root]').element);
   expect(desktop.get(apps).attributes('aria-describedby')).toBeUndefined();
@@ -122,6 +128,7 @@ it('resumes a paused task and keeps skipped steps out of achievements', async ()
   const { desktop, store, boot } = await mountDesktop(scope);
   await desktop.get(guide + ' nav .primary').trigger('click');
   expect(desktop.get(guide).text()).toContain('认识桌面');
+  expect(desktop.get('[data-system-menu-bar]').attributes('inert')).toBeUndefined();
   await desktop.get(guide + ' nav .primary').trigger('click');
   expect(desktop.get(guide).text()).toContain('换一张');
   await desktop.get(guide + ' nav button:nth-child(2)').trigger('click');

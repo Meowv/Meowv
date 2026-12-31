@@ -1708,6 +1708,13 @@ const guideBlocked = computed(() =>
     blankMenu.value,
   ),
 );
+const showGuideOverlay = computed(
+  () =>
+    !guideBlocked.value &&
+    tour.ready.value &&
+    (tour.running.value ||
+      (starterGuide.welcome.value && !tour.front.value && store.currentPage === 0)),
+);
 const guideStep = computed(() => {
   if (guideBlocked.value || (!starterGuide.replaying.value && store.currentPage !== 0)) return;
   return starterGuide.visibleStep.value;
@@ -1926,6 +1933,7 @@ onBeforeUnmount(() => {
       :locked="locked"
       :hidden="menuBarHidden"
       :blocked="
+        (showGuideOverlay && starterGuide.welcome.value) ||
         sync.dialogOpen ||
         !canUseLauncher() ||
         signingOut ||
@@ -2293,12 +2301,7 @@ onBeforeUnmount(() => {
       />
     </WidgetWindowLayer>
     <GuideOverlay
-      v-if="
-        !guideBlocked &&
-        tour.ready.value &&
-        (tour.running.value ||
-          (starterGuide.welcome.value && !tour.front.value && store.currentPage === 0))
-      "
+      v-if="showGuideOverlay"
       :t="t"
       :welcome="starterGuide.welcome.value"
       @dismiss="dismissStarterGuide"
