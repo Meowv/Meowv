@@ -214,9 +214,6 @@ onBeforeUnmount(() => {
         <option :value="0">{{ t('preview.fit') }}</option>
         <option v-for="value in levels" :key="value" :value="value">{{ value }}%</option>
       </select>
-      <button type="button" @click="zoom = zoom ? 0 : 100">
-        {{ t(zoom ? 'preview.fit' : 'preview.actualSize') }}
-      </button>
       <button
         v-for="tool in tools"
         :key="tool"

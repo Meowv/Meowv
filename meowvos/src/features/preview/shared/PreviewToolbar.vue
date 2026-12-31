@@ -75,7 +75,6 @@ function escape(event: KeyboardEvent) {
 .preview-tools :slotted(button:disabled) {
   opacity: 0.45;
 }
-.preview-tools :slotted(select),
 .preview-tools :slotted(input[type='search']) {
   min-height: 28px;
   padding: 2px 7px;
@@ -84,6 +83,28 @@ function escape(event: KeyboardEvent) {
   background: var(--meowv-os-hover);
   color: var(--text);
   font-size: var(--text-control-size);
+}
+.preview-tools :slotted(select) {
+  appearance: none;
+  min-height: 28px;
+  padding: 3px 24px 3px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808a9c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 12px;
+  color: var(--text);
+  font-size: var(--text-control-size);
+  line-height: 1.2;
+  cursor: pointer;
+}
+.preview-tools :slotted(select:hover) {
+  background-color: var(--meowv-os-hover);
+}
+.preview-tools :slotted(select:focus-visible) {
+  background-color: var(--meowv-os-focus);
 }
 .preview-tools :slotted(input[type='search']) {
   width: 9em;

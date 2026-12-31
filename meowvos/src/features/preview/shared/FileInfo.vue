@@ -79,21 +79,22 @@ const declaredMime = computed(() =>
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   user-select: text;
-  column-gap: var(--space-3);
-  row-gap: 8px;
+  column-gap: var(--space-4);
+  row-gap: 10px;
   margin: 0;
   font-size: var(--text-control-size);
+  line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
 .file-info dt {
   color: var(--text-secondary);
   font-size: var(--text-caption-size);
-  text-align: end;
   white-space: nowrap;
 }
 .file-info dd {
   margin: 0;
   min-width: 0;
+  text-align: end;
   overflow-wrap: anywhere;
 }
 </style>

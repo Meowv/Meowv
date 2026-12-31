@@ -152,7 +152,6 @@ export const preview = {
   'preview.photo.iso': 'ISO 感光度',
   'preview.photo.exposure': '曝光时间',
   'preview.fit': '适应窗口',
-  'preview.actualSize': '100%',
   'preview.table': '表格视图',
   'preview.pretty': '格式化 JSON',
   'preview.raw': '显示原文',

@@ -28,7 +28,13 @@ function entry(id: string, name: string, batchKey?: string) {
   return { item, abort };
 }
 
-function start(withCommands = false) {
+function start(
+  withCommands = false,
+  edit?: (
+    file: File,
+    target: 'image' | 'pdf' | 'json' | 'encoding-converter' | 'text-json-diff',
+  ) => void,
+) {
   let deliver: (source: PreviewSource) => void = () => {};
   const pick = vi.fn(async () => {});
   const removeReceiver = vi.fn();
@@ -38,6 +44,7 @@ function start(withCommands = false) {
   const wrapper = mount(PreviewApp, {
     attachTo: mountPoint,
     props: {
+      edit,
       isForeground: () => true,
       files: {
         pick,
@@ -444,6 +451,22 @@ it('shows one file-drop hint across children and clears it on leave, cancellatio
   await root.trigger('dragenter', { dataTransfer });
   await root.trigger('drop', { dataTransfer });
   expect(wrapper.find('.drop-hint').exists()).toBe(false);
+});
+it('surfaces the tools editor in the title bar for editable files', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({ readNext: async () => ({ text: 'hello', done: true }) });
+  const edit = vi.fn();
+  const { deliver, command } = start(true, edit);
+  const { item } = entry('edit', 'note.txt');
+  deliver(item);
+  await flushPromises();
+  expect(command('file.edit-tools')).toMatchObject({
+    label: '在工具中打开',
+    placement: 'trailing',
+    icon: 'wrench',
+  });
+  await command('file.edit-tools')!.invoke('title');
+  expect(edit).toHaveBeenCalledWith(item.file, 'encoding-converter');
 });
 it('keeps the active file and restores both panels after resizing', async () => {
   let resize = () => {};

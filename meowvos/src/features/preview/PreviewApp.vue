@@ -92,6 +92,7 @@ const infoPanel = ref<HTMLElement>();
 const infoMounted = useSidebarPresence(infoVisible, infoPanel);
 const width = ref(0);
 const rem = ref(16);
+const toolbarHeight = ref(0);
 const panelWidth = computed(() =>
   Math.max(11 * rem.value, Math.min(width.value / 4, 16 * rem.value)),
 );
@@ -177,7 +178,15 @@ function titleButton(id: string) {
 function adjust() {
   width.value = root.value?.clientWidth ?? 0;
   rem.value = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  toolbarHeight.value = root.value?.querySelector<HTMLElement>('.preview-tools')?.offsetHeight ?? 0;
 }
+watch(
+  [source, () => view.value?.kind],
+  () => {
+    void nextTick(adjust);
+  },
+  { flush: 'post' },
+);
 watch(narrow, (small) => {
   if (small && infoVisible.value && batchVisible.value) {
     suspended.value = lastPanel.value === 'info' ? 'batch' : 'info';
@@ -375,6 +384,7 @@ const inWindow = useWindowCommands(
                   : 'tools.editText',
             ),
             icon: 'wrench',
+            placement: 'trailing',
             invoke: () => {
               if (file.value && editable.value) props.edit?.(file.value, editable.value);
             },
@@ -700,6 +710,7 @@ const inWindow = useWindowCommands(
           class="panel info"
           tabindex="-1"
           :aria-label="t('preview.fileInfo')"
+          :style="{ '--preview-toolbar-height': toolbarHeight + 'px' }"
         >
           <header>
             <strong>{{ t('preview.fileInfo') }}</strong>
@@ -797,6 +808,9 @@ const inWindow = useWindowCommands(
 }
 .panel.info:focus {
   outline: none;
+}
+.panel.info[data-sidebar-motion='inline'] {
+  padding-top: calc(var(--preview-toolbar-height, 0px) + var(--space-3));
 }
 .panel header {
   display: flex;
