@@ -8,6 +8,9 @@ const props = defineProps<{
   label: string;
   items: Action[];
   compact?: boolean;
+  icon?: UiIconName;
+  pressed?: boolean;
+  title?: string;
   icons?: Record<string, UiIconName>;
   activeId?: string;
 }>();
@@ -29,14 +32,16 @@ function select(id: string) {
   <button
     ref="anchor"
     type="button"
-    :title="label"
+    :title="title ?? label"
     :aria-label="label"
     aria-haspopup="menu"
     :aria-expanded="!!position"
+    :aria-pressed="pressed"
     @click="toggle"
   >
     <UiIcon v-if="compact" name="more" :size="18" /><template v-else
-      >{{ label }} <UiIcon name="chevron-down" :size="14"
+      ><UiIcon v-if="icon" :name="icon" :size="18" />{{ label
+      }}<UiIcon name="chevron-down" :size="14"
     /></template>
   </button>
   <Teleport v-if="position" :to="position.portal">

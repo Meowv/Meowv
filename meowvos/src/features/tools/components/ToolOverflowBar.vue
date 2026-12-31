@@ -38,10 +38,17 @@ let observer: ResizeObserver | undefined;
 let mutationObserver: MutationObserver | undefined;
 
 const hasOverflow = computed(() => visibleCount.value < props.items.length);
+// 当前选中项被收入“更多”时，把按钮显示成该选项并高亮，关闭菜单后也能一眼看出当前模式。
+const activeOverflow = computed(() => {
+  const hidden = props.items.slice(visibleCount.value);
+  if (props.items.some((item) => item.pressed !== undefined))
+    return hidden.find((item) => item.pressed);
+  return props.activeId ? hidden.find((item) => item.id === props.activeId) : undefined;
+});
 const overflowActions = computed<Action[]>(() =>
   props.items.slice(visibleCount.value).map((item) => {
     const [id, , run] = item.action;
-    return [id, item.menuLabel ?? item.label, run, item.action[3]];
+    return [id, item.label, run, item.action[3]];
   }),
 );
 const iconMap = computed<Record<string, IconName>>(() =>
@@ -144,7 +151,12 @@ onMounted(() => {
 });
 
 watch(
-  () => [props.items.map((item) => item.label).join('|'), props.items.length],
+  () => [
+    props.items.map((item) => item.label).join('|'),
+    props.items.length,
+    activeOverflow.value?.id ?? '',
+    visibleCount.value,
+  ],
   () => void nextTick(updateVisible),
 );
 
@@ -172,7 +184,14 @@ onBeforeUnmount(() => {
     </button>
     <div ref="moreWrap" class="tool-overflow-more" :class="{ 'is-overflowed': !hasOverflow }">
       <ToolActionMenu
-        :label="moreLabel"
+        :label="activeOverflow?.label ?? moreLabel"
+        :icon="activeOverflow?.icon"
+        :pressed="activeOverflow ? true : undefined"
+        :title="
+          activeOverflow
+            ? `${moreLabel} · ${activeOverflow.title || activeOverflow.menuLabel || activeOverflow.label}`
+            : moreLabel
+        "
         :items="overflowActions"
         :icons="iconMap"
         :active-id="activeId"

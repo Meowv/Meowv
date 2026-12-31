@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { nextTick, reactive, ref } from 'vue';
 import ToolOverflowBar, { type ToolBarOption } from '../components/ToolOverflowBar.vue';
 
 type ObserverInstance = {
@@ -72,13 +72,14 @@ function makeItems(runs: Array<() => void>): ToolBarOption[] {
 
 it('lists options inline by default and only shows More with icons for overflowing items', async () => {
   const runs = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
-  const items = makeItems(runs);
+  const items = reactive(makeItems(runs));
+  const activeId = ref<string>('id-2');
   const wrapper = mount(
     {
       components: { ToolOverflowBar },
-      setup: () => ({ items }),
+      setup: () => ({ items, activeId }),
       template:
-        '<nav class="bar" style="gap: 10px"><ToolOverflowBar :items="items" active-id="id-2" /><span data-toolbar-spacer style="flex:1" /><button data-right>导出</button></nav>',
+        '<nav class="bar" style="gap: 10px"><ToolOverflowBar :items="items" :active-id="activeId" /><span data-toolbar-spacer style="flex:1" /><button data-right>导出</button></nav>',
     },
     { attachTo: document.body },
   );
@@ -103,6 +104,11 @@ it('lists options inline by default and only shows More with icons for overflowi
   expect(moreWrap().classes()).not.toContain('is-overflowed');
 
   const moreButton = moreWrap().get('button');
+  // 当前选中项（id-2）在“更多”里：按钮直接显示该项名称、图标和选中高亮，关掉菜单也能看出当前模式。
+  expect(moreButton.text()).toBe('选项三');
+  expect(moreButton.attributes('aria-pressed')).toBe('true');
+  expect(moreButton.attributes('title')).toContain('选项三');
+  expect(moreButton.findAll('svg').length).toBe(2);
   expect(moreButton.attributes('aria-expanded')).toBe('false');
   await moreButton.trigger('click');
   await flushPromises();
@@ -110,7 +116,7 @@ it('lists options inline by default and only shows More with icons for overflowi
   const menu = document.querySelector('[role="menu"]')!;
   expect(menu).not.toBeNull();
   const menuItems = [...menu.querySelectorAll<HTMLButtonElement>('button')];
-  expect(menuItems.map((el) => el.textContent?.trim())).toEqual(['分组 · 选项三', '分组 · 选项四']);
+  expect(menuItems.map((el) => el.textContent?.trim())).toEqual(['选项三', '选项四']);
   expect(menuItems.every((el) => !!el.querySelector('svg'))).toBe(true);
   expect(menuItems[0]!.getAttribute('aria-checked')).toBe('true');
 
@@ -119,6 +125,14 @@ it('lists options inline by default and only shows More with icons for overflowi
   await flushPromises();
   expect(runs[3]).toHaveBeenCalledTimes(1);
   expect(document.querySelector('[role="menu"]')).toBeNull();
+
+  // 若改为选中平铺区里的项，则“更多”恢复默认文字且不带选中高亮。
+  items[2]!.pressed = false;
+  items[0]!.pressed = true;
+  activeId.value = 'id-0';
+  await nextTick();
+  expect(moreWrap().get('button').text()).toBe('更多');
+  expect(moreWrap().get('button').attributes('aria-pressed')).toBeUndefined();
 
   // 重新拉宽：溢出项恢复平铺，“更多”再次隐藏。
   navWidth = 800;
