@@ -51,7 +51,13 @@ it('stores only scoped metadata and caps recents without conflating names', () =
   expect(row).not.toHaveProperty('file');
   expect(row).toMatchObject({ appId: 'a', name: file.name, size: 4 });
   let rows = [row];
-  for (let i = 0; i < RECENT_LIMIT; i++) rows = updateRecent(rows, recentRecord(source, 'a'));
+  for (let i = 0; i < RECENT_LIMIT; i++) {
+    const next = new File(['text'], `DEMO-${i}.TXT`, {
+      type: 'application/json',
+      lastModified: 20 + i,
+    });
+    rows = updateRecent(rows, recentRecord({ ...source, file: next }, 'a'));
+  }
   expect(rows).toHaveLength(RECENT_LIMIT);
   expect(rows).not.toContain(row);
   expect(updateRecent(rows, rows[0])).toHaveLength(RECENT_LIMIT);
