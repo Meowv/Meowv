@@ -54,11 +54,24 @@ describe('对比工具（文本 / JSON）界面与交互', () => {
     return { wrapper, draft };
   }
 
-  it('默认文本模式并支持切换为 JSON 模式与并排/行内切换', async () => {
-    const { wrapper } = mountTool();
+  it('默认文本模式并支持切换粒度、JSON 模式与并排/行内切换', async () => {
+    const { wrapper, draft } = mountTool();
     expect(wrapper.attributes('aria-label')).toBe('对比工具');
-    expect(wrapper.find('select[aria-label="文本对比粒度"]').exists()).toBe(true);
+    const granularityButton = wrapper.find('button[aria-label="文本对比粒度"]');
+    expect(granularityButton.exists()).toBe(true);
+    expect(granularityButton.text()).toContain('按行');
     expect(wrapper.find('.text-diff__panel').exists()).toBe(false);
+
+    await granularityButton.trigger('click');
+    await flushPromises();
+    const wordOption = [
+      ...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button'),
+    ].find((el) => el.textContent?.includes('按单词'));
+    expect(wordOption).toBeTruthy();
+    wordOption!.click();
+    await nextTick();
+    expect(draft.granularity).toBe('word');
+    expect(wrapper.find('button[aria-label="文本对比粒度"]').text()).toContain('按单词');
 
     const layoutToggle = wrapper.find('button[aria-label="切换为行内对比"]');
     await layoutToggle.trigger('click');
@@ -67,7 +80,7 @@ describe('对比工具（文本 / JSON）界面与交互', () => {
 
     const jsonButton = wrapper.findAll('.text-diff__seg button').at(1)!;
     await jsonButton.trigger('click');
-    expect(wrapper.find('select[aria-label="文本对比粒度"]').exists()).toBe(false);
+    expect(wrapper.find('button[aria-label="文本对比粒度"]').exists()).toBe(false);
     expect(wrapper.find('.text-diff__panel').exists()).toBe(true);
     expect(wrapper.find('.mock-diff-editor').attributes('data-language')).toBe('json');
     wrapper.unmount();

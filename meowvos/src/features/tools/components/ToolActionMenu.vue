@@ -6,6 +6,7 @@ import { UiIcon, type UiIconName } from '@/shared/icons';
 import type { Action } from '../session/commands';
 const props = defineProps<{
   label: string;
+  ariaLabel?: string;
   items: Action[];
   compact?: boolean;
   icon?: UiIconName;
@@ -33,7 +34,7 @@ function select(id: string) {
     ref="anchor"
     type="button"
     :title="title ?? label"
-    :aria-label="label"
+    :aria-label="ariaLabel ?? label"
     aria-haspopup="menu"
     :aria-expanded="!!position"
     :aria-pressed="pressed"

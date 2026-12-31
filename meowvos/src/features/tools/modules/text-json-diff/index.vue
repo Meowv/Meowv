@@ -16,6 +16,7 @@ import {
   IconX,
 } from '@tabler/icons-vue';
 import MonacoDiffEditor from './MonacoDiffEditor.vue';
+import ToolActionMenu from '../../components/ToolActionMenu.vue';
 import {
   compareJson,
   compareText,
@@ -24,7 +25,7 @@ import {
   type StructuralDifference,
 } from './diff';
 import { analyzeJson } from '../../shared/json';
-import { useToolCommands, useSelectedAction } from '../../session/commands';
+import { useToolCommands, useSelectedAction, type Action } from '../../session/commands';
 import { useTextImport } from '../../shared/useTextImport';
 import { defaultT } from '@/i18n';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
@@ -140,6 +141,25 @@ const granularity = computed({
     d.granularity = value;
   },
 });
+const granularityOptions = computed(() => [
+  { value: 'line', label: t('tools.text-json-diff.granularityLine') },
+  { value: 'word', label: t('tools.text-json-diff.granularityWord') },
+  { value: 'character', label: t('tools.text-json-diff.granularityCharacter') },
+]);
+const currentGranularityLabel = computed(
+  () =>
+    granularityOptions.value.find((option) => option.value === granularity.value)?.label ??
+    granularityOptions.value[0]!.label,
+);
+const granularityActions = computed<Action[]>(() =>
+  granularityOptions.value.map((option) => [
+    option.value,
+    option.label,
+    () => {
+      granularity.value = option.value as 'line' | 'word' | 'character';
+    },
+  ]),
+);
 const ignoreCase = computed({
   get: () => d.optCase === '1',
   set: (value: boolean) => {
@@ -562,11 +582,15 @@ watch(
         <span class="text-diff__granularity-label">{{
           t('tools.text-json-diff.granularityLabel')
         }}</span>
-        <select v-model="granularity" :aria-label="t('tools.text-json-diff.granularityAria')">
-          <option value="line">{{ t('tools.text-json-diff.granularityLine') }}</option>
-          <option value="word">{{ t('tools.text-json-diff.granularityWord') }}</option>
-          <option value="character">{{ t('tools.text-json-diff.granularityCharacter') }}</option>
-        </select>
+        <div class="text-diff__granularity-menu">
+          <ToolActionMenu
+            :label="currentGranularityLabel"
+            :aria-label="t('tools.text-json-diff.granularityAria')"
+            :title="t('tools.text-json-diff.granularityAria')"
+            :items="granularityActions"
+            :active-id="granularity"
+          />
+        </div>
       </div>
 
       <div class="text-diff__spacer"></div>
@@ -918,18 +942,13 @@ watch(
   border: 1px solid var(--meowv-os-divider);
   border-radius: 8px;
   align-items: center;
-  gap: 4px;
   background: var(--field);
   color: var(--text-muted);
   font-size: 11px;
 }
-.text-diff__granularity select {
-  min-height: 28px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text);
+.text-diff .text-diff__granularity-menu button {
+  padding-right: 6px !important;
+  color: var(--text) !important;
   font-size: 12px;
 }
 
