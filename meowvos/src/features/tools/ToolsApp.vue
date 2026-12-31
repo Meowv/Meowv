@@ -277,6 +277,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   requestVersion++;
   answer(-1);
+  clearTimeout(loadingHintTimer);
   props.register();
   window.removeEventListener('beforeunload', unload);
 });
@@ -289,6 +290,19 @@ function toggleFav(id: string) {
 }
 const loadingTool = ref('');
 const retryOpen = shallowRef<() => void>();
+// 模块加载很快时不必展示加载提示，避免切换工具时文字一闪而过。
+const loadingHint = ref(false);
+let loadingHintTimer: ReturnType<typeof setTimeout> | undefined;
+watch(loading, (value) => {
+  clearTimeout(loadingHintTimer);
+  if (!value) {
+    loadingHint.value = false;
+    return;
+  }
+  loadingHintTimer = setTimeout(() => {
+    loadingHint.value = true;
+  }, 160);
+});
 let requestVersion = 0;
 function go(next: Exclude<Page, 'tool'>) {
   searchActive.value = false;
@@ -938,8 +952,10 @@ useWindowCommands(
             </div>
           </div>
 
-          <p v-if="loading" role="status" class="tools-load-error">正在打开{{ loadingTool }}…</p>
-          <p v-else-if="error || failed" class="tools-load-error" role="alert">
+          <p v-if="loadingHint" role="status" class="tools-load-status">
+            正在打开{{ loadingTool }}…
+          </p>
+          <p v-else-if="!loading && (error || failed)" class="tools-load-error" role="alert">
             {{ error }}<button v-if="retryOpen" @click="retryOpen">重试</button
             ><button v-if="!failed" aria-label="关闭提示" @click="error = ''">
               <UiIcon name="close" :size="16" />

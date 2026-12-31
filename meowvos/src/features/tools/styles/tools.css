@@ -249,6 +249,20 @@
   box-shadow: var(--panel-shadow);
 }
 
+.toolbox .tools-load-status {
+  position: absolute;
+  inset: auto auto 16px 20px;
+  z-index: 6;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius-control-compact);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-caption-size);
+  box-shadow: var(--panel-shadow);
+  pointer-events: none;
+}
+
 @container (max-width: 600px) {
   .toolbox .tools-page {
     gap: 16px;
