@@ -90,6 +90,10 @@ function select(files?: FileList | null) {
   border: 1px dashed color-mix(in srgb, var(--text-secondary) 45%, transparent);
   border-radius: var(--radius-card);
   background: transparent;
+  transition: border-color 0.15s ease;
+}
+.drop-hint:hover {
+  border-color: var(--accent);
 }
 .drop-copy {
   display: flex;
