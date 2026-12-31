@@ -356,7 +356,7 @@ const editable = computed((): 'pdf' | 'image' | 'json' | 'encoding-converter' | 
     : image.value && /^image\/(jpeg|png|webp|avif|bmp|gif)$/.test(file.value?.type ?? '')
       ? 'image'
       : view.value?.kind === 'plain-text'
-        ? /\.jsonc?$/i.test(file.value?.name ?? '')
+        ? /\.(jsonc?|ya?ml)$/i.test(file.value?.name ?? '')
           ? 'json'
           : 'encoding-converter'
         : undefined,

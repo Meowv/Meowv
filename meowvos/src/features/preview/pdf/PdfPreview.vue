@@ -17,7 +17,7 @@ const toolbar = ref<InstanceType<typeof PreviewToolbar>>();
 const container = ref<HTMLDivElement>();
 const pages = ref(0),
   current = ref(1),
-  zoom = ref('page-width'),
+  zoom = ref('page-fit'),
   single = ref(false);
 const panel = ref<'outline' | 'thumbs' | 'print'>();
 const outline = ref<ReturnType<typeof flattenOutline>>([]);
@@ -316,8 +316,8 @@ onBeforeUnmount(() => {
         <UiIcon name="chevron-right" :size="16" />
       </button>
       <select v-model="zoom" :aria-label="t('preview.zoom')">
-        <option value="page-width">{{ t('preview.width') }}</option>
         <option value="page-fit">{{ t('preview.fit') }}</option>
+        <option value="page-width">{{ t('preview.width') }}</option>
         <option v-for="n in [50, 75, 100, 125, 150, 200, 300]" :key="n" :value="String(n / 100)">
           {{ n }}%
         </option>
@@ -398,10 +398,7 @@ onBeforeUnmount(() => {
           v-for="n in Math.min(8, pages - start + 1)"
           :key="start + n"
           :aria-current="current === start + n - 1 ? 'page' : undefined"
-          @click="
-            jump(start + n - 1);
-            finishNavigation($event);
-          "
+          @click="jump(start + n - 1)"
         >
           <canvas />{{ start + n - 1 }}
         </button>
@@ -457,7 +454,6 @@ onBeforeUnmount(() => {
   flex: 1;
   position: relative;
   min-width: 0;
-  background: var(--meowv-os-tile);
 }
 .pdf-scroll {
   position: absolute;
@@ -515,7 +511,7 @@ p {
 .password {
   margin-block: auto;
 }
-@container (max-width:780px) {
+@container (max-width:520px) {
   .body nav {
     position: absolute;
     inset: 0 auto 0 0;
@@ -552,7 +548,7 @@ p {
     break-after: auto;
   }
 }
-@container (max-width:780px) {
+@container (max-width:520px) {
   .body nav {
     position: absolute;
     inset: 0 auto 0 0;

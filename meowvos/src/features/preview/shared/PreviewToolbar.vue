@@ -1,14 +1,57 @@
 <script setup lang="ts">
 import { isPopupEscape } from '@/shared/windows/popupFocus';
-import { ref } from 'vue';
+import { onBeforeUnmount, onMounted, onUpdated, ref, useSlots } from 'vue';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
+const slots = useSlots();
+const root = ref<HTMLElement>();
 const expanded = ref(false);
+const collapsed = ref(false);
 const trigger = ref<HTMLButtonElement>();
+let observer: ResizeObserver | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
 function collapse() {
   expanded.value = false;
 }
 defineExpose({ collapse });
+function measure() {
+  const el = root.value;
+  if (!el || !slots.more) return;
+  const available = el.clientWidth;
+  if (!available) {
+    collapsed.value = false;
+    el.removeAttribute('data-collapsed');
+    return;
+  }
+  // 临时按单行内容宽度测量，只有确实放不下时才把次要工具收进“更多”。
+  el.dataset.measuring = '';
+  el.removeAttribute('data-collapsed');
+  const needed = el.scrollWidth;
+  delete el.dataset.measuring;
+  const next = needed > available + 1;
+  collapsed.value = next;
+  if (!next && expanded.value) expanded.value = false;
+  el.toggleAttribute('data-collapsed', next);
+}
+function scheduleMeasure() {
+  if (timer !== undefined) return;
+  timer = setTimeout(() => {
+    timer = undefined;
+    measure();
+  }, 0);
+}
+onMounted(() => {
+  measure();
+  if (typeof ResizeObserver !== 'undefined' && root.value) {
+    observer = new ResizeObserver(scheduleMeasure);
+    observer.observe(root.value);
+  }
+});
+onUpdated(measure);
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  if (timer !== undefined) clearTimeout(timer);
+});
 function escape(event: KeyboardEvent) {
   if (!expanded.value || !trigger.value?.getClientRects().length || !isPopupEscape(event)) return;
   event.preventDefault();
@@ -18,7 +61,14 @@ function escape(event: KeyboardEvent) {
 }
 </script>
 <template>
-  <div class="preview-tools" @keydown.esc="escape" role="group" :aria-label="t('preview.tools')">
+  <div
+    ref="root"
+    class="preview-tools"
+    :data-collapsed="collapsed ? '' : undefined"
+    @keydown.esc="escape"
+    role="group"
+    :aria-label="t('preview.tools')"
+  >
     <slot />
     <template v-if="$slots.more">
       <button
@@ -138,16 +188,18 @@ function escape(event: KeyboardEvent) {
 .secondary {
   display: contents;
 }
-@container (max-width: 850px) {
-  .preview-tools .more {
-    display: inline-flex;
-  }
-  .secondary {
-    display: none;
-  }
-  .secondary.expanded {
-    display: contents;
-  }
+.preview-tools[data-measuring] {
+  width: max-content;
+  flex-wrap: nowrap;
+}
+.preview-tools[data-collapsed] .more {
+  display: inline-flex;
+}
+.preview-tools[data-collapsed] .secondary {
+  display: none;
+}
+.preview-tools[data-collapsed] .secondary.expanded {
+  display: contents;
 }
 @media (pointer: coarse) {
   .preview-tools :slotted(button),

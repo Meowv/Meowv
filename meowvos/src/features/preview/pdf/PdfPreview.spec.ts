@@ -141,6 +141,7 @@ it('turns single pages at scroll boundaries and closes only an overlay outline',
   try {
     const button = (title: string) => view.findAll('button').find((b) => b.text() === title)!;
     await vi.waitFor(() => expect(button('目录')).toBeDefined());
+    expect(view.get('select').element.value).toBe('page-fit');
     const area = view.get<HTMLElement>('.pdf-scroll');
     const page = () => view.get<HTMLInputElement>('.page-input').element.value;
     Object.defineProperties(area.element, {

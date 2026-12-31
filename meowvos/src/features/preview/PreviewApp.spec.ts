@@ -467,6 +467,22 @@ it('surfaces the tools editor in the title bar with icon and label while hiding 
   await command('file.edit-tools')!.invoke('title');
   expect(edit).toHaveBeenCalledWith(item.file, 'encoding-converter');
 });
+it('routes YAML text to the JSON tool instead of the encoding converter', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({ readNext: async () => ({ text: 'a: 1', done: true }) });
+  const edit = vi.fn();
+  const { deliver, command } = start(true, edit);
+  const { item } = entry('yaml', 'tools-links.yaml');
+  deliver(item);
+  await flushPromises();
+  expect(command('file.edit-tools')).toMatchObject({
+    label: '在工具中打开',
+    icon: 'braces',
+    showLabel: true,
+  });
+  await command('file.edit-tools')!.invoke('title');
+  expect(edit).toHaveBeenCalledWith(item.file, 'json');
+});
 it('keeps the active file and restores both panels after resizing', async () => {
   let resize = () => {};
   vi.stubGlobal(
