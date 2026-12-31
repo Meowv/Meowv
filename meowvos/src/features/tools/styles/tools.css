@@ -627,3 +627,6 @@
 .tools-card-open[data-card-tool='special-symbols'] {
   --tool-color: #be5ba1;
 }
+.tools-card-open[data-card-tool='calculation-paper'] {
+  --tool-color: #3d8a5a;
+}

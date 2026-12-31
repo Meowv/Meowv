@@ -115,6 +115,13 @@ export const catalog: readonly Tool[] = [
     'teshufuhao tsfh 符号 数学 箭头 标点',
     () => import('./modules/special-symbols/index.vue'),
   ),
+  tool(
+    'tools.calculation-paper',
+    'daily',
+    'calculator',
+    'jisuangaozhi jsgz jisuan 计算 稿纸 求和 合计 公式 sum calculator',
+    () => import('./modules/calculation-paper/index.vue'),
+  ),
 ];
 
 export function search(query: string, category: ToolCategoryId | 'all' = 'all') {

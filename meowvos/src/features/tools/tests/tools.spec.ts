@@ -40,7 +40,6 @@ const removedIds = [
   'chinese-pronunciation',
   'chinese-stroke-order',
   'keyboard-visualizer',
-  'calculation-paper',
   'answer-book',
   'cube-solver',
   'emoji-match',
@@ -81,8 +80,8 @@ function visiblePage(wrapper: ReturnType<typeof mountApp>) {
   return page!;
 }
 
-it('keeps only the 9 retained tools in 3 groups and lazy-loads them', async () => {
-  expect(catalog).toHaveLength(9);
+it('keeps the 10 tools in 3 groups and lazy-loads them', async () => {
+  expect(catalog).toHaveLength(10);
   expect(categories.map((group) => group.id)).toEqual(['file', 'dev', 'daily']);
   expect(catalog.flatMap((tool) => tool.actions)).toEqual(
     expect.arrayContaining(['图片压缩', '合并 PDF', '格式化', 'Base64 解码']),
@@ -366,8 +365,8 @@ it('loads all 7,371 legacy symbol records with cross-category search', async () 
 
 it('opens sidebar tools in the right workspace and preserves their drafts', async () => {
   const wrapper = mountApp();
-  expect(wrapper.findAll('.tools-tool-nav')).toHaveLength(9);
-  expect(wrapper.findAll('[data-card-tool]')).toHaveLength(9);
+  expect(wrapper.findAll('.tools-tool-nav')).toHaveLength(10);
+  expect(wrapper.findAll('[data-card-tool]')).toHaveLength(10);
   expect(wrapper.findAll('.tools-nav-heading')).toHaveLength(0);
   expect(wrapper.findAll('.tools-group-title')).toHaveLength(0);
 
