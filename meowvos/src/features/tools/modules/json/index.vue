@@ -814,10 +814,19 @@ onBeforeUnmount(() => {
   right: 0;
   bottom: calc(100% + 8px);
   padding: 5px 8px;
-  border-radius: 6px;
-  background: rgb(28 30 34 / 94%);
-  color: #fff;
-  box-shadow: 0 4px 14px rgb(15 23 42 / 18%);
+  border: 1px solid light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 15%));
+  border-radius: var(--radius-control-compact);
+  background:
+    linear-gradient(
+      180deg,
+      light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 13%)),
+      rgb(255 255 255 / 0%) 62%
+    ),
+    light-dark(rgb(246 250 255 / 62%), rgb(30 36 49 / 72%));
+  color: light-dark(rgb(20 24 31), rgb(240 244 252));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  box-shadow: var(--glass-shadow);
   content: attr(data-tooltip);
   font-size: 11px;
   font-weight: 500;

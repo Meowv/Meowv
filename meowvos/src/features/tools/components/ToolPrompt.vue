@@ -16,6 +16,7 @@ onMounted(() =>
 <template>
   <dialog
     ref="dialog"
+    class="meowv-os-modal-panel"
     role="alertdialog"
     @keydown.esc.prevent.stop="emit('choose', -1)"
     aria-labelledby="tool-question"
@@ -37,16 +38,14 @@ onMounted(() =>
 <style scoped>
 dialog {
   margin: auto;
-  background: var(--surface);
-  color: var(--text);
   padding: 20px;
-  border-radius: var(--radius-card);
-  box-shadow: var(--panel-shadow);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-dialog);
   max-width: min(92vw, 400px);
   font-size: var(--text-body-size);
 }
 dialog::backdrop {
-  background: #0004;
+  background: var(--meowv-os-scrim);
 }
 div {
   display: flex;

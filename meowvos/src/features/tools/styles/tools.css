@@ -245,10 +245,8 @@
   margin: 0;
   padding: 6px 12px;
   border-radius: var(--radius-control-compact);
-  background: var(--surface);
   color: var(--text-secondary);
   font-size: var(--text-caption-size);
-  box-shadow: var(--panel-shadow);
   pointer-events: none;
 }
 
@@ -272,6 +270,25 @@
   min-height: 0;
   overflow: auto;
   background: transparent;
+}
+/* 右侧工作区滚动条统一为 6px 细圆角，默认隐藏，悬停、聚焦或滚动时显示，与系统滚动条规范一致 */
+.toolbox .tools-content,
+.toolbox .tools-content * {
+  scrollbar-width: thin;
+}
+.toolbox .tools-content *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.toolbox .tools-content *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.toolbox .tools-content *::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: transparent;
+}
+.toolbox .tools-content *:is(:hover, :focus-visible, [data-scrolling])::-webkit-scrollbar-thumb {
+  background: var(--meowv-os-scrollbar-thumb);
 }
 :where(.toolbox .tools-workspace) :is(button, input, select, textarea) {
   max-width: 100%;

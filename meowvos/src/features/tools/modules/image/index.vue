@@ -2123,8 +2123,10 @@ video {
     inset: 0 0 0 auto;
     z-index: 3;
     width: min(100%, 300px);
-    background: var(--surface);
-    box-shadow: var(--panel-shadow);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
+    backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
+    box-shadow: var(--glass-shadow);
     border-radius: var(--radius-card);
   }
 }

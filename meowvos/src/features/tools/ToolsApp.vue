@@ -882,7 +882,7 @@ useWindowCommands(
             </div>
           </div>
 
-          <p v-if="loadingHint" role="status" class="tools-load-status">
+          <p v-if="loadingHint" role="status" class="tools-load-status context-menu-glass">
             {{ defaultT('tools.opening', { name: loadingTool }) }}
           </p>
           <ToolPrompt

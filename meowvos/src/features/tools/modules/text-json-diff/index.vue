@@ -659,7 +659,7 @@ watch(
         </button>
         <div
           v-if="settingsOpen"
-          class="text-diff__settings-popover"
+          class="text-diff__settings-popover context-menu-glass liquid-lite"
           role="group"
           :aria-label="t('tools.text-json-diff.ignoreRules')"
         >
@@ -977,11 +977,7 @@ watch(
   display: grid;
   width: 236px;
   padding: 12px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 10px;
   gap: 8px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
 }
 .text-diff__settings-popover strong {
   color: var(--text);

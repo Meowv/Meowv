@@ -1929,9 +1929,11 @@ onBeforeUnmount(() => {
     width: min(100%, 330px);
     overflow: auto;
     z-index: 3;
-    background: var(--surface);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
+    backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
     border-radius: var(--radius-card);
-    box-shadow: var(--panel-shadow);
+    box-shadow: var(--glass-shadow);
   }
   .params-card {
     flex: 1;

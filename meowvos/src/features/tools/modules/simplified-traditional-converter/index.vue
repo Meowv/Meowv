@@ -289,9 +289,11 @@ textarea,
   font-family: inherit;
   flex: 1;
   min-height: 120px;
-  padding: 12px;
-  border-radius: var(--radius-control);
-  background: var(--field);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
   overflow: auto;
   user-select: text;
   white-space: pre-wrap;

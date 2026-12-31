@@ -473,7 +473,7 @@ defineExpose({ fit });
 
     <div
       v-if="state === 'ready'"
-      class="json-visualization__toolbar"
+      class="json-visualization__toolbar context-menu-glass liquid-lite"
       role="toolbar"
       :aria-label="t('tools.json.graphToolbarAria')"
     >
@@ -607,12 +607,7 @@ defineExpose({ fit });
   display: flex;
   gap: 2px;
   padding: 5px;
-  border: 1px solid color-mix(in srgb, var(--meowv-os-divider) 86%, transparent);
-  border-radius: 14px;
   align-items: center;
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
-  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
-  backdrop-filter: blur(10px);
 }
 .json-visualization__toolbar button {
   display: inline-grid;
