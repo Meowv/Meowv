@@ -20,7 +20,12 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition } from '@/shared/ui/contextMenu';
 import type { WindowCommand } from '@/shared/windows/commands';
 import { confirmationKey, activityKey, selectedActionKey } from './session/commands';
-import { dismissToastKey, overlaysLocked, showToast } from '@/shared/composables/useToast';
+import {
+  confirmToast,
+  dismissToastKey,
+  overlaysLocked,
+  showToast,
+} from '@/shared/composables/useToast';
 import { actionId, actionLabel } from './session/actionIds';
 import { entryKey, resolveEntry, sanitize } from './session/usage';
 
@@ -257,8 +262,13 @@ function answer(i: number) {
   question.value = undefined;
   q?.resolve(i);
 }
-async function confirmTool(message: string) {
-  return (await ask(message)) === 0;
+function confirmTool(message: string) {
+  return confirmToast({
+    message,
+    confirmLabel: defaultT('tools.continue'),
+    key: 'tools-confirm-action',
+    kind: 'warning',
+  });
 }
 provide(confirmationKey, confirmTool);
 watch(
@@ -289,13 +299,14 @@ function searchInput() {
 }
 function close() {
   if (switching.value) return false;
+  if (!dirty.size) return true;
   const titles = catalog.filter((tool) => dirty.has(tool.id)).map((tool) => tool.title);
-  return (
-    !dirty.size ||
-    ask(defaultT('tools.confirmDiscard', { titles: titles.join(' · ') }), [
-      defaultT('tools.discardAndClose'),
-    ]).then((i) => i === 0)
-  );
+  return confirmToast({
+    message: defaultT('tools.confirmDiscard', { titles: titles.join(' · ') }),
+    confirmLabel: defaultT('tools.discardAndClose'),
+    key: 'tools-confirm-discard',
+    kind: 'warning',
+  });
 }
 function unload(e: BeforeUnloadEvent) {
   if (dirty.size) {

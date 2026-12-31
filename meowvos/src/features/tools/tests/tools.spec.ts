@@ -395,8 +395,8 @@ it('opens sidebar tools in the right workspace and preserves their drafts', asyn
 });
 
 it('registers close guard that protects unsaved drafts', async () => {
-  let guard: (() => boolean) | undefined;
-  const register = vi.fn((next?: () => boolean) => {
+  let guard: (() => boolean | Promise<boolean>) | undefined;
+  const register = vi.fn((next?: () => boolean | Promise<boolean>) => {
     guard = next;
   });
   const wrapper = mountApp({ register });
@@ -406,10 +406,23 @@ it('registers close guard that protects unsaved drafts', async () => {
   await wrapper.get('[data-tool-id="encoding-converter"]').trigger('click');
   await vi.waitFor(() => expect(wrapper.find('textarea').exists()).toBe(true));
   await wrapper.get('textarea').setValue('工具');
-  const closing = guard!();
+
+  // 弹全局提示而非模态框；关闭提示（不操作）则取消关闭、留在当前页面。
+  const closingDismissed = guard!();
   await flushPromises();
-  await wrapper.get('dialog button').trigger('click');
-  expect(await closing).toBe(false);
+  expect(wrapper.find('dialog').exists()).toBe(false);
+  const toast = toastItems.value.find((item) => item.action);
+  expect(toast).toBeTruthy();
+  dismissToast(toast!.id);
+  expect(await closingDismissed).toBe(false);
+
+  // 点击提示上的「放弃并关闭」才确认关闭。
+  const closingConfirmed = guard!();
+  await flushPromises();
+  const confirmItem = toastItems.value.find((item) => item.action);
+  expect(confirmItem?.action?.label).toBe('放弃并关闭');
+  confirmItem!.action!.run();
+  expect(await closingConfirmed).toBe(true);
   wrapper.unmount();
 });
 

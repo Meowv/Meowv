@@ -13,7 +13,7 @@ export const toolMessages = {
   'tools.image.selectedCount': 'Selected {count} of {total} images',
   'tools.opening': 'Opening {name}…',
   'tools.switchUnsaved': '{from} has unsaved changes. Discard them and open {to}?',
-  'tools.confirmDiscard': 'Discard unsaved changes and close these tools? {titles}',
+  'tools.confirmDiscard': 'Unsaved changes in {titles} will be lost on close.',
   'tools.loadFailed': 'Couldn’t load {name}.',
   'tools.accessToSpecialPropertyIsUnsupported':
     'Access to special property “{segment}” is unsupported',
