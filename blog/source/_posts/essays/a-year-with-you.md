@@ -2,7 +2,7 @@
 title: 谢谢你，陪我走过这一年
 img: /images/essays/1.jpg
 author: 阿星𝑷𝒍𝒖𝒔
-date: 2026-12-31 18:00:00
+date: 2026-12-31 12:00:00
 categories: Essays
 tags:
   - 随笔
