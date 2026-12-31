@@ -19,6 +19,13 @@ const poetryVariantIcons: Record<(typeof poetryVariants)[number], UiIconName> = 
   vertical: 'layout-columns',
 };
 
+const musicVariants = ['artwork', 'daily'] as const;
+
+const musicVariantIcons: Record<(typeof musicVariants)[number], UiIconName> = {
+  artwork: 'music',
+  daily: 'calendar',
+};
+
 const fishTones = ['classic', 'soft'] as const;
 const fishFeedbacks = ['merit', 'plus', 'off'] as const;
 
@@ -67,6 +74,20 @@ function isMediumCalendar(item: DesktopItem) {
     item.widgetType === 'calendar' &&
     (item.widgetSize ?? 'medium') === 'medium'
   );
+}
+
+function isMediumMusic(item: DesktopItem) {
+  return (
+    item.type === 'widget' &&
+    item.widgetType === 'music' &&
+    (item.widgetSize ?? 'medium') === 'medium'
+  );
+}
+
+function currentMusicVariant(item: DesktopItem) {
+  return item.widgetConfig?.widgetType === 'music' && item.widgetConfig.variant === 'daily'
+    ? 'daily'
+    : 'artwork';
 }
 
 function currentVariant(item: DesktopItem) {
@@ -174,6 +195,22 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
     });
     return entries;
   }
+  if (isMediumMusic(item)) {
+    const current = currentMusicVariant(item);
+    return [
+      {
+        id: 'music-variant',
+        label: t('media.appearance'),
+        icon: 'show',
+        children: musicVariants.map((variant) => ({
+          id: 'music-variant:' + variant,
+          label: t(variant === 'daily' ? 'music.daily' : 'widget.music.artwork'),
+          icon: musicVariantIcons[variant],
+          checked: current === variant,
+        })),
+      },
+    ];
+  }
   if (!isMediumCalendar(item)) return [];
   return [
     {
@@ -229,6 +266,11 @@ export function widgetVariantFromMenuId(id: string, item: DesktopItem) {
       return { widgetType: 'poetry', variant: config?.variant ?? 'plain', refresh } as const;
     }
     return;
+  }
+  if (item.widgetType === 'music') {
+    const variant = musicVariants.find((value) => id === 'music-variant:' + value);
+    if (!variant || !isMediumMusic(item) || currentMusicVariant(item) === variant) return;
+    return { widgetType: 'music', variant } as const;
   }
   const variant = variants.find((value) => id === `calendar-variant:${value}`);
   if (!variant || !isMediumCalendar(item) || currentVariant(item) === variant) return;

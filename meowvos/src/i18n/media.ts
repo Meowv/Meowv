@@ -13,7 +13,7 @@ export const media = {
   'media.volume': '媒体音量',
   'media.seek': '播放进度',
   'media.openApp': '打开应用',
-  'media.appearance': '播放器样式',
+  'media.appearance': '显示内容',
   'media.discover': '发现',
   'media.sidebar': '侧边栏',
   'media.hideSidebar': '收起侧边栏',

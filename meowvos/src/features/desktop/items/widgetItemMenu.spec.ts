@@ -101,6 +101,41 @@ it('offers the wooden fish tone and feedback directly in the context menu', () =
     feedback: 'merit',
   });
 });
+it('offers the music style directly in the context menu on medium widgets only', () => {
+  const item: DesktopItem = {
+    id: 'music',
+    type: 'widget',
+    title: '音乐',
+    widgetType: 'music',
+    widgetSize: 'medium',
+    widgetConfig: { widgetType: 'music', variant: 'artwork' },
+  };
+  expect(canEditWidgetFromMenu(item)).toBe(false);
+  const entries = widgetVariantMenu(item, defaultT);
+  expect(entries.map(({ id, icon, label }) => [id, icon, label])).toEqual([
+    ['music-variant', 'show', '显示内容'],
+  ]);
+  expect(
+    entries[0]?.children?.map(({ id, icon, label, checked }) => [id, icon, label, checked]),
+  ).toEqual([
+    ['music-variant:artwork', 'music', '当前播放', true],
+    ['music-variant:daily', 'calendar', '每日推荐', false],
+  ]);
+  expect(widgetVariantFromMenuId('music-variant:daily', item)).toEqual({
+    widgetType: 'music',
+    variant: 'daily',
+  });
+  expect(widgetVariantFromMenuId('music-variant:artwork', item)).toBeUndefined();
+  item.widgetConfig = { widgetType: 'music', variant: 'daily' };
+  expect(widgetVariantFromMenuId('music-variant:artwork', item)).toEqual({
+    widgetType: 'music',
+    variant: 'artwork',
+  });
+  expect(widgetVariantFromMenuId('music-variant:daily', item)).toBeUndefined();
+  item.widgetSize = 'large';
+  expect(widgetVariantMenu(item, defaultT)).toEqual([]);
+  expect(widgetVariantFromMenuId('music-variant:artwork', item)).toBeUndefined();
+});
 it('offers the weather unit in the context menu', () => {
   const item: DesktopItem = {
     id: 'weather',

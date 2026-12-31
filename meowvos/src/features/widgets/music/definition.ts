@@ -38,21 +38,9 @@ export const musicDefinition: WidgetDefinition<'music'> = {
       },
     ],
   },
-  interaction: { interactive: true },
+  interaction: { interactive: true, contextMenuEdit: false },
   config: {
     default: () => ({ widgetType: 'music', variant: 'artwork' }),
-    sizes: ['medium'],
-    fields: [
-      {
-        key: 'variant',
-        kind: 'select',
-        labelKey: 'media.appearance',
-        options: [
-          { value: 'artwork', labelKey: 'widget.music.artwork' },
-          { value: 'daily', labelKey: 'music.daily' },
-        ],
-      },
-    ],
     normalize: (config, size) => {
       if (config.widgetType !== 'music') return config;
       const variant = size === 'large' ? 'vinyl' : config.variant === 'daily' ? 'daily' : 'artwork';
