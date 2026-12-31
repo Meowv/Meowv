@@ -136,22 +136,69 @@ describe('lightweight tool interaction regressions', () => {
     await wrapper.get('textarea').setValue('hello qr');
     await vi.waitFor(() => expect(draft.src).toBeTruthy());
     const firstSrc = draft.src;
-    await wrapper.get('select[aria-label="纠错级别"]').setValue('H');
+    const changeOption = async (label: string, optionText: string) => {
+      const row = wrapper.findAll('.qr-opt').find((r) => r.get('span').text() === label)!;
+      await row.get('button.meowv-os-select-trigger').trigger('click');
+      await flushPromises();
+      const item = Array.from(
+        document.body.querySelectorAll<HTMLButtonElement>(
+          '.meowv-os-select-menu [role="menuitemradio"]',
+        ),
+      ).find((el) => el.textContent?.includes(optionText));
+      expect(item).toBeTruthy();
+      item!.click();
+      await flushPromises();
+    };
+    await changeOption('纠错级别', 'H ·');
     expect(draft.src).toBe('');
-    expect(wrapper.get('.qr-preview-card button.primary').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('.qr-export-btn').attributes('disabled')).toBeDefined();
     await vi.waitFor(() => expect(draft.src && draft.src !== firstSrc).toBe(true));
-    await wrapper.get('select[aria-label="导出格式"]').setValue('svg');
-    expect(wrapper.find('select[aria-label="PNG 尺寸"]').exists()).toBe(false);
-    expect(wrapper.get('.qr-preview-card button.primary').text()).toBe('导出 SVG');
+    await changeOption('导出格式', 'SVG 矢量');
+    const optionLabels = wrapper.findAll('.qr-opt').map((r) => r.get('span').text());
+    expect(optionLabels).toContain('导出尺寸');
+    expect(optionLabels).toContain('白边宽度');
+    expect(draft.format).toBe('svg');
+    expect(wrapper.get('.qr-export-btn').text()).toBe('导出');
 
     await wrapper
       .findAll('button')
       .find((b) => b.text() === '识别二维码')!
       .trigger('click');
+    expect(wrapper.find('.scan-empty').exists()).toBe(true);
+    expect(wrapper.find('.scan-preview.has-image').exists()).toBe(false);
+    expect(wrapper.findAll('button').some((b) => b.text() === '以此生成二维码')).toBe(false);
+
     const file = new File(['img'], 'code.png', { type: 'image/png' });
-    await wrapper.findComponent(ImportFiles).vm.$emit('files', [file]);
+    await wrapper.get('.drop-zone').trigger('drop', { dataTransfer: { files: [file] } });
     await vi.waitFor(() => expect(draft.scanResult).toBe('decoded-qr-content'));
     expect(draft.text).toBe('hello qr');
+    expect(wrapper.find('.scan-empty').exists()).toBe(false);
+    expect(wrapper.find('.scan-preview.has-image').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('qr code shows inline scan errors and opens decoded http links', async () => {
+    const { default: jsQR } = await import('jsqr');
+    const draft = reactive<Record<string, string>>({ tab: 'scan' });
+    const wrapper = mount(QrCode, { props: { draft, active: true } });
+    vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    vi.mocked(jsQR).mockReturnValueOnce(null);
+    const badFile = new File(['bad'], 'bad.png', { type: 'image/png' });
+    await wrapper.get('.drop-zone').trigger('drop', { dataTransfer: { files: [badFile] } });
+    await vi.waitFor(() =>
+      expect(wrapper.find('.qr-result-card [role="alert"]').exists()).toBe(true),
+    );
+
+    vi.mocked(jsQR).mockReturnValueOnce({ data: 'https://meowv.com/' } as never);
+    const goodFile = new File(['good'], 'good.png', { type: 'image/png' });
+    await wrapper.get('.drop-zone').trigger('drop', { dataTransfer: { files: [goodFile] } });
+    await vi.waitFor(() => expect(draft.scanResult).toBe('https://meowv.com/'));
+    expect(wrapper.find('.qr-result-card [role="alert"]').exists()).toBe(false);
+    const openButton = wrapper.findAll('button').find((b) => b.text() === '打开链接');
+    expect(openButton).toBeTruthy();
+    await openButton!.trigger('click');
+    expect(window.open).toHaveBeenCalledWith('https://meowv.com/', '_blank', 'noopener,noreferrer');
     wrapper.unmount();
   });
 

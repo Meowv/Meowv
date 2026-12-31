@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
+import { isAllowedLinkUrl } from '@/shared/urlPolicy';
 import { useToolCommands, useSelectedAction } from '../../session/commands';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { canvas, download } from '../../shared/files';
-import ImportFiles from '../../components/ImportFiles.vue';
+import MeowvOSSelect from '@/shared/ui/MeowvOSSelect.vue';
 import { useCopy } from '../../shared/useCopy';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
@@ -30,9 +31,12 @@ d.scanResult ??= '';
 
 const svgText = ref(''),
   scanning = ref(false),
+  scanError = ref(''),
   previewUrl = ref(''),
   dragging = ref(false),
-  busy = ref(false);
+  busy = ref(false),
+  imageCopied = ref(false);
+const picker = ref<HTMLInputElement>();
 const { copy, copied, reset: resetCopy, fallback } = useCopy();
 
 const levels = computed(() => [
@@ -41,7 +45,21 @@ const levels = computed(() => [
   { value: 'Q', label: defaultT('tools.qr-code.q25Recovery') },
   { value: 'H', label: defaultT('tools.qr-code.h30Recovery') },
 ]);
-const sizes = ['256', '512', '1024'];
+const marginOptions = computed(() => [
+  { value: '4', label: defaultT('tools.qr-code.standard4Modules') },
+  { value: '8', label: defaultT('tools.qr-code.wide8Modules') },
+]);
+const sizeOptions = computed(() =>
+  ['256', '512', '1024'].map((s) => ({ value: s, label: `${s} × ${s} px` })),
+);
+const formatOptions = computed(() => [
+  { value: 'png', label: defaultT('tools.qr-code.pngBitmap') },
+  { value: 'svg', label: defaultT('tools.qr-code.svgVectorForPrint') },
+]);
+const scanUrl = computed(() => {
+  const value = d.scanResult.trim();
+  return isAllowedLinkUrl(value) ? value : '';
+});
 
 watch(
   () => props.action,
@@ -54,7 +72,8 @@ watch(
 );
 
 let requestId = 0,
-  timer: ReturnType<typeof setTimeout> | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined,
+  imageCopyTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function regenerate() {
   const id = ++requestId;
@@ -100,6 +119,8 @@ watch(
     svgText.value = '';
     dismissToastKey('tools-qr-gen-error');
     resetCopy();
+    imageCopied.value = false;
+    clearTimeout(imageCopyTimer);
     clearTimeout(timer);
     timer = setTimeout(() => void regenerate(), 150);
     emit('dirty', !!d.text || !!d.scanResult);
@@ -166,6 +187,7 @@ async function read(files: File[]) {
   if (!file || scanning.value) return;
   scanning.value = true;
   busy.value = true;
+  scanError.value = '';
   try {
     const data = await decodeFile(file);
     d.scanResult = data;
@@ -175,7 +197,9 @@ async function read(files: File[]) {
     track('scan');
     return true;
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), {
+    const message = error instanceof Error ? error.message : String(error);
+    scanError.value = message;
+    showToast(message, {
       kind: 'error',
       key: 'tools-qr-scan-error',
     });
@@ -185,10 +209,17 @@ async function read(files: File[]) {
   }
 }
 
-function useResult() {
-  if (!d.scanResult) return;
-  d.text = d.scanResult;
-  d.tab = 'generate';
+function openResultLink() {
+  if (scanUrl.value) window.open(scanUrl.value, '_blank', 'noopener,noreferrer');
+}
+
+function openPicker() {
+  if (!busy.value) picker.value?.click();
+}
+function onPickFiles(e: Event) {
+  const input = e.target as HTMLInputElement;
+  void read(Array.from(input.files ?? []));
+  input.value = '';
 }
 
 function onPaste(e: ClipboardEvent) {
@@ -216,6 +247,7 @@ watch(
 onMounted(() => window.addEventListener('paste', globalPaste));
 onBeforeUnmount(() => {
   clearTimeout(timer);
+  clearTimeout(imageCopyTimer);
   requestId++;
   dismissToastKey('tools-qr-gen-error');
   dismissToastKey('tools-qr-scan-error');
@@ -240,8 +272,12 @@ async function copyImage() {
     const blob = await (await fetch(d.src)).blob();
     if (id !== requestId) return;
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    if (id === requestId)
+    if (id === requestId) {
+      imageCopied.value = true;
+      clearTimeout(imageCopyTimer);
+      imageCopyTimer = setTimeout(() => (imageCopied.value = false), 2000);
       showToast(defaultT('tools.qr-code.imageCopied'), { kind: 'success', key: 'tools-qr-copy' });
+    }
   } catch {
     showToast(defaultT('tools.qr-code.cantCopyImageExportIt'), {
       kind: 'error',
@@ -252,25 +288,30 @@ async function copyImage() {
 </script>
 
 <template>
-  <div class="bar" style="justify-content: space-between">
-    <div class="seg" role="group" :aria-label="defaultT('tools.qr-code.qrMode')">
+  <div class="bar qr-mode-bar">
+    <div class="seg qr-mode-seg" role="group" :aria-label="defaultT('tools.qr-code.qrMode')">
       <button type="button" :aria-pressed="d.tab === 'generate'" @click="d.tab = 'generate'">
-        {{ defaultT('tools.qr-code.generateQrCode') }}
+        <UiIcon name="qrcode" :size="15" />{{ defaultT('tools.qr-code.generateQrCode') }}
       </button>
       <button type="button" :aria-pressed="d.tab === 'scan'" @click="d.tab = 'scan'">
-        {{ defaultT('tools.qr-code.readQrCode') }}
+        <UiIcon name="search" :size="15" />{{ defaultT('tools.qr-code.readQrCode') }}
       </button>
     </div>
   </div>
 
   <template v-if="d.tab === 'generate'">
     <div class="qr-columns">
-      <section class="tool-card text-area-card">
+      <section class="tool-card text-area-card qr-input-card">
         <div class="tool-card-head">
           <span>{{ defaultT('tools.qr-code.qrContent') }}</span>
-          <small class="hint"
-            >{{ Array.from(d.text).length }} {{ defaultT('tools.qr-code.characters') }}</small
-          >
+          <div class="bar">
+            <small class="hint"
+              >{{ Array.from(d.text).length }} {{ defaultT('tools.qr-code.characters') }}</small
+            >
+            <button v-if="d.text" type="button" class="qr-clear-btn" @click="d.text = ''">
+              {{ defaultT('common.clear') }}
+            </button>
+          </div>
         </div>
         <textarea
           :aria-label="defaultT('tools.qr-code.qrContent')"
@@ -278,46 +319,62 @@ async function copyImage() {
           :placeholder="defaultT('tools.qr-code.enterTextALinkOrOther')"
         />
         <div class="qr-options">
-          <label>
-            {{ defaultT('tools.qr-code.errorCorrection') }}
-            <select v-model="d.level" :aria-label="defaultT('tools.qr-code.errorCorrection')">
-              <option v-for="level in levels" :key="level.value" :value="level.value">
-                {{ level.label }}
-              </option>
-            </select>
-          </label>
-          <label v-if="d.format === 'png'">
-            {{ defaultT('tools.qr-code.pngDimensions') }}
-            <select v-model="d.size" :aria-label="defaultT('tools.qr-code.pngDimensions')">
-              <option v-for="s in sizes" :key="s" :value="s">{{ s }} × {{ s }} px</option>
-            </select>
-          </label>
-          <label>
-            {{ defaultT('tools.qr-code.quietZone') }}
-            <select v-model="d.margin" :aria-label="defaultT('tools.qr-code.quietZone')">
-              <option value="4">{{ defaultT('tools.qr-code.standard4Modules') }}</option>
-              <option value="8">{{ defaultT('tools.qr-code.wide8Modules') }}</option>
-            </select>
-          </label>
-          <label>
-            {{ defaultT('tools.qr-code.exportFormat') }}
-            <select v-model="d.format" :aria-label="defaultT('tools.qr-code.exportFormat')">
-              <option value="png">{{ defaultT('tools.qr-code.pngBitmap') }}</option>
-              <option value="svg">{{ defaultT('tools.qr-code.svgVectorForPrint') }}</option>
-            </select>
-          </label>
+          <div class="qr-opt">
+            <span>{{ defaultT('tools.qr-code.errorCorrection') }}</span>
+            <MeowvOSSelect
+              :label="defaultT('tools.qr-code.errorCorrection')"
+              :value="d.level"
+              :options="levels"
+              @change="(value) => (d.level = value)"
+            />
+          </div>
+          <div class="qr-opt">
+            <span>{{ defaultT('tools.qr-code.quietZone') }}</span>
+            <MeowvOSSelect
+              :label="defaultT('tools.qr-code.quietZone')"
+              :value="d.margin"
+              :options="marginOptions"
+              @change="(value) => (d.margin = value)"
+            />
+          </div>
+          <div class="qr-opt">
+            <span>{{ defaultT('tools.qr-code.exportSize') }}</span>
+            <MeowvOSSelect
+              :label="defaultT('tools.qr-code.exportSize')"
+              :value="d.size"
+              :options="sizeOptions"
+              @change="(value) => (d.size = value)"
+            />
+          </div>
+          <div class="qr-opt">
+            <span>{{ defaultT('tools.qr-code.exportFormat') }}</span>
+            <MeowvOSSelect
+              :label="defaultT('tools.qr-code.exportFormat')"
+              :value="d.format"
+              :options="formatOptions"
+              @change="(value) => (d.format = value)"
+            />
+          </div>
         </div>
       </section>
 
       <section class="tool-card qr-preview-card">
         <div class="tool-card-head">
           <span>{{ defaultT('tools.qr-code.livePreview') }}</span>
-          <div class="bar">
-            <button :disabled="!d.src" @click="copyImage">
-              {{ defaultT('common.copyImage') }}
+          <div class="bar qr-preview-actions">
+            <button type="button" class="qr-action-btn" :disabled="!d.src" @click="copyImage">
+              <UiIcon :name="imageCopied ? 'confirm' : 'copy'" :size="15" />{{
+                imageCopied ? defaultT('common.copied') : defaultT('common.copy')
+              }}
             </button>
-            <button class="primary" :disabled="!d.src || !svgText" @click="saveCurrent">
-              {{ defaultT('common.export') }} {{ d.format.toUpperCase() }}
+            <button
+              type="button"
+              class="qr-action-btn qr-export-btn"
+              :disabled="!d.src || !svgText"
+              :title="defaultT('common.export') + ' ' + d.format.toUpperCase()"
+              @click="saveCurrent"
+            >
+              <UiIcon name="download" :size="15" />{{ defaultT('common.export') }}
             </button>
           </div>
         </div>
@@ -336,11 +393,6 @@ async function copyImage() {
             }}</span
           >
         </div>
-        <small v-if="d.src" class="hint"
-          >{{ d.format === 'png' ? d.size + ' px' : 'SVG' }}
-          {{ defaultT('tools.qr-code.correction') }} {{ d.level }}
-          {{ defaultT('tools.qr-code.generatedLocallyNoUploads') }}</small
-        >
       </section>
     </div>
   </template>
@@ -359,46 +411,70 @@ async function copyImage() {
           read(Array.from($event.dataTransfer?.files ?? []));
         "
         @paste="onPaste"
+        @keydown.enter.self.prevent="openPicker"
       >
-        <div class="drop-zone-head">
-          <ImportFiles
-            :label="defaultT('tools.qr-code.chooseQrImage')"
-            accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
-            :disabled="busy"
-            @files="read"
-          />
-          <small class="hint">{{ defaultT('tools.qr-code.dropAnImageHereOrPress') }}</small>
+        <div class="tool-card-head">
+          <span>{{ defaultT('tools.qr-code.qrImage') }}</span>
+          <div class="bar">
+            <small v-if="scanning" class="hint">{{ defaultT('tools.qr-code.scanning') }}</small>
+            <button v-if="previewUrl" type="button" :disabled="busy" @click="openPicker">
+              {{ defaultT('tools.qr-code.replaceImage') }}
+            </button>
+          </div>
         </div>
-        <div class="scan-preview">
-          <img v-if="previewUrl" :src="previewUrl" :alt="defaultT('tools.qr-code.qrImageToScan')" />
-          <span v-else class="hint">{{
+        <div v-if="previewUrl" class="scan-preview has-image">
+          <img :src="previewUrl" :alt="defaultT('tools.qr-code.qrImageToScan')" />
+        </div>
+        <div v-else class="scan-preview scan-empty" @click="openPicker">
+          <span class="scan-empty-icon"><UiIcon name="qrcode" :size="32" /></span>
+          <strong>{{ defaultT('tools.qr-code.dropQrImageHere') }}</strong>
+          <small>{{ defaultT('tools.qr-code.clickOrPasteQr') }}</small>
+          <small class="scan-empty-sub">{{
             defaultT('tools.qr-code.supportsInvertedCodesAndAutomaticScaling')
-          }}</span>
+          }}</small>
         </div>
-        <small class="hint">{{ defaultT('tools.qr-code.upTo50Mib50Megapixels') }}</small>
       </section>
 
-      <section class="tool-card text-area-card">
+      <section class="tool-card text-area-card qr-result-card">
         <div class="tool-card-head">
           <span>{{ defaultT('tools.qr-code.scanResult') }}</span>
           <div class="bar">
-            <button type="button" :disabled="!d.scanResult" @click="copy(d.scanResult)">
-              {{ copied ? defaultT('tools.qr-code.copied') : defaultT('common.copy') }}
+            <button v-if="scanUrl" type="button" class="qr-action-btn" @click="openResultLink">
+              <UiIcon name="open-external" :size="15" />{{ defaultT('tools.qr-code.openLink') }}
             </button>
-            <button type="button" class="primary" :disabled="!d.scanResult" @click="useResult">
-              {{ defaultT('tools.qr-code.generateQrCodeFromResult') }}
+            <button
+              type="button"
+              class="qr-action-btn"
+              :disabled="!d.scanResult"
+              @click="copy(d.scanResult)"
+            >
+              <UiIcon :name="copied ? 'confirm' : 'copy'" :size="15" />{{
+                copied ? defaultT('common.copied') : defaultT('common.copy')
+              }}
             </button>
           </div>
+        </div>
+        <div v-if="scanError" class="qr-scan-error" role="alert">
+          <UiIcon name="warning" :size="15" />
+          <span>{{ scanError }}</span>
         </div>
         <textarea
           readonly
           :aria-label="defaultT('tools.qr-code.qrScanResult')"
           :value="d.scanResult"
-          :placeholder="defaultT('tools.qr-code.decodedContentAppearsHereWithoutOverwriting')"
+          :placeholder="defaultT('tools.qr-code.decodedContentAppearsHere')"
         />
       </section>
     </div>
   </template>
+
+  <input
+    ref="picker"
+    type="file"
+    class="qr-file-input"
+    accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
+    @change="onPickFiles"
+  />
 
   <input
     v-if="fallback"
@@ -410,6 +486,25 @@ async function copyImage() {
 </template>
 
 <style scoped>
+.qr-mode-bar {
+  justify-content: center;
+}
+.seg.qr-mode-seg {
+  padding: 3px;
+  border: 1px solid var(--meowv-os-divider);
+  background: color-mix(in srgb, var(--field) 70%, var(--text) 8%);
+}
+.seg.qr-mode-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+}
+.seg.qr-mode-seg button[aria-pressed='true'] {
+  background: var(--field) !important;
+  color: var(--accent) !important;
+  box-shadow: 0 1px 4px #0002;
+}
 .qr-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -417,38 +512,59 @@ async function copyImage() {
   flex: 1;
   min-height: 360px;
 }
-@container (max-width:620px) {
+@container (max-width: 620px) {
   .qr-columns {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(340px, auto);
     flex: none;
   }
 }
+.qr-input-card.text-area-card textarea,
+.qr-result-card.text-area-card textarea {
+  padding: 4px 0;
+  line-height: 1.6;
+}
+.qr-clear-btn {
+  font-size: var(--text-caption-size);
+  padding: 2px 8px;
+}
 .qr-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px 20px;
+  padding-top: 6px;
 }
-.qr-options label {
+.qr-opt {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  font-size: var(--text-caption-size);
-  color: var(--text-secondary);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--text-label-size);
+  color: var(--text);
+}
+.qr-opt > span {
+  flex: none;
+  white-space: nowrap;
+}
+.qr-opt .meowv-os-select {
+  max-width: 100%;
+  flex: none;
 }
 .qr-preview-card {
   align-items: stretch;
+}
+.qr-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .qr-canvas-box {
   display: grid;
   place-items: center;
   flex: 1;
-  min-height: 200px;
-  padding: 14px;
-  border-radius: var(--radius-control);
-  background: var(--field);
-  border: 1px solid var(--meowv-os-divider);
+  min-height: 220px;
+  padding: 8px;
 }
 .qr-empty {
   display: grid;
@@ -456,34 +572,83 @@ async function copyImage() {
   gap: 10px;
 }
 .qr-image {
-  background: white;
-  width: min(100%, 300px);
+  background: #fff;
+  width: min(100%, 320px);
   aspect-ratio: 1;
+  border-radius: var(--radius-card);
+  box-shadow: 0 2px 12px #0000001f;
   image-rendering: pixelated;
-}
-.drop-zone {
-  justify-content: space-between;
 }
 .drop-zone.dragging {
   border-color: var(--accent);
-  background: var(--meowv-os-selected);
-}
-.drop-zone-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
 }
 .scan-preview {
   display: grid;
   place-items: center;
   flex: 1;
-  min-height: 140px;
+  min-height: 160px;
   border-radius: var(--radius-control);
-  background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0/16px 16px;
   overflow: hidden;
 }
+.scan-preview.has-image {
+  background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0/16px 16px;
+}
 .scan-preview img {
-  max-height: 260px;
+  max-width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+.scan-empty {
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 20px 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--text-secondary) 45%, transparent);
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease;
+}
+.scan-empty:hover {
+  border-color: var(--accent);
+}
+.qr-file-input {
+  display: none;
+}
+.scan-empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 2px;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.scan-empty strong {
+  font-size: var(--text-body-size);
+}
+.scan-empty small {
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.scan-empty .scan-empty-sub {
+  opacity: 0.85;
+}
+.qr-scan-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--meowv-os-danger) 30%, var(--meowv-os-divider));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--meowv-os-danger) 8%, transparent);
+  color: var(--meowv-os-danger);
+  font-size: var(--text-caption-size);
+  line-height: 1.45;
+}
+.qr-scan-error svg {
+  flex: none;
+  margin-top: 1px;
 }
 </style>

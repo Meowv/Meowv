@@ -462,7 +462,9 @@ it('tracks recent tools in order and toggles favorites', async () => {
   await vi.waitFor(() => expect(wrapper.find('.json-editor').exists()).toBe(true));
   expect(wrapper.find('input[aria-label="JSON 路径表达式"]').exists()).toBe(true);
   await wrapper.get('[data-tool-id="qr-code"]').trigger('click');
-  await vi.waitFor(() => expect(wrapper.findAll('select').length).toBeGreaterThan(0));
+  await vi.waitFor(() =>
+    expect(wrapper.findAll('.meowv-os-select-trigger').length).toBeGreaterThan(0),
+  );
   await wrapper.get('textarea').setValue('test');
   await vi.waitFor(() => expect(wrapper.find('.qr-image').exists()).toBe(true));
   await sidebarNavButton(wrapper, '最近使用').trigger('click');
