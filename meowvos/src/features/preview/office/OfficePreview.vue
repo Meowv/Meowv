@@ -261,7 +261,6 @@ input {
   flex: 1;
   min-height: 95px;
   overflow: auto;
-  background: var(--meowv-os-tile);
   user-select: text;
   line-height: 1.65;
 }

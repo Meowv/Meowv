@@ -900,10 +900,6 @@ const inWindow = useWindowCommands(
   padding: var(--space-2);
 }
 
-.content[data-view='plain-text'] {
-  background: var(--surface);
-}
-
 .status {
   border-top: 1px solid var(--meowv-os-divider);
   display: flex;

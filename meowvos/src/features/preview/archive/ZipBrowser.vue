@@ -193,7 +193,6 @@ async function open(node: ArchiveNode, event: MouseEvent, save = false) {
   flex-direction: column;
   height: 100%;
   font-size: 13px;
-  background: var(--surface);
 }
 header,
 nav,
