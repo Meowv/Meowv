@@ -69,13 +69,17 @@ it('ignores a delayed history response after switching file scopes', async () =>
   expect(view.find('li').exists()).toBe(false);
   view.unmount();
 });
-it('shows a buttonless welcome state when there are no recent files', async () => {
+it('offers a clickable welcome icon that opens the picker', async () => {
   const { files, recentFiles } = setup();
   recentFiles.list.mockResolvedValueOnce([]);
   const view = mount(PreviewHome, { props: { files, foreground: true } });
   await flushPromises();
   expect(view.get('.intro h2').text()).toBe('打开任意文件预览查看');
-  expect(view.find('.intro button').exists()).toBe(false);
+  const action = view.get('.intro button');
+  expect(action.attributes('aria-label')).toBe('打开文件…');
+  expect(action.text()).toBe('');
+  await action.trigger('click');
+  expect(files.pick).toHaveBeenCalledOnce();
   view.unmount();
 });
 it('keeps retry available after a failed history read and recovers', async () => {

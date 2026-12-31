@@ -89,7 +89,7 @@ describe('read-only Preview App', () => {
   it('opens from the approved picker and displays metadata without registering success', async () => {
     fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'office' });
     const { wrapper, deliver, pick, command } = start(true);
-    expect(wrapper.find('.empty button').exists()).toBe(false);
+    expect(wrapper.find('.empty .meowv-os-primary-button').exists()).toBe(false);
     await command('file.open')!.invoke('title');
     expect(pick).toHaveBeenCalledOnce();
     const original = entry('1', 'original.dotx');

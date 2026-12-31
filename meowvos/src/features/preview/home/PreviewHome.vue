@@ -149,7 +149,15 @@ async function removeRow(id: string) {
   <div class="home desktop-scrollbar" tabindex="-1" ref="initialFocus">
     <p v-if="slow" role="status">{{ t('preview.loading') }}</p>
     <div v-else-if="!pending && !rows.length && !failed" class="intro">
-      <AppIcon name="preview" :size="80" class="welcome-icon" />
+      <button
+        type="button"
+        class="welcome-action"
+        :aria-label="t('files.pick')"
+        :title="t('files.pick')"
+        @click="files.pick()"
+      >
+        <AppIcon name="preview" :size="80" class="welcome-icon" />
+      </button>
       <h2>{{ t('preview.welcome') }}</h2>
     </div>
     <p v-if="failed" role="alert">
@@ -236,6 +244,27 @@ async function removeRow(id: string) {
   margin: clamp(24px, 14cqh, 120px) auto auto;
   gap: 16px;
   padding: 20px 0;
+}
+.welcome-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  margin: -10px;
+  border-radius: 24px;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    transform var(--duration-fast);
+}
+.welcome-action:hover {
+  background: var(--meowv-os-hover);
+}
+.welcome-action:active {
+  transform: scale(0.96);
+}
+.welcome-action:focus-visible {
+  background: var(--meowv-os-focus);
 }
 h2,
 h3,
