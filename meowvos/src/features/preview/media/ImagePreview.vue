@@ -6,14 +6,15 @@ import { playableGif } from '@/core/files/preview';
 import { defaultT as t } from '@/i18n';
 
 const props = defineProps<{
-  bitmap: ImageBitmap;
+  bitmap?: ImageBitmap;
+  svg?: File;
   gif?: File;
   foreground: boolean;
   name: string;
   width: number;
   height: number;
 }>();
-const emit = defineEmits<{ ready: [canvas: HTMLCanvasElement]; failed: [] }>();
+const emit = defineEmits<{ ready: [canvas?: HTMLCanvasElement]; failed: [] }>();
 const target = ref<HTMLCanvasElement>();
 const zoom = ref(0);
 const levels = [25, 50, 75, 100, 125, 150, 200, 300, 400];
@@ -127,7 +128,11 @@ watch(
   },
   { flush: 'post' },
 );
-const pixels = { width: props.bitmap.width, height: props.bitmap.height };
+const pixels = {
+  width: props.bitmap?.width ?? props.width,
+  height: props.bitmap?.height ?? props.height,
+};
+const svgUrl = ref<string>();
 const animation = ref<string>();
 const checking = ref(false);
 const unavailable = ref(false);
@@ -179,17 +184,26 @@ onMounted(() => {
       observer.observe(el);
     }
   }
+  if (props.svg) {
+    try {
+      svgUrl.value = URL.createObjectURL(props.svg.slice(0, props.svg.size, 'image/svg+xml'));
+    } catch {
+      emit('failed');
+    }
+    return;
+  }
+  const bitmap = props.bitmap;
   const canvas = target.value;
-  if (!canvas) return;
+  if (!bitmap || !canvas) return;
   try {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('No canvas context');
-    context.drawImage(props.bitmap, 0, 0);
+    context.drawImage(bitmap, 0, 0);
     // The canvas now owns the pixels; do not keep a duplicate bitmap.
-    props.bitmap.close();
+    bitmap.close();
     emit('ready', canvas);
   } catch {
-    props.bitmap.close();
+    bitmap.close();
     emit('failed');
   }
 });
@@ -197,6 +211,7 @@ onBeforeUnmount(() => {
   endDrag();
   observer?.disconnect();
   stop();
+  if (svgUrl.value) URL.revokeObjectURL(svgUrl.value);
   const canvas = target.value;
   if (canvas) {
     canvas.width = 0;
@@ -251,6 +266,7 @@ onBeforeUnmount(() => {
         @pointerdown="beginDrag"
       >
         <canvas
+          v-if="!svg"
           v-show="!animation"
           ref="target"
           role="img"
@@ -258,6 +274,15 @@ onBeforeUnmount(() => {
           :width="pixels.width"
           :height="pixels.height"
           :style="layout.content"
+        />
+        <img
+          v-if="svg"
+          :src="svgUrl"
+          :style="layout.content"
+          :alt="name"
+          draggable="false"
+          @load="emit('ready')"
+          @error="emit('failed')"
         />
         <img
           v-if="animation"

@@ -114,8 +114,9 @@ describe('inspectPreview', () => {
 
   it.each([
     ['design.floorplan.json', 'unsupported'],
-    ['example.svg', 'unsafe'],
-    ['example.html', 'unsafe'],
+    ['example.svgz', 'unsafe'],
+    ['example.mhtml', 'unsafe'],
+    ['example.hta', 'unsafe'],
     ['example.pem', 'unsafe'],
     ['.env.local', 'unsafe'],
     ['example.dotx', 'office'],
@@ -146,6 +147,58 @@ describe('inspectPreview', () => {
       kind: 'text',
       encoding: 'utf-8',
     });
+  });
+
+  it.each([
+    [
+      'page.html',
+      'text/html',
+      '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>',
+    ],
+    ['page.htm', 'text/html', '<html><body>hi</body></html>'],
+    [
+      'page.xhtml',
+      'application/xhtml+xml',
+      '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"/>',
+    ],
+    ['sheet.xsl', 'application/xslt+xml', '<?xml version="1.0"?><xsl:stylesheet version="1.0"/>'],
+  ])('shows %s as inert source text instead of rendering it', async (name, type, content) => {
+    await expect(inspectPreview(new File([content], name, { type }))).resolves.toEqual({
+      kind: 'text',
+      encoding: 'utf-8',
+    });
+  });
+
+  it('measures SVG roots from declared sizes, viewBox or the replaced-element default', async () => {
+    const svg = (markup: string, name = 'icon.svg', type = 'image/svg+xml') =>
+      inspectPreview(new File([markup], name, { type }));
+    await expect(
+      svg('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 12 8"/>'),
+    ).resolves.toEqual({
+      kind: 'image',
+      mime: 'image/svg+xml',
+      width: 120,
+      height: 80,
+      animated: false,
+    });
+    await expect(
+      svg('<?xml version="1.0"?>\n<!-- note --><svg viewBox="0 0 24 12"><rect/></svg>', 'icon.SVG'),
+    ).resolves.toMatchObject({ kind: 'image', width: 24, height: 12 });
+    await expect(svg('<svg width="2in" height="1in"/>', 'icon.svg', '')).resolves.toMatchObject({
+      width: 192,
+      height: 96,
+    });
+    await expect(svg('<svg width="100" viewBox="0 0 10 5"/>')).resolves.toMatchObject({
+      width: 100,
+      height: 50,
+    });
+    await expect(svg('<svg/>')).resolves.toMatchObject({ width: 300, height: 150 });
+    for (const [markup, reason, type] of [
+      ['<html><body><svg/></body></html>', 'unrecognized', 'image/svg+xml'],
+      ['<svg width="99999" height="10"/>', 'limit', 'image/svg+xml'],
+      ['<svg/>', 'unrecognized', 'text/plain'],
+    ] as const)
+      await expect(svg(markup, 'icon.svg', type)).resolves.toEqual({ kind: 'info', reason });
   });
 
   it('recognizes eligible text using a bounded probe and refuses binary text candidates', async () => {

@@ -77,6 +77,10 @@ function rememberImage(entry: PreviewSource, canvas: HTMLCanvasElement) {
   context.drawImage(canvas, 0, 0, thumb.width, thumb.height);
   thumbnails.value.set(entry.id, thumb.toDataURL());
 }
+function imageReady(entry: PreviewSource, canvas?: HTMLCanvasElement) {
+  if (canvas) rememberImage(entry, canvas);
+  else markReady(entry);
+}
 function home() {
   if (member.value) return backToArchive();
   closeBatchFiles();
@@ -609,12 +613,13 @@ const inWindow = useWindowCommands(
               v-else-if="image"
               :key="source.id"
               :bitmap="image.bitmap"
+              :svg="image.svg"
               :gif="image.gif ? file : undefined"
               :foreground="foreground"
               :width="image.width"
               :height="image.height"
               :name="name"
-              @ready="rememberImage(source, $event)"
+              @ready="imageReady(source, $event)"
               @failed="reportVisualFailure(source)"
             />
             <component

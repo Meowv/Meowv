@@ -14,10 +14,13 @@ export const imageMime = {
   heif: 'image/heif',
   tif: 'image/tiff',
   tiff: 'image/tiff',
+  svg: 'image/svg+xml',
 } as const;
 
 export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mkd', 'mdown'] as const;
-export const IMAGE_EXTENSIONS = [...Object.keys(imageMime), 'svg'] as const;
+export const IMAGE_EXTENSIONS = [...Object.keys(imageMime)] as const;
+// 只作为源码查看，不交给浏览器渲染页面或执行样式表。
+export const markupSourceExtensions = new Set(['html', 'htm', 'xhtml', 'xsl', 'xslt']);
 export const OFFICE_EXTENSIONS = ['csv', 'docx', 'pptx', 'xlsx'] as const;
 export const SQLITE_EXTENSIONS = ['db', 'sqlite', 'sqlite3', 'db3'] as const;
 
@@ -95,6 +98,7 @@ export const sourceExtensions = new Set([
 ]);
 export const textExtensions = new Set([
   ...sourceExtensions,
+  ...markupSourceExtensions,
   'log',
   'csv',
   'tsv',

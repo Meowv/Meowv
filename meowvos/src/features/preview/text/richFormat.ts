@@ -20,6 +20,11 @@ const languages: Record<string, string> = {
   yml: 'yaml',
   vue: 'xml',
   svelte: 'xml',
+  html: 'xml',
+  htm: 'xml',
+  xhtml: 'xml',
+  xsl: 'xml',
+  xslt: 'xml',
   toml: 'ini',
   pl: 'perl',
 };

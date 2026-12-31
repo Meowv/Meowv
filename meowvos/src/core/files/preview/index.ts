@@ -1,5 +1,6 @@
 import { inspectSpecial } from './special';
 import { psdHeader } from './psd';
+import { svgHeader } from './svg';
 import { tiffHeader } from './tiff';
 import { bitmapHeader, iconFrame } from './windowsImages';
 import {
@@ -18,6 +19,7 @@ import {
   textMimeAliases,
   mediaKind,
   sourceExtensions,
+  markupSourceExtensions,
   textExtensions,
   documentTypes,
   type ArchiveFormat,
@@ -72,16 +74,10 @@ const officeExtensions = new Set([
 ]);
 
 const blockedExtensions = new Set([
-  'svg',
   'svgz',
-  'html',
-  'htm',
-  'xhtml',
   'mhtml',
   'mht',
   'hta',
-  'xsl',
-  'xslt',
   'exe',
   'dll',
   'com',
@@ -109,6 +105,16 @@ const blockedMime =
   /^(?:image\/svg\+xml|text\/(?:html|javascript|ecmascript|x-shellscript)|application\/(?:xhtml\+xml|javascript|ecmascript|x-sh|x-msdownload|x-pem-file))(?:$|;)/i;
 const officeMime =
   /^(?:application\/(?:msword|rtf|vnd\.(?:ms-(?:word|excel|powerpoint)|openxmlformats-officedocument|oasis\.opendocument)))/i;
+
+// 只对源码查看或静态图片预览的后缀放行对应的主动内容类型，其余仍按 unsafe 处理。
+function activeSource(ext: string, mime: string) {
+  if (sourceExtensions.has(ext))
+    return /^(?:text\/(?:javascript|ecmascript|x-shellscript)|application\/(?:javascript|ecmascript|x-sh))$/.test(
+      mime,
+    );
+  if (markupSourceExtensions.has(ext)) return /^(?:text\/html|application\/xhtml\+xml)$/.test(mime);
+  return ext === 'svg' && mime === 'image/svg+xml';
+}
 
 function ownKey<T extends object>(table: T, key: string): key is keyof T & string {
   return Object.prototype.hasOwnProperty.call(table, key);
@@ -219,8 +225,9 @@ function hasBinaryControls(text: string) {
   }
   return false;
 }
-const activeText =
-  /^\s*(?:#!|-----BEGIN [^-\r\n]*PRIVATE KEY-----|(?:<\?xml[^>]*>\s*)?(?:<!doctype\s+(?:html|svg)\b|<(?:html|svg|script|iframe|object|embed)\b))/i;
+const activeScript = /^\s*(?:#!|-----BEGIN [^-\r\n]*PRIVATE KEY-----)/i;
+const activeMarkup =
+  /^\s*(?:<\?xml[^>]*>\s*)?(?:<!doctype\s+(?:html|svg)\b|<(?:html|svg|script|iframe|object|embed)\b)/i;
 
 function info(reason: PreviewInfoReason): PreviewInspection {
   return { kind: 'info', reason };
@@ -284,13 +291,7 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   if (
     blockedNames.test(lowerName) ||
     blockedExtensions.has(ext) ||
-    (blockedMime.test(mime) &&
-      !(
-        sourceExtensions.has(ext) &&
-        /^(?:text\/(?:javascript|ecmascript|x-shellscript)|application\/(?:javascript|ecmascript|x-sh))$/.test(
-          mime,
-        )
-      ))
+    (blockedMime.test(mime) && !activeSource(ext, mime))
   )
     return info('unsafe');
   const special = await inspectSpecial(file, ext, mime, signal);
@@ -359,7 +360,7 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
         ['image/heic', 'image/heif'].includes(declared);
       if (!heifAlias && declared !== (image ?? media?.mime)) return info('unrecognized');
     } else if (
-      !/^(?:text\/|application\/(?:javascript|ecmascript|x-sh|typescript|json|xml|yaml|x-yaml|x-ndjson|sql|markdown|jsonc)$)/.test(
+      !/^(?:text\/|application\/(?:javascript|ecmascript|x-sh|typescript|json|xml|yaml|x-yaml|x-ndjson|sql|markdown|jsonc|xhtml\+xml|xslt\+xml)$)/.test(
         mime,
       )
     )
@@ -405,6 +406,12 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
         return info('read-failed');
       }
     }
+    if (image === 'image/svg+xml') {
+      const header = svgHeader(data);
+      if (!header) return info('unrecognized');
+      if (!withinImageBudget(header.width, header.height)) return info('limit');
+      return { kind: 'image', mime: image, ...header };
+    }
     const header =
       image === 'image/vnd.adobe.photoshop'
         ? psdHeader(data)
@@ -438,8 +445,9 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       });
       if (hasBinaryControls(sample)) return info('unrecognized');
       if (
-        activeText.test(sample) &&
-        !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))
+        (activeScript.test(sample) &&
+          !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))) ||
+        (activeMarkup.test(sample) && !markupSourceExtensions.has(ext))
       )
         return info('unsafe');
       if (alias && ext === 'csv' && !sample.includes(',') && !sample.includes(';'))

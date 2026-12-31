@@ -222,6 +222,33 @@ it('keeps GIFs still until requested and releases playback on foreground loss', 
   expect(revoke).toHaveBeenCalledWith('blob:fixture');
 });
 
+it('renders SVG as a static image and releases its URL when closed', async () => {
+  const create = vi.fn(() => 'blob:svg');
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke });
+  fixtures.inspect.mockResolvedValue({
+    kind: 'image',
+    mime: 'image/svg+xml',
+    width: 120,
+    height: 80,
+    animated: false,
+  });
+  const { wrapper, deliver } = start();
+  const { item, abort } = entry('svg', 'icon.svg', undefined, 'image/svg+xml');
+  deliver(item);
+  await flushPromises();
+  const img = wrapper.get('img');
+  expect(img.attributes('src')).toBe('blob:svg');
+  expect(create).toHaveBeenCalledOnce();
+  expect(wrapper.find('canvas').exists()).toBe(false);
+  expect(item.markReady).not.toHaveBeenCalled();
+  await img.trigger('load');
+  expect(item.markReady).toHaveBeenCalledOnce();
+  abort.abort();
+  await flushPromises();
+  expect(revoke).toHaveBeenCalledWith('blob:svg');
+});
+
 it('requires decoded data for media history and releases the URL when closed', async () => {
   const revoke = vi.fn();
   vi.stubGlobal('URL', { createObjectURL: () => 'blob:media', revokeObjectURL: revoke });

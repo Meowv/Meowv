@@ -97,6 +97,13 @@ it('renders subtitles as literal timed text', () => {
   expect(view.get('table').text()).toContain('<img src="remote">');
   view.unmount();
 });
+it('shows HTML as inert source', async () => {
+  const text = '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>';
+  const view = show('page.html', text);
+  await vi.waitFor(() => expect(view.get('pre').text()).toContain('alert(1)'), { timeout: 5000 });
+  expect(view.find('iframe, object, embed, script').exists()).toBe(false);
+  view.unmount();
+});
 it('samples only complete CSV lines at row, cell and chunk boundaries', () => {
   const rows = 'a,b\n'.repeat(500);
   expect(structuredText('x.csv', rows)?.sampled).toBe(false);

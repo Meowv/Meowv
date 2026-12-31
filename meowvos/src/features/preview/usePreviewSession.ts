@@ -24,6 +24,18 @@ type View =
       gif: boolean;
       photo?: PhotoInfo;
       bitmap: ImageBitmap;
+      svg?: undefined;
+    }
+  | {
+      // SVG 以静态图片方式交给 img 元素渲染，不生成位图，也不执行脚本或加载外部资源。
+      kind: 'bitmap';
+      width: number;
+      height: number;
+      animated: false;
+      gif: false;
+      photo?: undefined;
+      svg: File;
+      bitmap?: undefined;
     }
   | { kind: 'plain-text'; encoding: PreviewEncoding };
 
@@ -240,6 +252,18 @@ export function usePreviewSession() {
             archive.value = item;
           }
           if (decision.kind === 'image') {
+            if (decision.mime === 'image/svg+xml') {
+              if (live())
+                view.value = {
+                  kind: 'bitmap',
+                  width: decision.width,
+                  height: decision.height,
+                  animated: false,
+                  gif: false,
+                  svg: file,
+                };
+              return;
+            }
             try {
               bitmap = await decodeBitmap(file, decision, generation.signal);
               if (!live()) {

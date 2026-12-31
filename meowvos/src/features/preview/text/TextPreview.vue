@@ -299,7 +299,11 @@ const lines = computed(() => {
   </PreviewToolbar>
   <p v-if="complete && !currentText" role="status">{{ t('preview.emptyText') }}</p>
   <p
-    v-if="pagedText && !structured && /\.(jsonc?|xml|[ct]sv|md|markdown|mmd|mermaid)$/i.test(name)"
+    v-if="
+      pagedText &&
+      !structured &&
+      /\.(jsonc?|xml|html?|xhtml|xslt?|[ct]sv|md|markdown|mmd|mermaid)$/i.test(name)
+    "
     role="status"
   >
     {{ t('preview.segmentRaw') }}
