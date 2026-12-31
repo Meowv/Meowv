@@ -65,7 +65,7 @@ export const catalog: readonly Tool[] = [
     'tools.json',
     'dev',
     'braces',
-    'jsonbianjiqi jsonbjq jsonc 格式化 压缩 注释',
+    'jsongongju jsongj jsonbianjiqi jsonbjq jsonc 格式化 压缩 注释',
     () => import('./modules/json/index.vue'),
     Object.values(actionLabels['json']),
   ),

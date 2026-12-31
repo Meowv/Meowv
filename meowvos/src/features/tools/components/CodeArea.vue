@@ -13,7 +13,7 @@ const props = withDefaults(
     ariaLabel?: string;
     readonly?: boolean;
   }>(),
-  { placeholder: '', ariaLabel: 'JSON 编辑器', readonly: false },
+  { placeholder: '', ariaLabel: 'JSON 工具', readonly: false },
 );
 const emit = defineEmits<{ cursor: [{ line: number; column: number }] }>();
 

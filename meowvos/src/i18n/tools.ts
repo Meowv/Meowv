@@ -37,7 +37,7 @@ export const tools = {
   'tools.clearRecent': '清空最近使用',
   'tools.image': '图片工具',
   'tools.pdf': 'PDF 工具',
-  'tools.json': 'JSON 编辑器',
+  'tools.json': 'JSON 工具',
   'tools.text-json-diff': '文本对比',
   'tools.encoding-converter': '编码转换',
   'tools.simplified-traditional-converter': '繁简互转',
