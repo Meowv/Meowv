@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
         {{ t(zoom ? 'preview.fit' : 'preview.actualSize') }}
       </button>
       <button
-        v-for="tool in tools.slice(0, 2)"
+        v-for="tool in tools"
         :key="tool"
         type="button"
         class="transform"
@@ -238,29 +238,16 @@ onBeforeUnmount(() => {
         {{ t(animation ? 'preview.stopGif' : 'preview.playGif') }}
       </button>
       <span v-if="unavailable" role="status">{{ t('preview.firstFrame') }}</span>
-      <template #more>
-        <button
-          v-for="tool in tools.slice(2)"
-          :key="tool"
-          type="button"
-          class="transform"
-          :data-tool="tool"
-          :aria-label="t('preview.' + tool)"
-          :title="t('preview.' + tool)"
-          @click="transform(tool)"
-        >
-          <UiIcon :name="tool" :size="18" />
-        </button>
-        <button
-          class="transform"
-          :title="t('preview.checker')"
-          :aria-label="t('preview.checker')"
-          :aria-pressed="checker"
-          @click="checker = !checker"
-        >
-          <UiIcon name="layout-grid" :size="18" />
-        </button> </template
-    ></PreviewToolbar>
+      <button
+        class="transform"
+        :title="t('preview.checker')"
+        :aria-label="t('preview.checker')"
+        :aria-pressed="checker"
+        @click="checker = !checker"
+      >
+        <UiIcon name="layout-grid" :size="18" />
+      </button>
+    </PreviewToolbar>
     <div
       ref="viewport"
       class="picture-scroll desktop-scrollbar"

@@ -40,7 +40,7 @@ function escape(event: KeyboardEvent) {
 .preview-tools {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   flex-wrap: wrap;
   flex: none;
@@ -126,12 +126,7 @@ function escape(event: KeyboardEvent) {
     display: none;
   }
   .secondary.expanded {
-    display: flex;
-    flex-basis: 100%;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    display: contents;
   }
 }
 @media (pointer: coarse) {
