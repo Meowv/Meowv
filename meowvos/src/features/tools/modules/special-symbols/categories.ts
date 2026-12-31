@@ -65,7 +65,11 @@ export function loadSymbolCategory(id: SpecialSymbolCategoryId): Promise<readonl
   const hit = cache.get(id);
   if (hit) return hit;
   const pending = loaders[id]()
-    .then(({ default: data }) => (Array.isArray(data) ? data : []))
+    .then(({ default: data }) =>
+      Array.isArray(data)
+        ? data.filter((item) => item && item.value && item.value.trim() !== '')
+        : [],
+    )
     .catch((error) => {
       cache.delete(id);
       throw error;
@@ -82,6 +86,27 @@ export function formatCodePoint(value: string): string {
   return codePointsOf(value)
     .map((cp) => 'U+' + cp.toString(16).toUpperCase().padStart(4, '0'))
     .join(' ');
+}
+
+/**
+ * 仅当以非变体选择符的组合附加符号开头时才需要虚线圆圈作基字符；
+ * Emoji 内部的 FE0F 等变体选择符同属 Mn 类别，不能误判。
+ */
+export function isCombiningGlyph(value: string): boolean {
+  const first = value.codePointAt(0);
+  if (first === undefined) return false;
+  if ((first >= 0xfe00 && first <= 0xfe0f) || (first >= 0xe0100 && first <= 0xe01ef)) return false;
+  return /\p{M}/u.test(String.fromCodePoint(first));
+}
+
+/**
+ * 组合附加符号单独渲染时没有基字符，会显示成空白；
+ * 展示时前置 U+25CC 虚线圆圈作为基字符，复制仍使用原始字符。
+ * 系统默认字体栈缺少 U+25CC 字形，会回退到异常字形，需配合
+ * .symbol-glyph.is-combining 指定 Arial 等覆盖这些码点的字体。
+ */
+export function displayGlyphOf(value: string): string {
+  return isCombiningGlyph(value) ? '\u{25CC}' + value : value;
 }
 
 export function htmlEntityOf(item: CharacterItem): string {

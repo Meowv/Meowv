@@ -6,7 +6,7 @@
     "html": "&excl;"
   },
   {
-    "value": "",
+    "value": "\"",
     "name": "quotation mark",
     "unicode": "U+00022",
     "html": "&quot;"
@@ -154,12 +154,6 @@
     "name": "tilde",
     "unicode": "U+0007E",
     "html": "&tilde;"
-  },
-  {
-    "value": "",
-    "name": "non-breaking space",
-    "unicode": "U+000A0",
-    "html": "&nbsp;"
   },
   {
     "value": "¡",

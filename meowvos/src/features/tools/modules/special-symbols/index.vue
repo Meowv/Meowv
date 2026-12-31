@@ -3,8 +3,10 @@ import { useToolCommands } from '../../session/commands';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   categoryLabels,
+  displayGlyphOf,
   formatCodePoint,
   htmlEntityOf,
+  isCombiningGlyph,
   loadSymbolCategory,
   specialSymbolCategoryIds,
   type CharacterItem,
@@ -35,7 +37,6 @@ d.copyMode ??= 'char';
 const loaded = ref<Partial<Record<SpecialSymbolCategoryId, IndexedSymbol[]>>>({}),
   loading = ref(false),
   loadError = ref(''),
-  hovered = ref<IndexedSymbol>(),
   copiedLabel = ref(''),
   copiedValue = ref(''),
   allRequested = ref(false);
@@ -57,12 +58,6 @@ const matches = computed(() => {
   });
 });
 const visible = computed(() => matches.value.slice(0, 800));
-const totalInView = computed(() =>
-  specialSymbolCategoryIds
-    .filter((id) => searching.value || id === d.group)
-    .reduce((sum, id) => sum + (loaded.value[id]?.length ?? 0), 0),
-);
-const truncated = computed(() => matches.value.length > 800);
 
 async function ensureCategory(id: SpecialSymbolCategoryId) {
   if (loaded.value[id]) return;
@@ -116,7 +111,6 @@ function payloadOf(item: CharacterItem, mode: string) {
   return item.value;
 }
 async function selectItem(entry: IndexedSymbol) {
-  hovered.value = entry;
   const payload = payloadOf(entry.item, d.copyMode);
   copiedLabel.value = '';
   if (!(await copy(payload))) return;
@@ -128,13 +122,6 @@ async function selectItem(entry: IndexedSymbol) {
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => (copiedLabel.value = ''), 2000);
 }
-const detailText = computed(() => {
-  const entry = hovered.value;
-  if (!entry) return '点击符号复制 · 悬停查看名称、Unicode 码点与 HTML 实体';
-  const entity = htmlEntityOf(entry.item) || '—';
-  const zh = entry.extra.match(/[一-鿿]+/)?.[0] || categoryLabels[entry.category];
-  return `点击复制 · ${zh} · ${entry.item.name} · ${formatCodePoint(entry.item.value)} · ${entity}`;
-});
 const track = useToolCommands(props, () => [
   ['copy-character', '复制字符', () => (d.copyMode = 'char')],
   ['copy-html', '复制 HTML 实体', () => (d.copyMode = 'html')],
@@ -185,7 +172,7 @@ onBeforeUnmount(() => {
     <label><input v-model="details" type="checkbox" />显示码点</label>
   </div>
 
-  <div class="cat-strip" role="group" aria-label="符号分类">
+  <div class="cat-strip desktop-app-scroll" role="group" aria-label="符号分类">
     <button
       class="cat-pill"
       :aria-pressed="recent"
@@ -212,7 +199,7 @@ onBeforeUnmount(() => {
     </button>
   </div>
 
-  <div class="symbol-scroll">
+  <div class="symbol-scroll desktop-app-scroll">
     <div v-if="loadError" class="empty-state">
       <p role="alert">{{ loadError }}</p>
       <button type="button" @click="loadCurrent">重试</button>
@@ -233,11 +220,14 @@ onBeforeUnmount(() => {
         :title="`${entry.item.name} · ${formatCodePoint(entry.item.value)}${entry.item.html ? ' · ' + entry.item.html : ''}`"
         :aria-label="`${entry.item.name} ${formatCodePoint(entry.item.value)}`"
         @click="selectItem(entry)"
-        @mouseenter="hovered = entry"
-        @focus="hovered = entry"
       >
         <span v-if="copiedLabel && copiedValue === entry.value">✓</span
-        ><span v-else class="symbol-glyph">{{ entry.item.value }}</span>
+        ><span
+          v-else
+          class="symbol-glyph"
+          :class="{ 'is-combining': isCombiningGlyph(entry.item.value) }"
+          >{{ displayGlyphOf(entry.item.value) }}</span
+        >
         <span v-if="details" class="symbol-code">{{
           formatCodePoint(entry.item.value).replace('U+', '')
         }}</span>
@@ -253,27 +243,6 @@ onBeforeUnmount(() => {
     :aria-label="status"
     @focus="($event.target as HTMLInputElement).select()"
   />
-  <footer class="tool-statusbar">
-    <span class="detail-line" :class="{ copied: copiedLabel }" role="status">
-      <template v-if="copiedLabel">✓ 已复制 {{ copiedLabel }}</template>
-      <template v-else
-        ><strong style="font-size: 22px">{{ hovered?.value }}</strong> {{ detailText }}</template
-      >
-    </span>
-    <span class="hint">
-      <template v-if="searching">{{
-        truncated
-          ? '匹配超过 800 项，仅显示前 800 项，请缩小范围'
-          : '匹配 ' + visible.length + ' 项'
-      }}</template>
-      <template v-else-if="recent">最近复制 · {{ history.length }} 项</template
-      ><template v-else
-        >{{ categoryLabels[d.group as SpecialSymbolCategoryId] }} · 已载入 {{ totalInView }} 项{{
-          truncated ? '（仅显示前 800 项，可搜索缩小范围）' : ''
-        }}</template
-      >
-    </span>
-  </footer>
 </template>
 
 <style scoped>
@@ -339,6 +308,10 @@ onBeforeUnmount(() => {
   max-width: 100%;
   overflow: hidden;
 }
+/* 系统字体栈缺少 U+25CC 与部分组合符号字形，组合符号需改用覆盖完整的字体。 */
+.symbol-glyph.is-combining {
+  font-family: Arial, 'Segoe UI Symbol', 'Arial Unicode MS', 'Noto Sans Symbols 2', sans-serif;
+}
 .symbol-code {
   font-size: var(--text-micro-size);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -352,15 +325,5 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 8px;
   min-height: 120px;
-}
-.detail-line {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.detail-line.copied {
-  color: var(--accent);
-  font-weight: 600;
 }
 </style>
