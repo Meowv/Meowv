@@ -9,6 +9,9 @@ import {
   IconPlus,
 } from '@tabler/icons-vue';
 import { uncomment } from '../../shared/json';
+import { defaultT } from '@/i18n';
+
+const t = defaultT;
 
 const props = defineProps<{ source: string }>();
 
@@ -126,7 +129,9 @@ function computeGraph(root: unknown) {
     if (!entries.length) {
       node.rows.push({
         key: '',
-        display: Array.isArray(value) ? '// 空数组' : '// 空对象',
+        display: Array.isArray(value)
+          ? t('tools.json.graphEmptyArray')
+          : t('tools.json.graphEmptyObject'),
         kind: 'muted',
       });
       node.height = HEADER_H + ROW_H + CARD_PAD;
@@ -141,7 +146,7 @@ function computeGraph(root: unknown) {
             key: shortText(key, 14),
             display: Array.isArray(child)
               ? `Array(${child.length})`
-              : `{… ${Object.keys(child).length} 项}`,
+              : t('tools.json.graphObjectRef', { count: Object.keys(child).length }),
             kind: 'ref',
             targetId: childId,
           });
@@ -280,13 +285,14 @@ function updateGraph(source: string): void {
     state.value = 'invalid';
     nodes.value = [];
     edges.value = [];
-    errorMessage.value = error instanceof Error ? error.message : 'JSON 格式无效。';
+    errorMessage.value =
+      error instanceof Error ? error.message : t('tools.json.graphInvalidFallback');
     return;
   }
   const graph = computeGraph(parsed);
   if (graph.overflow) {
     state.value = 'limit';
-    errorMessage.value = `最多支持 ${GRAPH_NODE_LIMIT} 个对象/数组节点，请先在底部用 this 路径过滤缩小范围。`;
+    errorMessage.value = t('tools.json.graphLimitHint', { limit: GRAPH_NODE_LIMIT });
     return;
   }
   state.value = 'ready';
@@ -346,19 +352,21 @@ function onPointerUp(e: PointerEvent) {
 async function toggleFullscreen(): Promise<void> {
   const root = rootElement.value;
   if (!root || !document.fullscreenEnabled || !root.requestFullscreen) {
-    controlMessage.value = '当前浏览器不支持全屏显示。';
+    controlMessage.value = t('tools.json.graphFullscreenUnsupported');
     return;
   }
   try {
     if (document.fullscreenElement === root) await document.exitFullscreen();
     else await root.requestFullscreen();
   } catch {
-    controlMessage.value = '未能切换全屏显示，请检查浏览器权限。';
+    controlMessage.value = t('tools.json.graphFullscreenFailed');
   }
 }
 function syncFullscreen(): void {
   isFullscreen.value = document.fullscreenElement === rootElement.value;
-  controlMessage.value = isFullscreen.value ? '已进入全屏显示。' : '已退出全屏显示。';
+  controlMessage.value = isFullscreen.value
+    ? t('tools.json.graphFullscreenEntered')
+    : t('tools.json.graphFullscreenExited');
   void nextTick(fit);
 }
 
@@ -386,7 +394,7 @@ defineExpose({ fit });
 </script>
 
 <template>
-  <div ref="rootElement" class="json-visualization" aria-label="JSON 可视化">
+  <div ref="rootElement" class="json-visualization" :aria-label="t('tools.json.graphAria')">
     <div
       ref="stageElement"
       class="json-visualization__stage"
@@ -398,7 +406,7 @@ defineExpose({ fit });
         class="graph-svg"
         :class="{ 'is-dragging': dragging }"
         role="img"
-        aria-label="JSON 节点关系图"
+        :aria-label="t('tools.json.graphSvgAria')"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
@@ -448,18 +456,18 @@ defineExpose({ fit });
     </div>
 
     <div v-if="state === 'empty'" class="json-visualization__state" role="status">
-      <strong>等待 JSON 内容</strong>
-      <span>输入有效 JSON 后将在这里显示可视化图谱。</span>
+      <strong>{{ t('tools.json.graphEmptyTitle') }}</strong>
+      <span>{{ t('tools.json.graphEmptyHint') }}</span>
     </div>
 
     <div v-else-if="state === 'invalid'" class="json-visualization__state" role="alert">
-      <strong>JSON 格式无效</strong>
-      <span>请修正编辑器中的 JSON 后重试。</span>
+      <strong>{{ t('tools.json.graphInvalidTitle') }}</strong>
+      <span>{{ t('tools.json.graphInvalidHint') }}</span>
       <code v-if="errorMessage">{{ errorMessage }}</code>
     </div>
 
     <div v-else-if="state === 'limit'" class="json-visualization__state" role="status">
-      <strong>数据过大，暂不支持可视化</strong>
+      <strong>{{ t('tools.json.graphLimitTitle') }}</strong>
       <span>{{ errorMessage }}</span>
     </div>
 
@@ -467,24 +475,43 @@ defineExpose({ fit });
       v-if="state === 'ready'"
       class="json-visualization__toolbar"
       role="toolbar"
-      aria-label="图谱视图操作"
+      :aria-label="t('tools.json.graphToolbarAria')"
     >
-      <button type="button" aria-label="适应画布" title="适应画布" @click="centerView">
+      <button
+        type="button"
+        :aria-label="t('tools.json.graphFit')"
+        :title="t('tools.json.graphFit')"
+        @click="centerView"
+      >
         <IconFocusCentered :size="20" aria-hidden="true" />
       </button>
       <button
         type="button"
-        :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
-        :title="isFullscreen ? '退出全屏' : '进入全屏'"
+        :aria-label="
+          isFullscreen ? t('tools.json.graphExitFullscreen') : t('tools.json.graphEnterFullscreen')
+        "
+        :title="
+          isFullscreen ? t('tools.json.graphExitFullscreen') : t('tools.json.graphEnterFullscreen')
+        "
         @click="toggleFullscreen"
       >
         <IconArrowsMinimize v-if="isFullscreen" :size="20" aria-hidden="true" />
         <IconArrowsMaximize v-else :size="20" aria-hidden="true" />
       </button>
-      <button type="button" aria-label="缩小图谱" title="缩小图谱" @click="zoomOut">
+      <button
+        type="button"
+        :aria-label="t('tools.json.graphZoomOut')"
+        :title="t('tools.json.graphZoomOut')"
+        @click="zoomOut"
+      >
         <IconMinus :size="20" aria-hidden="true" />
       </button>
-      <button type="button" aria-label="放大图谱" title="放大图谱" @click="zoomIn">
+      <button
+        type="button"
+        :aria-label="t('tools.json.graphZoomIn')"
+        :title="t('tools.json.graphZoomIn')"
+        @click="zoomIn"
+      >
         <IconPlus :size="20" aria-hidden="true" />
       </button>
     </div>

@@ -26,6 +26,9 @@ import {
 import { download } from '../../shared/files';
 import { useFileCommands, useToolCommands, type Action } from '../../session/commands';
 import { useTextImport } from '../../shared/useTextImport';
+import { defaultT } from '@/i18n';
+
+const t = defaultT;
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -119,7 +122,11 @@ const errorMarker = computed(() =>
     : {
         line: diagnostics.value.line,
         column: diagnostics.value.column,
-        message: `第 ${diagnostics.value.line} 行第 ${diagnostics.value.column} 列：${diagnostics.value.reason}`,
+        message: t('tools.json.errorPosition', {
+          line: diagnostics.value.line,
+          column: diagnostics.value.column,
+          reason: diagnostics.value.reason,
+        }),
       },
 );
 onBeforeUnmount(() => {
@@ -138,7 +145,7 @@ const openFiles = useTextImport(
     jsonDraft.text = raw;
     runDiagnostics();
     emit('dirty', true);
-    showStatus(`已打开 ${file.name}`);
+    showStatus(t('tools.json.statusFileOpened', { name: file.name }));
   },
 );
 watch(
@@ -289,7 +296,11 @@ function showStatus(message: string, tone: 'success' | 'error' = 'success'): voi
 
 function errorText(error: unknown): string {
   if (!diagnostics.value.ok) {
-    return `第 ${diagnostics.value.line} 行第 ${diagnostics.value.column} 列：${diagnostics.value.reason}`;
+    return t('tools.json.errorPosition', {
+      line: diagnostics.value.line,
+      column: diagnostics.value.column,
+      reason: diagnostics.value.reason,
+    });
   }
   return describeJsonError(jsonDraft.text, error);
 }
@@ -299,11 +310,6 @@ function writeEditor(next: string): void {
   else jsonDraft.text = next;
   jsonDraft.text = next;
   runDiagnostics();
-}
-
-function parseStrict(text: string): unknown {
-  if (!text.trim()) throw new Error('请输入 JSON 内容。');
-  return JSON.parse(text) as unknown;
 }
 
 function convertPastedText(input: string): { content: string; format: 'XML' | 'YAML' } | null {
@@ -328,10 +334,10 @@ function handleEditorPaste(text: string, event: ClipboardEvent): void {
     if (!converted) return;
     event.preventDefault();
     writeEditor(converted.content);
-    showStatus(`已将 ${converted.format} 转为 JSON`);
+    showStatus(t('tools.json.statusConverted', { format: converted.format }));
     editorRef.value?.focus();
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : '转换失败，请检查内容。', 'error');
+    showStatus(error instanceof Error ? error.message : t('tools.json.errorConvert'), 'error');
   }
 }
 
@@ -339,7 +345,7 @@ function formatJson(): void {
   try {
     const next = format(jsonInput.value, false, '', false, 2, false);
     writeEditor(next);
-    showStatus('JSON 已格式化');
+    showStatus(t('tools.json.statusFormatted'));
     editorRef.value?.focus();
   } catch (error) {
     runDiagnostics();
@@ -351,24 +357,27 @@ function removeComments(): void {
   try {
     const nextValue = stripComments(jsonInput.value);
     if (nextValue === jsonInput.value) {
-      showStatus('未发现可移除的注释');
+      showStatus(t('tools.json.statusNoComments'));
       return;
     }
     writeEditor(nextValue);
-    showStatus('注释已移除');
+    showStatus(t('tools.json.statusCommentsRemoved'));
     editorRef.value?.focus();
   } catch (error) {
-    showStatus(error instanceof Error ? error.message : '去除注释失败。', 'error');
+    showStatus(
+      error instanceof Error ? error.message : t('tools.json.errorRemoveComments'),
+      'error',
+    );
   }
 }
 
 async function foldAll(): Promise<void> {
   await editorRef.value?.foldAll();
-  showStatus('已折叠全部');
+  showStatus(t('tools.json.statusFolded'));
 }
 async function unfoldAll(): Promise<void> {
   await editorRef.value?.unfoldAll();
-  showStatus('已展开全部');
+  showStatus(t('tools.json.statusUnfolded'));
 }
 
 async function copyJson(mode: 'minify' | 'escape'): Promise<void> {
@@ -381,13 +390,15 @@ async function copyJson(mode: 'minify' | 'escape'): Promise<void> {
     copyTimer = setTimeout(() => {
       if (copiedAction.value === mode) copiedAction.value = null;
     }, 1800);
-    showStatus(mode === 'escape' ? '压缩转义结果已复制' : '压缩结果已复制');
+    showStatus(
+      mode === 'escape' ? t('tools.json.statusEscapeCopied') : t('tools.json.statusMinifyCopied'),
+    );
   } catch (error) {
     runDiagnostics();
     showStatus(
       !diagnostics.value.ok || error instanceof SyntaxError
         ? errorText(error)
-        : '复制失败，请检查剪贴板权限。',
+        : t('tools.json.errorCopy'),
       'error',
     );
   }
@@ -396,29 +407,27 @@ async function copyJson(mode: 'minify' | 'escape'): Promise<void> {
 function exportJson(): void {
   if (!jsonDraft.text.trim()) return;
   download(new Blob([jsonDraft.text], { type: 'application/json;charset=utf-8' }), 'data.json');
-  showStatus('已导出 data.json');
+  showStatus(t('tools.json.statusExported'));
 }
 useFileCommands(props, busy, () => !!jsonDraft.text.trim(), exportJson, historyAdapter);
 
 const track = useToolCommands(props, () => actions());
 function actions(): Action[] {
+  const hasText = !!jsonDraft.text.trim();
+  const visualizationLabel = visualizationOpen.value
+    ? t('tools.json.actionCloseVisualization')
+    : t('tools.json.actionOpenVisualization');
   return [
-    ['format', '格式化', formatJson, !!jsonDraft.text.trim(), 'format'],
-    ['compact', '压缩并复制', () => copyJson('minify'), !!jsonDraft.text.trim(), 'format'],
-    ['escape', '压缩转义并复制', () => copyJson('escape'), !!jsonDraft.text.trim(), 'format'],
-    ['uncomment', '去除注释', removeComments, !!jsonDraft.text.trim(), 'format'],
-    ['fold-all', '折叠全部', foldAll, true, 'view'],
-    ['unfold-all', '展开全部', unfoldAll, true, 'view'],
-    ['find', '查找', () => editorRef.value?.openFind(), true, 'edit'],
-    ['replace', '替换', () => editorRef.value?.openReplace(), true, 'edit'],
-    [
-      'visualization',
-      visualizationOpen.value ? '关闭可视化' : '打开可视化',
-      toggleVisualization,
-      true,
-      'view',
-    ],
-    ['clear', '清空内容', () => writeEditor(''), !!jsonDraft.text, 'edit'],
+    ['format', t('tools.json.actionFormat'), formatJson, hasText, 'format'],
+    ['compact', t('tools.json.actionMinifyCopy'), () => copyJson('minify'), hasText, 'format'],
+    ['escape', t('tools.json.actionEscapeCopy'), () => copyJson('escape'), hasText, 'format'],
+    ['uncomment', t('tools.json.actionUncomment'), removeComments, hasText, 'format'],
+    ['fold-all', t('tools.json.actionFoldAll'), foldAll, true, 'view'],
+    ['unfold-all', t('tools.json.actionUnfoldAll'), unfoldAll, true, 'view'],
+    ['find', t('tools.json.actionFind'), () => editorRef.value?.openFind(), true, 'edit'],
+    ['replace', t('tools.json.actionReplace'), () => editorRef.value?.openReplace(), true, 'edit'],
+    ['visualization', visualizationLabel, toggleVisualization, true, 'view'],
+    ['clear', t('tools.json.actionClear'), () => writeEditor(''), !!jsonDraft.text, 'edit'],
   ];
 }
 
@@ -464,17 +473,17 @@ onBeforeUnmount(() => {
       :class="{ 'json-editor-workspace__layout--visualizing': visualizationOpen }"
       :style="{ '--json-editor-left-width': `${editorWidthPercent}%` }"
     >
-      <section id="json-editor-input-pane" class="json-editor" aria-label="JSON 编辑器">
+      <section id="json-editor-input-pane" class="json-editor" :aria-label="t('tools.json')">
         <div class="json-editor__panes" :class="{ 'json-editor__panes--split': hasFilter }">
           <div class="json-editor__editor-cell">
             <MonacoCodeEditor
               ref="editorRef"
               v-model="jsonInput"
               language="json"
-              label="JSON 编辑器"
+              :label="t('tools.json')"
               :word-wrap="false"
               :diagnostic="errorMarker"
-              placeholder="XML、YAML 粘贴自动转为 JSON"
+              :placeholder="t('tools.json.placeholder')"
               @paste-text="handleEditorPaste"
               @format-request="formatJson"
             />
@@ -483,7 +492,7 @@ onBeforeUnmount(() => {
             <MonacoCodeEditor
               :model-value="filterOutput"
               language="json"
-              label="过滤结果"
+              :label="t('tools.json.filterResultLabel')"
               :line-numbers="false"
               :folding="false"
               :word-wrap="false"
@@ -504,24 +513,24 @@ onBeforeUnmount(() => {
         </Transition>
 
         <footer class="json-editor__footer">
-          <div class="json-editor__filter" aria-label="JSON 路径过滤">
+          <div class="json-editor__filter" :aria-label="t('tools.json.filterGroupAria')">
             <span aria-hidden="true">this</span>
             <input
               v-model="filterExpression"
               type="text"
-              aria-label="JSON 路径表达式"
-              placeholder='路径过滤：示例 ".key.subkey"、"[0][1]"、["key"]'
+              :aria-label="t('tools.json.filterInputAria')"
+              :placeholder="t('tools.json.filterPlaceholder')"
               autocomplete="off"
               spellcheck="false"
             />
           </div>
 
-          <div class="json-editor__actions" aria-label="JSON 操作">
+          <div class="json-editor__actions" :aria-label="t('tools.json.actionsAria')">
             <button
               type="button"
               class="json-editor__action"
-              data-tooltip="格式化 (Shift+Alt+F)"
-              aria-label="格式化"
+              :data-tooltip="t('tools.json.tooltipFormat')"
+              :aria-label="t('tools.json.actionFormat')"
               @click="formatJson"
             >
               <IconBraces :size="18" aria-hidden="true" />
@@ -529,8 +538,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="json-editor__action"
-              data-tooltip="折叠全部"
-              aria-label="折叠全部"
+              :data-tooltip="t('tools.json.actionFoldAll')"
+              :aria-label="t('tools.json.actionFoldAll')"
               @click="foldAll"
             >
               <IconArrowsMinimize :size="18" aria-hidden="true" />
@@ -538,8 +547,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="json-editor__action"
-              data-tooltip="展开全部"
-              aria-label="展开全部"
+              :data-tooltip="t('tools.json.actionUnfoldAll')"
+              :aria-label="t('tools.json.actionUnfoldAll')"
               @click="unfoldAll"
             >
               <IconArrowsMaximize :size="18" aria-hidden="true" />
@@ -547,8 +556,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="json-editor__action"
-              data-tooltip="去除注释"
-              aria-label="去除注释"
+              :data-tooltip="t('tools.json.actionUncomment')"
+              :aria-label="t('tools.json.actionUncomment')"
               @click="removeComments"
             >
               <IconMessageOff :size="18" aria-hidden="true" />
@@ -556,8 +565,12 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="json-editor__action"
-              :data-tooltip="copiedAction === 'minify' ? '已复制' : '压缩并复制'"
-              aria-label="压缩并复制"
+              :data-tooltip="
+                copiedAction === 'minify'
+                  ? t('tools.json.copied')
+                  : t('tools.json.actionMinifyCopy')
+              "
+              :aria-label="t('tools.json.actionMinifyCopy')"
               @click="copyJson('minify')"
             >
               <IconCheck
@@ -571,8 +584,12 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="json-editor__action"
-              :data-tooltip="copiedAction === 'escape' ? '已复制' : '压缩转义并复制'"
-              aria-label="压缩转义并复制"
+              :data-tooltip="
+                copiedAction === 'escape'
+                  ? t('tools.json.copied')
+                  : t('tools.json.actionEscapeCopy')
+              "
+              :aria-label="t('tools.json.actionEscapeCopy')"
               @click="copyJson('escape')"
             >
               <IconCheck
@@ -586,8 +603,16 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="json-editor__action"
-              :data-tooltip="visualizationOpen ? '关闭可视化' : '打开可视化'"
-              :aria-label="visualizationOpen ? '关闭可视化' : '打开可视化'"
+              :data-tooltip="
+                visualizationOpen
+                  ? t('tools.json.actionCloseVisualization')
+                  : t('tools.json.actionOpenVisualization')
+              "
+              :aria-label="
+                visualizationOpen
+                  ? t('tools.json.actionCloseVisualization')
+                  : t('tools.json.actionOpenVisualization')
+              "
               :aria-pressed="visualizationOpen"
               @click="toggleVisualization"
             >
@@ -603,7 +628,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-resizing': resizing }"
         role="separator"
         tabindex="0"
-        aria-label="调整编辑区和可视化区宽度"
+        :aria-label="t('tools.json.separatorAria')"
         aria-orientation="vertical"
         aria-controls="json-editor-input-pane json-visualization-pane"
         :aria-valuemin="Math.round(splitBounds.minimum)"
