@@ -1,5 +1,5 @@
 import { useWindowCommands, type WindowCommand } from '@/shared/windows/commands';
-import { inject, type InjectionKey, type Ref } from 'vue';
+import { inject, watch, type InjectionKey, type Ref } from 'vue';
 export function useFileCommands(
   props: { shown?: boolean },
   busy: Ref<boolean>,
@@ -47,6 +47,19 @@ export const confirmationKey: InjectionKey<(message: string) => Promise<boolean>
   Symbol('tools-confirm');
 export const activityKey: InjectionKey<(id: string, action: string) => void> =
   Symbol('tools-activity');
+export const selectedActionKey: InjectionKey<(id: string, action: string) => void> =
+  Symbol('tools-selected-action');
+/** 向宿主同步工具内当前选中的类型，仅驱动标题栏收藏等界面状态，不写最近使用。 */
+export function useSelectedAction(props: { id?: string; shown?: boolean }, action: () => string) {
+  const report = inject(selectedActionKey, undefined);
+  watch(
+    [() => props.shown, action],
+    ([shown]) => {
+      if (shown && props.id) report?.(props.id, action());
+    },
+    { immediate: true },
+  );
+}
 export function useToolCommands(props: { shown?: boolean; id?: string }, actions: () => Action[]) {
   const track = inject(activityKey, undefined);
   useWindowCommands(() =>

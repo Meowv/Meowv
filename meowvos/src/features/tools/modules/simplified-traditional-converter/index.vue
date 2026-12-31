@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
 import ToolSplitView from '../../components/ToolSplitView.vue';
-import { useToolCommands } from '../../session/commands';
+import { useToolCommands, useSelectedAction } from '../../session/commands';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { inlineSpans } from '../text-json-diff/diff';
 
@@ -17,6 +17,7 @@ const d = props.draft;
 d.text ??= '';
 d.result ??= '';
 d.dir ??= 's2t';
+useSelectedAction(props, () => d.dir || 's2t');
 
 type ConverterFn = (input: string) => string;
 let cached: { s2t: ConverterFn; t2s: ConverterFn } | undefined;

@@ -5,6 +5,7 @@ import type { UiIconName } from '@/shared/icons/types';
 import type { Translate } from '@/i18n';
 import type { Tool } from '../catalog';
 import type { ToolViewMode } from '../session/usage';
+import { actionIcon } from '../session/actionIcons';
 
 type EntryRow = {
   key: string;
@@ -129,7 +130,9 @@ function onContextMenu(event: MouseEvent, row: EntryRow): void {
         :data-card-tool="row.tool.id"
         @click="emit('open', row.tool, row.action)"
       >
-        <span class="tools-card-icon"><UiIcon :name="row.tool.icon" :size="20" /></span>
+        <span class="tools-card-icon"
+          ><UiIcon :name="actionIcon(row.tool.id, row.action, row.tool.icon)" :size="20"
+        /></span>
         <span class="tools-card-text">
           <strong>
             {{ headingOf(row) }}

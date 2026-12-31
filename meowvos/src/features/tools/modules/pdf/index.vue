@@ -26,6 +26,7 @@ import type { UiIconName } from '@/shared/icons';
 import {
   useFileCommands,
   useToolCommands,
+  useSelectedAction,
   confirmationKey,
   type Action,
 } from '../../session/commands';
@@ -818,6 +819,7 @@ const toolbarItems = computed<ToolBarOption[]>(() =>
   }),
 );
 const activeActionId = computed(() => actionId('pdf', mode.value));
+useSelectedAction(props, () => mode.value);
 function saveCurrent() {
   save(
     mode.value === pdfActions[6]

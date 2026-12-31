@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import DiffInput from '../../components/DiffInput.vue';
 import ToolSplitView from '../../components/ToolSplitView.vue';
 import ToolActionMenu from '../../components/ToolActionMenu.vue';
-import { useToolCommands, type Action } from '../../session/commands';
+import { useToolCommands, useSelectedAction, type Action } from '../../session/commands';
 import { compareJson, compareText, type DiffRow, type StructuralDifference } from './diff';
 import { useCopy } from '../../shared/useCopy';
 
@@ -16,6 +16,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ dirty: [boolean] }>();
 const d = props.draft;
+useSelectedAction(props, () => d.mode || 'text');
 
 const PREFS_KEY = 'meowvos.tools.diff.prefs';
 let savedPrefs: Record<string, string> = {};

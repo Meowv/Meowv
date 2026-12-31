@@ -8,6 +8,7 @@ import ToolOverflowBar, { type ToolBarOption } from '../../components/ToolOverfl
 import {
   useFileCommands,
   useToolCommands,
+  useSelectedAction,
   confirmationKey,
   type Action,
 } from '../../session/commands';
@@ -913,6 +914,7 @@ function choose(i: number) {
   mode.value = i;
   track(ops[i]);
 }
+useSelectedAction(props, () => ops[mode.value] ?? '');
 const actions = () =>
   ops.map((op, i): Action => [actionId('image', op)!, op, () => choose(i), !busy.value]);
 const track = useToolCommands(props, () => [

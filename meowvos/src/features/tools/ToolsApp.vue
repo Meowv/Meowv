@@ -17,10 +17,10 @@ import ToolPrompt from './components/ToolPrompt.vue';
 import ToolEntryCollection from './components/ToolEntryCollection.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition } from '@/shared/ui/contextMenu';
-import { windowCommandButton, type WindowCommand } from '@/shared/windows/commands';
-import { confirmationKey, activityKey } from './session/commands';
+import type { WindowCommand } from '@/shared/windows/commands';
+import { confirmationKey, activityKey, selectedActionKey } from './session/commands';
 import { overlaysLocked, showToast } from '@/shared/composables/useToast';
-import { actionId } from './session/actionIds';
+import { actionId, actionLabel } from './session/actionIds';
 import { entryKey, resolveEntry, sanitize } from './session/usage';
 
 import { UiIcon } from '@/shared/icons';
@@ -142,8 +142,13 @@ function track(id: string, action = '') {
   void usage.value.update((prev) => recordRecent(prev, id, action));
 }
 provide(activityKey, track);
+const selectedActions = ref<Record<string, string>>({});
+provide(selectedActionKey, (id, action) => {
+  const stable = actionId(id, action) ?? '';
+  if (selectedActions.value[id] === stable) return;
+  selectedActions.value = { ...selectedActions.value, [id]: stable };
+});
 const menu = shallowRef<{
-  anchor?: HTMLElement;
   x?: number;
   y?: number;
   portal?: HTMLElement;
@@ -173,36 +178,19 @@ function selectMenu(id: string) {
   menu.value = undefined;
   void item?.[1]();
 }
-function more() {
+const favoriteTarget = computed(() => {
   const tool = current.value?.tool;
-  if (!tool) return;
-  if (menu.value) {
-    menu.value = undefined;
-    return;
-  }
-  const items: [string, () => unknown][] = tool.actions.map((a) => {
-    const key = entryKey(tool.id, a);
-    return [(isFavorite(key) ? '取消收藏 · ' : '收藏 · ') + a, () => toggleFav(key)];
-  });
-  items.push([
-    '关于此工具',
-    () =>
-      ask(
-        tool.title +
-          ' · ' +
-          props.t('tools.desc.' + tool.id) +
-          '。正文仅在本机处理，不写入使用记录。' +
-          (tool.id === 'simplified-traditional-converter' ? ' 使用 OpenCC 词级转换。' : ''),
-        [],
-      ),
-  ]);
-  const anchor = windowCommandButton(root.value, 'tools.more');
-  const pos =
-    anchor instanceof HTMLElement
-      ? windowContextMenuPosition({ currentTarget: anchor, clientX: 0, clientY: 0 })
-      : undefined;
-  menu.value = { anchor, portal: pos?.portal, layer: pos?.layer, items };
-}
+  if (!tool) return undefined;
+  const reported = selectedActions.value[tool.id];
+  const actionKey =
+    reported !== undefined
+      ? reported
+      : current.value.action || (tool.actions[0] ? actionId(tool.id, tool.actions[0]) : '');
+  const actionName = actionKey ? actionLabel(tool.id, actionKey) : '';
+  return actionName
+    ? { key: entryKey(tool.id, actionKey), name: actionName }
+    : { key: tool.id, name: '' };
+});
 const isSearching = computed(() => searchActive.value && query.value.trim().length > 0);
 const results = computed(() => search(query.value));
 const matchedIds = computed(() => new Set(results.value.map((row) => row.tool.id)));
@@ -641,26 +629,22 @@ useWindowCommands(
       label: props.t('tools.' + id),
       invoke: () => go(id),
     }));
-    const tool = current.value?.tool;
-    if (showingTool.value && tool)
-      commands.push(
-        {
-          id: 'tools.star',
-          section: 'app',
-          placement: 'trailing',
-          icon: isFavorite(tool.id) ? 'star-filled' : 'star',
-          label: isFavorite(tool.id) ? '取消收藏' : '收藏工具',
-          invoke: () => toggleFav(tool.id),
-        },
-        {
-          id: 'tools.more',
-          section: 'app',
-          placement: 'trailing',
-          icon: 'more',
-          label: '更多操作',
-          invoke: more,
-        },
-      );
+    const target = favoriteTarget.value;
+    if (showingTool.value && target) {
+      const starred = isFavorite(target.key);
+      commands.push({
+        id: 'tools.star',
+        section: 'app',
+        placement: 'trailing',
+        icon: starred ? 'star-filled' : 'star',
+        label: target.name
+          ? (starred ? '取消收藏 · ' : '收藏 · ') + target.name
+          : starred
+            ? '取消收藏'
+            : '收藏工具',
+        invoke: () => toggleFav(target.key),
+      });
+    }
     return [
       ...commands,
       ...editCommands(),
@@ -673,7 +657,7 @@ useWindowCommands(
       },
     ];
   },
-  () => `${page.value}:${active.value}:${isSearching.value}`,
+  () => `${page.value}:${active.value}:${isSearching.value}:${favoriteTarget.value?.key ?? ''}`,
   () =>
     isSearching.value
       ? props.t('tools.search')
@@ -899,9 +883,7 @@ useWindowCommands(
     />
     <Teleport v-if="menu" :to="menu.portal ?? 'body'">
       <ContextMenu
-        :placement="menu.anchor ? 'left-start' : 'auto'"
-        :return-target="menu.anchor"
-        :anchor="menu.anchor"
+        placement="auto"
         :x="menu.x"
         :y="menu.y"
         :layer="menu.layer"

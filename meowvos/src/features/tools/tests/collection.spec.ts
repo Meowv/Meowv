@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref, type Ref } from 'vue';
 import ToolEntryCollection from '../components/ToolEntryCollection.vue';
 import { useToolViewMode } from '../session/usage';
+import { actionIcon } from '../session/actionIcons';
 import { catalog } from '../catalog';
 import { defaultT } from '@/i18n';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
@@ -61,6 +62,27 @@ it('keeps page-specific actions for recent and favorites in both layouts', async
   expect(favorites.findAll('.move-fav')).toHaveLength(1);
   await favorites.get('.move-fav').trigger('click');
   expect(favorites.emitted('move')?.[0]).toEqual(['image:crop', 0]);
+});
+
+it('shows distinct action icons for favorites of the same tool and falls back to tool icon', async () => {
+  const favoriteRows = [
+    { key: 'image:crop', tool, action: '图片裁剪', label: '图片裁剪', time: 0 },
+    { key: 'image:compress', tool, action: '图片压缩', label: '图片压缩', time: 0 },
+    { key: 'image', tool, action: '', label: tool.title, time: 0 },
+  ];
+  for (const layout of ['card', 'list'] as const) {
+    const wrapper = mountCollection({ kind: 'favorites', layout, rows: favoriteRows });
+    const icons = wrapper.findAll('.tools-card-icon');
+    expect(icons).toHaveLength(3);
+    const [cropHtml, compressHtml, wholeHtml] = icons.map((i) => i.html());
+    expect(cropHtml).not.toBe(compressHtml);
+    expect(cropHtml).not.toBe(wholeHtml);
+    expect(compressHtml).not.toBe(wholeHtml);
+  }
+  // 兼容直接传稳定 actionId，未知或空操作回退工具图标。
+  expect(actionIcon('image', 'crop', tool.icon)).toBe('crop');
+  expect(actionIcon('image', '未知操作', tool.icon)).toBe(tool.icon);
+  expect(actionIcon('color-picker', '', 'palette')).toBe('palette');
 });
 
 it('persists the view mode preference in the scoped storage without touching usage data', async () => {

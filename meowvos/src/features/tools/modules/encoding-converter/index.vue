@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ToolSplitView from '../../components/ToolSplitView.vue';
-import { useToolCommands } from '../../session/commands';
+import { useToolCommands, useSelectedAction } from '../../session/commands';
 import { computed, ref, watch } from 'vue';
 import { convert, type HexFormat, type UrlScope } from './convert';
 import { useTextImport } from '../../shared/useTextImport';
@@ -23,6 +23,7 @@ const d = props.draft;
 d.text ??= '';
 d.mode ??= 'Base64';
 d.dir ??= 'encode';
+useSelectedAction(props, () => (d.mode === 'Base64' ? d.dir || 'encode' : ''));
 d.urlSafe ??= '0';
 d.urlScope ??= 'component';
 d.hexFormat ??= 'spaced';

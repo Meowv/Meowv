@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
-import { useToolCommands } from '../../session/commands';
+import { useToolCommands, useSelectedAction } from '../../session/commands';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { canvas, download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ dirty: [boolean]; received: [boolean] }>();
 const d = props.draft;
 d.tab ??= 'generate';
+useSelectedAction(props, () => d.tab || 'generate');
 d.text ??= '';
 d.level ??= 'M';
 d.size ??= '512';
