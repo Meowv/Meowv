@@ -792,7 +792,6 @@ const inWindow = useWindowCommands(
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  background: var(--meowv-os-tile);
   padding: var(--space-3);
   overflow: auto;
 }
@@ -843,12 +842,6 @@ const inWindow = useWindowCommands(
   min-height: 26px;
   padding: 4px;
   min-width: 26px;
-}
-.batch {
-  border-inline-end: 1px solid var(--meowv-os-divider);
-}
-.info {
-  border-inline-start: 1px solid var(--meowv-os-divider);
 }
 .file-list button:hover {
   background: var(--meowv-os-hover);
