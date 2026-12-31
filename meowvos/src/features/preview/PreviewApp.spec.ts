@@ -510,6 +510,19 @@ it('routes YAML text to the JSON tool instead of the encoding converter', async 
   await command('file.edit-tools')!.invoke('title');
   expect(edit).toHaveBeenCalledWith(item.file, 'json');
 });
+it('hides the tools shortcut for markup files shown only as source', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({
+    readNext: async () => ({ text: '<!DOCTYPE html><html></html>', done: true }),
+  });
+  const edit = vi.fn();
+  const { deliver, command } = start(true, edit);
+  const { item } = entry('html', 'page.html', undefined, 'text/html');
+  deliver(item);
+  await flushPromises();
+  expect(command('file.edit-tools')).toBeUndefined();
+});
+
 it('keeps the active file and restores both panels after resizing', async () => {
   let resize = () => {};
   vi.stubGlobal(

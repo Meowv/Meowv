@@ -11,6 +11,7 @@ import {
   type WindowCommand,
 } from '@/shared/windows/commands';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
+import { markupSourceExtensions } from '@/domain/fileFormats';
 import { renderers } from './renderers';
 import PreviewHome from './home/PreviewHome.vue';
 import FileBadge from './shared/FileBadge.vue';
@@ -354,17 +355,19 @@ onBeforeUnmount(() => {
   frame?.removeEventListener('keydown', onKey);
 });
 
-const editable = computed((): 'pdf' | 'image' | 'json' | 'encoding-converter' | undefined =>
-  view.value?.kind === 'pdf'
-    ? 'pdf'
-    : image.value && /^image\/(jpeg|png|webp|avif|bmp|gif)$/.test(file.value?.type ?? '')
-      ? 'image'
-      : view.value?.kind === 'plain-text'
-        ? /\.(jsonc?|ya?ml)$/i.test(file.value?.name ?? '')
-          ? 'json'
-          : 'encoding-converter'
-        : undefined,
-);
+const editable = computed((): 'pdf' | 'image' | 'json' | 'encoding-converter' | undefined => {
+  if (view.value?.kind === 'pdf') return 'pdf';
+  if (image.value && /^image\/(jpeg|png|webp|avif|bmp|gif)$/.test(file.value?.type ?? ''))
+    return 'image';
+  if (view.value?.kind !== 'plain-text') return;
+  const name = file.value?.name ?? '';
+  if (/\.(?:jsonc?|ya?ml)$/i.test(name)) return 'json';
+  const dot = name.lastIndexOf('.');
+  // 仅按源码查看的标记文件没有合适的工具，不显示“在工具中打开”。
+  return dot >= 0 && markupSourceExtensions.has(name.slice(dot + 1).toLowerCase())
+    ? undefined
+    : 'encoding-converter';
+});
 const inWindow = useWindowCommands(
   (): WindowCommand[] => [
     {
