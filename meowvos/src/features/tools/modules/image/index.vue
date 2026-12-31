@@ -1086,15 +1086,14 @@ useFileCommands(
             @click="sample"
             @pointerdown="startLayerDrag"
           />
-          <FileDrop v-else :type="mode === 11 ? 'video' : 'image'"
-            ><ImportFiles
-              ref="picker"
-              :label="mode === 11 ? '选择视频' : '选择图片'"
-              :accept="mode === 11 ? 'video/*' : 'image/*,.heic,.heif,.tif,.tiff'"
-              multiple
-              :disabled="busy"
-              @files="add"
-          /></FileDrop>
+          <FileDrop
+            v-else
+            :type="mode === 11 ? 'video' : 'image'"
+            :accept="mode === 11 ? 'video/*' : 'image/*,.heic,.heif,.tif,.tiff'"
+            multiple
+            :disabled="busy"
+            @files="add"
+          />
           <img
             v-if="original && current"
             class="original"

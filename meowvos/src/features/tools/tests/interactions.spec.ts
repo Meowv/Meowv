@@ -7,6 +7,7 @@ import ColorPicker from '../modules/color-picker/index.vue';
 import QrCode from '../modules/qr-code/index.vue';
 import ImageTool from '../modules/image/index.vue';
 import ImportFiles from '../components/ImportFiles.vue';
+import FileDrop from '../components/FileDrop.vue';
 import { buildPdf } from '../modules/pdf/pages';
 import { PDFDocument } from 'pdf-lib';
 
@@ -141,7 +142,7 @@ describe('lightweight tool interaction regressions', () => {
       props: { action: '', active: true, shown: true },
     });
     const imgFile = new File(['bytes'], 'sample.jpg', { type: 'image/jpeg', lastModified: 123 });
-    await wrapper.findComponent(ImportFiles).vm.$emit('files', [imgFile]);
+    await wrapper.findComponent(FileDrop).vm.$emit('files', [imgFile]);
     await vi.waitFor(() => expect(wrapper.findAll('.thumb-card').length).toBe(1));
     await wrapper.findAll('.img-op-nav button')[1]!.trigger('click'); // 尺寸调整
     await flushPromises();

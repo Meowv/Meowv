@@ -1534,9 +1534,14 @@ onBeforeUnmount(() => {
     @drop.prevent.stop="add(Array.from($event.dataTransfer?.files ?? []))"
     @paste.stop="add(Array.from($event.clipboardData?.files ?? []))"
   >
-    <FileDrop type="pdf" :hint="hints[pdfActions.findIndex((a) => a === mode)]"
-      ><button class="primary" :disabled="busy" @click="picker?.open()">选择 PDF</button></FileDrop
-    >
+    <FileDrop
+      type="pdf"
+      :hint="hints[pdfActions.findIndex((a) => a === mode)]"
+      accept=".pdf,application/pdf"
+      multiple
+      :disabled="busy"
+      @files="add"
+    />
   </div>
 </template>
 
