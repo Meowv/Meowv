@@ -47,7 +47,7 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
     {
         return values.Where(pair => !(pair.Key switch
         {
-            "language" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() == "zh",
+            "language" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "zh" or "en",
             "timeZone" => pair.Value.ValueKind == JsonValueKind.String &&
                           pair.Value.GetString() is { Length: <= 64 } zone &&
                           (zone.Length == 0 || TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _)),
