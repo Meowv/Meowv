@@ -93,7 +93,7 @@
   min-width: 0;
   min-height: 0;
   gap: 20px;
-  padding: 20px 24px 24px;
+  padding: 4px 20px 20px;
 }
 .toolbox .tools-page-header {
   display: flex;
@@ -227,7 +227,7 @@
   min-width: 0;
   min-height: 0;
   gap: 16px;
-  padding: 16px 20px 20px;
+  padding: 0 20px 16px;
   outline: none;
   container-type: inline-size;
 }
@@ -266,10 +266,10 @@
 @container (max-width: 600px) {
   .toolbox .tools-page {
     gap: 16px;
-    padding: 16px;
+    padding: 4px 14px 14px;
   }
   .toolbox .tools-tool-view {
-    padding: 12px 14px 14px;
+    padding: 0 14px 14px;
   }
 }
 
@@ -526,6 +526,10 @@
 }
 .toolbox .tools-workspace {
   --field: color-mix(in srgb, var(--surface) 74%, var(--meowv-os-input-bg));
+  --json-token-key: var(--meowv-os-info);
+  --json-token-string: var(--meowv-os-success);
+  --json-token-number: var(--meowv-os-warning);
+  --json-token-literal: light-dark(#8f3089, #e5a8fa);
   font-size: var(--text-control-size);
 }
 :where(.toolbox .tools-workspace) :is(button, select) {
@@ -595,9 +599,9 @@
   background: var(--meowv-os-selected) !important;
   color: var(--accent) !important;
 }
-@container (max-width:780px) {
+@container (max-width: 780px) {
   .toolbox .tools-tool-view {
-    padding: 10px;
+    padding: 0 10px 10px;
   }
 }
 .tools-card-open[data-card-tool='image'] {

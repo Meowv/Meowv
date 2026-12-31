@@ -456,7 +456,8 @@ it('tracks recent tools in order and toggles favorites', async () => {
   expect(visiblePage(wrapper).text()).toContain('颜色选择器');
 
   await wrapper.get('[data-tool-id="json"]').trigger('click');
-  await vi.waitFor(() => expect(wrapper.find('textarea[placeholder*="JSON"]').exists()).toBe(true));
+  await vi.waitFor(() => expect(wrapper.find('.json-editor').exists()).toBe(true));
+  expect(wrapper.find('input[aria-label="JSON 路径表达式"]').exists()).toBe(true);
   await wrapper.get('[data-tool-id="qr-code"]').trigger('click');
   await vi.waitFor(() => expect(wrapper.findAll('select').length).toBeGreaterThan(0));
   await wrapper.get('textarea').setValue('test');
@@ -584,10 +585,10 @@ it('keeps empty workspaces neutral and only records actual tool activity', async
   expect(wrapper.find('.img-op-nav .primary').exists()).toBe(false);
   expect(wrapper.text()).not.toContain('0 / 1');
   await wrapper.get('[data-tool-id="json"]').trigger('click');
-  await vi.waitFor(() => expect(wrapper.find('.code-area').exists()).toBe(true));
-  expect(wrapper.text()).toContain('等待输入');
+  await vi.waitFor(() => expect(wrapper.find('.json-editor').exists()).toBe(true));
+  expect(wrapper.text()).not.toContain('✓ JSON 有效');
   expect(wrapper.text()).not.toContain('✓ 等待输入');
-  expect(wrapper.find('.path-input').exists()).toBe(false);
+  expect(wrapper.find('.path-drawer').exists()).toBe(false);
   await sidebarNavButton(wrapper, '最近使用').trigger('click');
   expect(visiblePage(wrapper).find('.tools-list').exists()).toBe(false);
   wrapper.unmount();

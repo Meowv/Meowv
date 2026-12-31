@@ -3,7 +3,11 @@ import { load as loadYaml, YAMLException } from 'js-yaml';
 
 const UNSAFE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
-/** 去除 JSONC 注释；未闭合块注释明确抛错。可选清理尾逗号。 */
+/**
+ * 去除 JSONC 注释；未闭合块注释明确抛错。可选清理尾逗号。
+ * 始终保留原字符串长度与换行位置（注释字符替换为空格、尾逗号替换为空格），
+ * 使解析器返回的 position 能直接映射回原文偏移。
+ */
 export function uncomment(text: string, stripTrailingCommas = true) {
   let result = '',
     quoted = false,
@@ -11,25 +15,36 @@ export function uncomment(text: string, stripTrailingCommas = true) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     if (!quoted && c === '/' && text[i + 1] === '/') {
-      while (i < text.length && text[i] !== '\n' && text[i] !== '\r') i++;
-      result += '\n';
+      while (i < text.length && text[i] !== '\n' && text[i] !== '\r') {
+        result += ' ';
+        i++;
+      }
+      i--;
     } else if (!quoted && c === '/' && text[i + 1] === '*') {
       const end = text.indexOf('*/', i + 2);
       if (end < 0) {
         const line = text.slice(0, i).split('\n').length;
-        throw new Error(`第 ${line} 行存在未闭合的块注释`);
+        throw new Error(
+          `第 ${line} 行第 ${text.slice(text.lastIndexOf('\n', i - 1) + 1, i).length + 1} 列存在未闭合的块注释`,
+        );
       }
-      const newlines = text.slice(i, end).match(/\n/g)?.length ?? 0;
+      for (let j = i; j <= end + 1; j++) {
+        const ch = text[j]!;
+        result += ch === '\n' || ch === '\r' ? ch : ' ';
+      }
       i = end + 1;
-      result += ' ' + '\n'.repeat(newlines);
     } else {
       if (stripTrailingCommas && !quoted && !/\s/.test(c)) {
-        if (comma >= 0 && (c === '}' || c === ']')) result = result.slice(0, comma);
+        if (comma >= 0 && (c === '}' || c === ']'))
+          result = result.slice(0, comma) + ' ' + result.slice(comma + 1);
         comma = c === ',' ? result.length : -1;
       }
       result += c;
       if (c === '"') quoted = !quoted;
-      else if (quoted && c === '\\') result += text[++i] ?? '';
+      else if (quoted && c === '\\') {
+        result += text[i + 1] ?? ' ';
+        i++;
+      }
     }
   }
   return result;
@@ -148,6 +163,78 @@ export function getPathValue(
   return { found: true, value: current };
 }
 
+/** 仅去除 JSONC 注释、保留换行与原排版（不清理尾逗号），供底部「去除注释」按钮使用。 */
+export function stripComments(text: string): string {
+  let result = '',
+    inString = false,
+    escaped = false,
+    lineComment = false,
+    blockComment = false,
+    blockStartLine = 1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    const next = text[i + 1];
+    if (lineComment) {
+      if (ch === '\n' || ch === '\r') {
+        lineComment = false;
+        result += ch;
+      }
+      continue;
+    }
+    if (blockComment) {
+      if (ch === '*' && next === '/') {
+        blockComment = false;
+        i++;
+      } else if (ch === '\n') {
+        result += '\n';
+      }
+      continue;
+    }
+    if (inString) {
+      result += ch;
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      result += ch;
+    } else if (ch === '/' && next === '/') {
+      lineComment = true;
+      i++;
+    } else if (ch === '/' && next === '*') {
+      blockComment = true;
+      blockStartLine = text.slice(0, i).split('\n').length;
+      i++;
+    } else {
+      result += ch;
+    }
+  }
+  if (blockComment) throw new Error(`第 ${blockStartLine} 行存在未闭合的块注释`);
+  return result;
+}
+
+/** 底部 this 路径过滤：命中返回格式化 JSON，未命中/异常返回注释形式说明（与旧版一致）。 */
+export function filterJsonText(text: string, expression: string): string {
+  const trimmed = expression.trim();
+  if (!trimmed) return '';
+  try {
+    const value = parse(uncomment(text));
+    const result = getPathValue(value, parseJsonPath(trimmed));
+    if (!result.found || result.value === undefined) return '// undefined';
+    return stringify(result.value, null, 2) ?? `// ${String(result.value)}`;
+  } catch (error) {
+    const reason =
+      text.trim() && !analyzeJson(text, false).ok
+        ? `请先修复 JSON：${analyzeJson(text, false).reason}`
+        : error instanceof Error
+          ? error.message
+          : '过滤表达式无效';
+    return `// ${reason}`;
+  }
+}
+
 export function evaluatePath(text: string, path: string) {
   const value = parse(uncomment(text));
   const result = getPathValue(value, parseJsonPath(path));
@@ -171,15 +258,22 @@ function order(value: unknown): unknown {
   return value;
 }
 
-export function format(text: string, compact = false, path = '', sort = false) {
+export function format(
+  text: string,
+  compact = false,
+  path = '',
+  sort = false,
+  indent: number | string = 2,
+  strict = false,
+) {
   const value = path
     ? (() => {
         const result = getPathValue(parse(uncomment(text)), parseJsonPath(path));
         if (!result.found) throw new Error('路径不存在');
         return result.value;
       })()
-    : parse(uncomment(text));
-  return stringify(sort ? order(value) : value, null, compact ? 0 : 2) ?? '';
+    : parse(strict ? text : uncomment(text));
+  return stringify(sort ? order(value) : value, null, compact ? 0 : indent) ?? '';
 }
 
 /** 生成可安全嵌入字符串的压缩 JSON 转义字面量。 */
@@ -187,12 +281,56 @@ export function escapedStringify(text: string) {
   return JSON.stringify(format(text, true));
 }
 
-/** 解析字符偏移（1-based）对应的行列号。 */
+/** 解析字符偏移（0-based）对应的行列号（均从 1 开始）。 */
 export function offsetToLineCol(text: string, offset: number) {
   const clamped = Math.max(0, Math.min(text.length, offset));
   const before = text.slice(0, clamped);
   const lines = before.split('\n');
   return { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 };
+}
+
+export function jsonErrorPosition(text: string, error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  const match = message.match(/position\s+(\d+)/i);
+  if (match) {
+    const offset = Math.max(0, Math.min(text.length, Number(match[1])));
+    return { offset, ...offsetToLineCol(text, offset) };
+  }
+  const lineMatch = message.match(/第\s*(\d+)\s*行(?:第\s*(\d+)\s*列)?/);
+  if (lineMatch) {
+    const lines = text.split('\n');
+    const line = Math.min(lines.length, Math.max(1, Number(lineMatch[1])));
+    const column = lineMatch[2] ? Number(lineMatch[2]) : 1;
+    let offset = 0;
+    for (let i = 0; i < line - 1; i++) offset += lines[i]!.length + 1;
+    offset += Math.max(0, column - 1);
+    return { offset, line, column };
+  }
+  return { offset: 0, line: 1, column: 1 };
+}
+
+const JSON_REASON_PATTERNS: [RegExp, string][] = [
+  [/Object value expected after ':'/i, '冒号后缺少属性值'],
+  [/Colon ':' expected after property name/i, '属性名后缺少冒号“:”'],
+  [/Comma ',' expected after value/i, '属性或数组项之间缺少逗号“,”'],
+  [/Quoted object key expected but got '}'/i, '多余的逗号或缺少属性名（对象末尾不能有尾逗号）'],
+  [/Array item expected but got '\]'/i, '数组末尾不能有尾逗号'],
+  [/Quoted object key expected/i, '属性名必须使用双引号包裹'],
+  [/Quoted object key or end of object/i, '对象未闭合或缺少逗号（期望属性名或“}”）'],
+  [/End of string/i, '字符串未闭合（缺少右双引号）'],
+  [/Expected end of input/i, 'JSON 根值结束后存在多余内容'],
+  [/Object key expected/i, '此处应为带双引号的属性名'],
+];
+
+export function jsonErrorReason(error: unknown) {
+  const message = (error instanceof Error ? error.message : String(error))
+    .replace(/^Error:\s*/, '')
+    .replace(/\s*at position\s+\d+.*/i, '')
+    .trim();
+  for (const [pattern, reason] of JSON_REASON_PATTERNS) {
+    if (pattern.test(message)) return reason;
+  }
+  return message.replace(/第\s*\d+\s*行(?:第\s*\d+\s*列)?存在/, '').trim() || message;
 }
 
 export function describeJsonError(text: string, error: unknown) {
@@ -203,6 +341,56 @@ export function describeJsonError(text: string, error: unknown) {
     return `第 ${line} 行第 ${column} 列：${message.replace(/at position\s+\d+/i, '').trim()}`;
   }
   return message.replace(/^Error:\s*/, '');
+}
+
+export interface JsonDiagnostic {
+  ok: boolean;
+  mode: 'empty' | 'json' | 'jsonc' | 'error';
+  reason: string;
+  detail: string;
+  line: number;
+  column: number;
+  offset: number;
+}
+
+/** 解析并定位 JSON/JSONC；strict=true 时不允许注释和尾逗号。 */
+export function analyzeJson(text: string, strict = false): JsonDiagnostic {
+  if (!text.trim()) {
+    return {
+      ok: true,
+      mode: 'empty',
+      reason: '等待输入',
+      detail: '',
+      line: 1,
+      column: 1,
+      offset: 0,
+    };
+  }
+  try {
+    const source = strict ? text : uncomment(text);
+    parse(source);
+    const jsonc = !strict && source !== text;
+    return {
+      ok: true,
+      mode: jsonc ? 'jsonc' : 'json',
+      reason: jsonc ? 'JSONC 有效' : 'JSON 有效',
+      detail: jsonc ? '含注释或尾逗号' : '符合严格 JSON 语法',
+      line: 1,
+      column: 1,
+      offset: 0,
+    };
+  } catch (error) {
+    const pos = jsonErrorPosition(text, error);
+    return {
+      ok: false,
+      mode: 'error',
+      reason: jsonErrorReason(error),
+      detail: error instanceof Error ? error.message : String(error),
+      line: pos.line,
+      column: pos.column,
+      offset: pos.offset,
+    };
+  }
 }
 
 /** XML 转 JSON：属性转 @name，混合文本转 #text，重名子节点聚合为数组。 */

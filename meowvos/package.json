@@ -35,6 +35,7 @@
     "lunar-javascript": "1.7.7",
     "markdown-it": "^14.3.3",
     "mermaid": "11.16.1",
+    "monaco-editor": "^0.56.0",
     "opencc-js": "1.0.5",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.2.108",
