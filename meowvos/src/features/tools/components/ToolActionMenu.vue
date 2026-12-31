@@ -2,9 +2,15 @@
 import { ref, shallowRef } from 'vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
-import { UiIcon } from '@/shared/icons';
+import { UiIcon, type UiIconName } from '@/shared/icons';
 import type { Action } from '../session/commands';
-const props = defineProps<{ label: string; items: Action[]; compact?: boolean }>();
+const props = defineProps<{
+  label: string;
+  items: Action[];
+  compact?: boolean;
+  icons?: Record<string, UiIconName>;
+  activeId?: string;
+}>();
 const anchor = ref<HTMLButtonElement>(),
   position = shallowRef<WindowContextMenuPosition>();
 function toggle() {
@@ -39,7 +45,15 @@ function select(id: string) {
       :return-target="anchor"
       placement="left-start"
       :layer="position.layer"
-      :entries="items.map(([id, label, , enabled]) => ({ id, label, disabled: enabled === false }))"
+      :entries="
+        items.map(([id, label, , enabled]) => ({
+          id,
+          label,
+          disabled: enabled === false,
+          icon: icons?.[id],
+          ...(activeId !== undefined ? { checked: id === activeId } : {}),
+        }))
+      "
       @select="select"
       @close="position = undefined"
     />

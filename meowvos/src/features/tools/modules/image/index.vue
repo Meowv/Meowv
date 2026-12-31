@@ -3,8 +3,8 @@ import { actionLabel, actionId } from '../../session/actionIds';
 import { computed, inject, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { imageActions as ops } from './actions';
 import { OPEN_PREVIEW } from '@/contracts/files';
-import { UiIcon } from '@/shared/icons';
-import ToolActionMenu from '../../components/ToolActionMenu.vue';
+import { UiIcon, type UiIconName } from '@/shared/icons';
+import ToolOverflowBar, { type ToolBarOption } from '../../components/ToolOverflowBar.vue';
 import {
   useFileCommands,
   useToolCommands,
@@ -876,6 +876,39 @@ const groups = [
   ['合成', [5, 10, 11]],
   ['分析', [6]],
 ] as const;
+const groupLabels = new Map<number, string>();
+groups.forEach(([label, ids]) => ids.forEach((i) => groupLabels.set(i, label)));
+// 原先固定的 4 个主按钮保持在前，其余选项按序接上；宽度不足时从尾部收入“更多”。
+const toolbarOrder = [0, 1, 7, 8, 2, 3, 4, 5, 6, 9, 10, 11];
+const modeIcons: UiIconName[] = [
+  'crop',
+  'resize',
+  'rounded-square',
+  'fit-window',
+  'droplet',
+  'files',
+  'palette',
+  'compress',
+  'convert',
+  'pdf',
+  'gif',
+  'film',
+];
+const toolbarItems = computed<ToolBarOption[]>(() =>
+  toolbarOrder.map((i) => {
+    const id = actionId('image', ops[i]!)!;
+    return {
+      id,
+      label: shortLabels[i]!,
+      menuLabel: groupLabels.get(i) + ' · ' + shortLabels[i],
+      icon: modeIcons[i]!,
+      action: [id, ops[i]!, () => choose(i), !busy.value],
+      pressed: mode.value === i,
+      title: ops[i],
+    };
+  }),
+);
+const activeActionId = computed(() => actionId('image', ops[mode.value]!));
 function choose(i: number) {
   mode.value = i;
   track(ops[i]);
@@ -906,32 +939,8 @@ useFileCommands(
 
 <template>
   <nav class="img-op-nav bar tool-toolbar" aria-label="图片操作">
-    <button
-      v-for="i in [0, 1, 7, 8]"
-      :key="i"
-      :aria-pressed="mode === i"
-      :disabled="busy"
-      @click="choose(i)"
-    >
-      <UiIcon
-        :name="i === 0 ? 'crop' : i === 1 ? 'resize' : i === 7 ? 'compress' : 'convert'"
-        :size="18"
-      />{{ shortLabels[i] }}
-    </button>
-    <ToolActionMenu
-      :label="[0, 1, 7, 8].includes(mode) ? '更多' : shortLabels[mode]!"
-      :items="
-        groups.flatMap(([label, ids]) =>
-          ids.map((i): Action => [
-            actionId('image', ops[i]!)!,
-            label + ' · ' + shortLabels[i],
-            () => choose(i),
-            !busy,
-          ]),
-        )
-      "
-    />
-    <span style="flex: 1" />
+    <ToolOverflowBar :items="toolbarItems" :active-id="activeActionId" />
+    <span style="flex: 1" data-toolbar-spacer />
     <ImportFiles
       v-if="ready"
       ref="picker"

@@ -21,7 +21,8 @@ import { download, encode, saveFiles } from '../../shared/files';
 import FileDrop from '../../components/FileDrop.vue';
 import ImportFiles from '../../components/ImportFiles.vue';
 import { inject } from 'vue';
-import ToolActionMenu from '../../components/ToolActionMenu.vue';
+import ToolOverflowBar, { type ToolBarOption } from '../../components/ToolOverflowBar.vue';
+import type { UiIconName } from '@/shared/icons';
 import {
   useFileCommands,
   useToolCommands,
@@ -746,7 +747,20 @@ function restoreOriginalOrder() {
 }
 
 const warning = '重组页面可能丢失旧式签名、表单和书签。仅导出副本，继续吗？';
-const modes = [1, 0, 6, 4, 5, 8];
+// 原先固定的主按钮保持在前，其余操作按序接上；宽度不足时从尾部收入“更多”。
+const toolbarOrder = [1, 0, 6, 4, 5, 8, 2, 3, 7, 9];
+const modeIcons: UiIconName[] = [
+  'files',
+  'pages',
+  'file-minus',
+  'rotate-right',
+  'droplet',
+  'list-numbered',
+  'cut',
+  'file-export',
+  'image',
+  'info',
+];
 const labels = [
   '合并',
   '页面管理',
@@ -788,6 +802,22 @@ const track = useToolCommands(props, () => [
   ...commands(),
   ['add', '添加 PDF', () => picker.value?.open(), !busy.value, 'file'],
 ]);
+const toolbarItems = computed<ToolBarOption[]>(() =>
+  toolbarOrder.map((i) => {
+    const label = pdfActions[i]!;
+    const id = actionId('pdf', label)!;
+    return {
+      id,
+      label: labels[i]!,
+      menuLabel: label,
+      icon: modeIcons[i]!,
+      action: [id, label, () => selectMode(i), !busy.value],
+      pressed: mode.value === label,
+      title: label,
+    };
+  }),
+);
+const activeActionId = computed(() => actionId('pdf', mode.value));
 function saveCurrent() {
   save(
     mode.value === pdfActions[6]
@@ -817,19 +847,8 @@ onBeforeUnmount(() => {
 
 <template>
   <nav class="bar tool-toolbar" aria-label="操作">
-    <button
-      v-for="i in modes"
-      :key="i"
-      :disabled="busy"
-      :aria-pressed="
-        mode === pdfActions[i] || (i === 1 && [2, 3, 7].some((k) => mode === pdfActions[k]))
-      "
-      @click="selectMode(i)"
-    >
-      {{ labels[i] }}
-    </button>
-    <ToolActionMenu label="更多" :items="[2, 3, 7, 9].map((i) => commands()[i]!)" />
-    <span style="flex: 1" />
+    <ToolOverflowBar :items="toolbarItems" :active-id="activeActionId" />
+    <span style="flex: 1" data-toolbar-spacer />
     <button
       v-if="pages.length"
       class="inspector-toggle"
