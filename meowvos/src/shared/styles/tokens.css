@@ -132,9 +132,9 @@
   --liquid-dock: var(--surface);
 
   /* 通知独立于窗口玻璃，并随 MeowvOS 的深浅外观切换。 */
-  --notification-width: 340px;
-  --notification-min-height: 64px;
-  --notification-radius: var(--radius-dialog);
+  --notification-width: 360px;
+  --notification-min-height: 40px;
+  --notification-radius: var(--radius-menu);
   --notification-gap: 12px;
   --notification-inset: 16px;
   --notification-bg: light-dark(rgb(245 247 250 / 88%), rgb(27 29 34 / 88%));

@@ -171,8 +171,8 @@ onBeforeUnmount(() => {
   max-width: 100%;
   min-height: var(--notification-min-height);
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   font-size: var(--text-body-size);
   font-weight: 500;
   line-height: 1.5;
@@ -185,7 +185,8 @@ onBeforeUnmount(() => {
   max-block-size: max(1lh, 10dvh);
   overflow: hidden auto;
   overscroll-behavior: contain;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
 .toast__action,
