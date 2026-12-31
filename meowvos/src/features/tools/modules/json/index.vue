@@ -743,7 +743,7 @@ onBeforeUnmount(() => {
   padding: 0 10px;
   border-right: 1px solid var(--meowv-os-divider);
   align-items: center;
-  background: var(--field);
+  background: transparent;
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
