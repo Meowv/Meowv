@@ -14,6 +14,7 @@ import {
 } from 'vue';
 import type { Delivery } from './index';
 import ToolPrompt from './components/ToolPrompt.vue';
+import ToolEntryCollection from './components/ToolEntryCollection.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition } from '@/shared/ui/contextMenu';
 import { windowCommandButton, type WindowCommand } from '@/shared/windows/commands';
@@ -30,7 +31,7 @@ import { windowSidebarState, useCollapsibleSidebar } from '@/shared/ui/desktop-w
 import { useWindowCommands } from '@/shared/windows/commands';
 import type { Translate } from '@/i18n';
 import { catalog, search, type Tool } from './catalog';
-import { recordRecent, toggleFavorite, useToolUsage } from './session/usage';
+import { recordRecent, toggleFavorite, useToolUsage, useToolViewMode } from './session/usage';
 import './styles/tools.css';
 
 const props = defineProps<{
@@ -89,8 +90,7 @@ const recentTools = computed(() =>
 const favoriteTools = computed(() =>
   usage.value.data.value.favorites.map((k) => ({ ...resolveEntry(k)!, time: 0 })),
 );
-const quick = computed(() => recentTools.value.filter((r) => r.action).slice(0, 6));
-const dragged = ref('');
+const viewMode = useToolViewMode();
 function move(key: string, to: number) {
   void usage.value.update((prev) => {
     const favorites = [...prev.favorites],
@@ -150,7 +150,7 @@ const menu = shallowRef<{
   layer?: number;
   items: [string, () => unknown][];
 }>();
-function recentMenu(e: MouseEvent, row: (typeof recentTools.value)[number]) {
+function recentMenu(e: MouseEvent, row: { key: string; tool: Tool; action: string }) {
   const pos = windowContextMenuPosition(e);
   menu.value = {
     x: e.clientX,
@@ -214,6 +214,40 @@ const sessions = computed(() =>
 );
 const current = computed(() => sessions.value.find((item) => item.tool.id === active.value));
 const showingTool = computed(() => !isSearching.value && page.value === 'tool');
+const searchRows = computed(() =>
+  results.value.map((r) => ({
+    key: entryKey(r.tool.id, r.action),
+    tool: r.tool,
+    action: r.action,
+    label: r.label,
+    time: 0,
+  })),
+);
+const menuRows = computed(() => {
+  if (page.value === 'recent')
+    return recentTools.value.map((r) => ({
+      key: r.key,
+      tool: r.tool,
+      action: r.action,
+      label: r.action || r.tool.title,
+      time: r.time,
+    }));
+  if (page.value === 'favorites')
+    return favoriteTools.value.map((r) => ({
+      key: r.key,
+      tool: r.tool,
+      action: r.action,
+      label: r.action || r.tool.title,
+      time: 0,
+    }));
+  return catalog.map((tool) => ({
+    key: tool.id,
+    tool,
+    action: '',
+    label: tool.title,
+    time: 0,
+  }));
+});
 
 const pageHeading = computed(() =>
   page.value === 'recent'
@@ -752,181 +786,42 @@ useWindowCommands(
             v-reveal-scrollbar
             class="tools-page desktop-app-scroll tools-search-results"
           >
-            <header class="tools-page-header">
-              <h1 class="desktop-content-title">{{ t('tools.search') }}</h1>
-              <span class="desktop-caption tabular-nums">{{ results.length }}</span>
-            </header>
-            <div v-if="results.length" class="tools-grid">
-              <div v-for="row in results" :key="row.tool.id + ':' + row.action" class="tools-card">
-                <button
-                  type="button"
-                  class="tools-card-open"
-                  :data-card-tool="row.tool.id"
-                  @click="open(row.tool, row.action)"
-                >
-                  <span class="tools-card-icon"><UiIcon :name="row.tool.icon" :size="20" /></span>
-                  <span class="tools-card-text">
-                    <strong>{{ row.action || row.label }}</strong>
-                    <small>{{
-                      row.action ? row.tool.title : t('tools.desc.' + row.tool.id)
-                    }}</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  class="tools-fav-btn"
-                  :aria-pressed="isFavorite(entryKey(row.tool.id, row.action))"
-                  :aria-label="
-                    (isFavorite(entryKey(row.tool.id, row.action))
-                      ? t('tools.removeFavorite')
-                      : t('tools.addFavorite')) +
-                    '：' +
-                    row.tool.title
-                  "
-                  :title="
-                    isFavorite(entryKey(row.tool.id, row.action))
-                      ? t('tools.removeFavorite')
-                      : t('tools.addFavorite')
-                  "
-                  @click="toggleFav(entryKey(row.tool.id, row.action))"
-                >
-                  <UiIcon
-                    :name="isFavorite(entryKey(row.tool.id, row.action)) ? 'star-filled' : 'star'"
-                    :size="15"
-                  />
-                </button>
-              </div>
-            </div>
-            <div v-else class="tools-empty">
-              <UiIcon name="search" :size="26" />
-              <p>{{ t('tools.emptySearch') }}</p>
-              <button type="button" @click="query = ''">{{ t('common.clearSearch') }}</button>
-            </div>
+            <ToolEntryCollection
+              kind="search"
+              :rows="searchRows"
+              :layout="viewMode"
+              :favorites="favorites"
+              :heading="t('tools.search')"
+              :t="t"
+              @update:layout="viewMode = $event"
+              @open="(tool, action) => open(tool, action)"
+              @toggle-fav="toggleFav"
+              @clear-query="query = ''"
+            />
           </div>
 
-          <!-- 首页 / 最近使用 / 我的收藏 -->
+          <!-- 全部工具 / 最近使用 / 我的收藏 -->
           <div
             v-show="!isSearching && page !== 'tool'"
             v-reveal-scrollbar
             class="tools-page desktop-app-scroll"
           >
-            <h1 class="sr-only">{{ pageHeading }}</h1>
-
-            <template v-if="page === 'home'">
-              <div v-if="quick.length" class="tools-shortcuts">
-                <button v-for="r in quick" :key="r.key" @click="open(r.tool, r.action)">
-                  {{ r.action }}
-                </button>
-              </div>
-              <div class="tools-grid">
-                <div v-for="tool in catalog" :key="tool.id" class="tools-card">
-                  <button
-                    type="button"
-                    class="tools-card-open"
-                    :data-card-tool="tool.id"
-                    @click="open(tool)"
-                  >
-                    <span class="tools-card-icon"><UiIcon :name="tool.icon" :size="20" /></span>
-                    <span class="tools-card-text">
-                      <strong>
-                        {{ tool.title }}
-                        <span v-if="dirty.has(tool.id)" class="tools-continue">{{
-                          t('tools.continue')
-                        }}</span>
-                      </strong>
-                      <small>{{ t('tools.desc.' + tool.id) }}</small>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    class="tools-fav-btn"
-                    :aria-pressed="isFavorite(tool.id)"
-                    :aria-label="
-                      (isFavorite(tool.id) ? t('tools.removeFavorite') : t('tools.addFavorite')) +
-                      '：' +
-                      tool.title
-                    "
-                    :title="
-                      isFavorite(tool.id) ? t('tools.removeFavorite') : t('tools.addFavorite')
-                    "
-                    @click="toggleFav(tool.id)"
-                  >
-                    <UiIcon :name="isFavorite(tool.id) ? 'star-filled' : 'star'" :size="15" />
-                  </button>
-                </div>
-              </div>
-            </template>
-
-            <template v-else>
-              <div
-                v-if="page === 'recent' ? recentTools.length : favoriteTools.length"
-                class="tools-list"
-              >
-                <div
-                  v-for="(row, i) in page === 'recent' ? recentTools : favoriteTools"
-                  :key="row.key"
-                  class="tools-card"
-                  :draggable="page === 'favorites'"
-                  @dragstart="dragged = row.key"
-                  @dragend="dragged = ''"
-                  @dragover.prevent
-                  @drop.prevent="move(dragged, i)"
-                  @contextmenu.prevent="page === 'recent' && recentMenu($event, row)"
-                >
-                  <button
-                    class="tools-card-open"
-                    :data-card-tool="row.tool.id"
-                    @click="open(row.tool, row.action)"
-                  >
-                    <span class="tools-card-icon"><UiIcon :name="row.tool.icon" :size="20" /></span>
-                    <span class="tools-card-text"
-                      ><strong>{{ row.tool.title }}</strong
-                      ><small>{{ row.action || t('tools.desc.' + row.tool.id) }}</small></span
-                    >
-                    <time v-if="row.time">{{
-                      new Date(row.time).toLocaleString('zh-CN', {
-                        month: 'numeric',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    }}</time>
-                  </button>
-                  <button
-                    v-if="page === 'favorites' && i"
-                    class="move-fav"
-                    :aria-label="'上移 ' + row.tool.title + row.action"
-                    @click="move(row.key, i - 1)"
-                  >
-                    <UiIcon name="arrow-up" :size="16" />
-                  </button>
-                  <button
-                    class="tools-fav-btn"
-                    :aria-label="
-                      (isFavorite(row.key) ? '取消收藏' : '收藏') + row.tool.title + row.action
-                    "
-                    :aria-pressed="isFavorite(row.key)"
-                    @click="toggleFav(row.key)"
-                  >
-                    <UiIcon :name="isFavorite(row.key) ? 'star-filled' : 'star'" :size="16" />
-                  </button>
-                  <button
-                    v-if="page === 'recent'"
-                    class="tools-fav-btn"
-                    :aria-label="'移除记录 ' + row.tool.title + row.action"
-                    @click="removeRecent(row.key)"
-                  >
-                    <UiIcon name="close" :size="16" />
-                  </button>
-                </div>
-                <button v-if="page === 'recent'" @click="removeRecent()">清空最近使用</button>
-              </div>
-              <div v-else class="tools-empty">
-                <UiIcon :name="page === 'recent' ? 'clock' : 'star'" :size="26" />
-                <p>{{ t(page === 'recent' ? 'tools.emptyRecent' : 'tools.emptyFavorites') }}</p>
-                <button type="button" @click="go('home')">{{ t('tools.browseAll') }}</button>
-              </div>
-            </template>
+            <ToolEntryCollection
+              :kind="page === 'recent' ? 'recent' : page === 'favorites' ? 'favorites' : 'home'"
+              :rows="menuRows"
+              :layout="viewMode"
+              :favorites="favorites"
+              :dirty="dirty"
+              :heading="pageHeading"
+              :t="t"
+              @update:layout="viewMode = $event"
+              @open="(tool, action) => open(tool, action)"
+              @toggle-fav="toggleFav"
+              @remove-recent="removeRecent"
+              @move="move"
+              @row-context-menu="(row, event) => recentMenu(event, row)"
+              @browse-all="go('home')"
+            />
           </div>
 
           <!-- 工具工作区：保持挂载以保留草稿与撤销栈 -->

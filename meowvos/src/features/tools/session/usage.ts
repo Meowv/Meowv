@@ -1,4 +1,4 @@
-import { computed, inject, shallowRef } from 'vue';
+import { computed, inject, ref, shallowRef, watch, type Ref } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { actionId, actionLabel } from './actionIds';
@@ -79,6 +79,55 @@ function createUsage(storage?: ScopedStorage) {
 }
 
 const scopes = new WeakMap<ScopedStorage, ReturnType<typeof createUsage>>();
+
+const VIEW_MODE_KEY = 'tools-view-mode';
+export type ToolViewMode = 'card' | 'list';
+
+/** 卡片/列表展示偏好按账号作用域持久化，独立于收藏与最近使用数据。 */
+export function useToolViewMode(): Ref<ToolViewMode> {
+  const boot = inject(BOOT_RESULT_KEY, undefined);
+  const storage = computed(() => boot?.scopeStorage.value ?? null);
+  const mode = ref<ToolViewMode>('card');
+  let ready = false;
+  let edits = 0;
+  let writes = Promise.resolve();
+
+  function persist(target: ScopedStorage, value: ToolViewMode): void {
+    writes = writes.then(() => target.setJson(VIEW_MODE_KEY, value)).catch(() => {});
+  }
+
+  watch(
+    storage,
+    async (target, _, onCleanup) => {
+      let current = true;
+      onCleanup(() => {
+        current = false;
+      });
+      ready = false;
+      const startEdits = edits;
+      mode.value = 'card';
+      const saved = target ? await target.getJson<unknown>(VIEW_MODE_KEY).catch(() => null) : null;
+      if (!current) return;
+      // 加载期间用户已手动切换时，以用户选择为准并补写。
+      if (edits === startEdits && (saved === 'card' || saved === 'list')) {
+        mode.value = saved;
+        ready = true;
+      } else {
+        ready = true;
+        if (target) persist(target, mode.value);
+      }
+    },
+    { immediate: true },
+  );
+
+  watch(mode, (next) => {
+    edits++;
+    if (!ready || !storage.value) return;
+    persist(storage.value, next);
+  });
+
+  return mode;
+}
 
 /** 最近使用与收藏跟随当前账号存储分区，不写 Cookie 或远程数据库。 */
 export function useToolUsage() {

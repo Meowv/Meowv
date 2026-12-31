@@ -540,33 +540,60 @@
 }
 .tools-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .tools-list .tools-card {
   align-items: center;
 }
 .tools-list .tools-card-open {
+  gap: 10px;
   padding: 8px 12px;
 }
-.tools-list time {
+.tools-list .tools-card-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.tools-time {
+  flex: none;
+  margin-inline-end: 4px;
+  white-space: nowrap;
   font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
-.tools-shortcuts {
+.tools-grid .tools-time {
+  display: none;
+}
+.move-fav {
+  flex: none;
+  align-self: center;
+  padding: 6px 8px !important;
+  margin-inline-end: -4px;
+  color: var(--text-muted) !important;
+}
+.tools-view-switch {
+  flex-wrap: nowrap;
+  margin-inline-start: auto;
+}
+.toolbox .tools-view-switch button {
+  display: inline-grid;
+  place-items: center;
+  padding: 5px 8px !important;
+}
+.tools-clear-bar {
   display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
 }
-.tools-shortcuts button,
-.tools-list > button,
-.tools-list .move-fav {
-  padding: 6px 9px;
-  background: var(--field);
-  border-radius: var(--radius-control-compact);
+.tools-clear-recent {
+  padding: 6px 12px !important;
+  border-radius: var(--radius-control-compact) !important;
+  background: var(--meowv-os-tile) !important;
+  color: var(--text-secondary) !important;
+  font-size: var(--text-caption-size);
 }
-.tools-shortcuts button:hover,
-.tools-list button:hover {
-  color: var(--accent);
+.tools-clear-recent:hover {
+  background: var(--meowv-os-selected) !important;
+  color: var(--accent) !important;
 }
 @container (max-width:780px) {
   .toolbox .tools-tool-view {
