@@ -89,7 +89,7 @@ function select(files?: FileList | null) {
   padding: 24px 32px max(8%, 40px);
   border: 1px dashed color-mix(in srgb, var(--text-secondary) 45%, transparent);
   border-radius: var(--radius-card);
-  background: var(--field);
+  background: transparent;
 }
 .drop-copy {
   display: flex;

@@ -271,6 +271,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  background: transparent;
 }
 :where(.toolbox .tools-workspace) :is(button, input, select, textarea) {
   max-width: 100%;
@@ -318,7 +319,7 @@
 :where(.toolbox .tools-workspace) textarea,
 :where(.toolbox .tools-workspace) pre {
   user-select: text;
-  background: var(--surface);
+  background: var(--field);
   resize: vertical;
   padding: 12px;
   white-space: pre-wrap;
@@ -364,7 +365,7 @@
   }
 }
 
-/* 设置风圆角分组卡、分段控件与底部状态栏 */
+/* 设置风圆角分组卡、分段控件与底部状态栏；分组卡只保留描边，工作区统一透出窗口原背景 */
 .toolbox .tool-card {
   display: flex;
   flex-direction: column;
@@ -373,7 +374,7 @@
   padding: 12px 14px;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
-  background: var(--meowv-os-tile);
+  background: transparent;
 }
 .toolbox .tool-card > .bar,
 .toolbox .tool-card fieldset.bar {
@@ -481,7 +482,7 @@
   flex: 1;
   min-height: 120px;
   border: 0;
-  background: var(--surface);
+  background: transparent;
   resize: none;
 }
 
@@ -527,10 +528,6 @@
   white-space: nowrap;
 }
 
-.toolbox .tool-card {
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--surface) 76%, var(--meowv-os-tile));
-}
 .tools-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

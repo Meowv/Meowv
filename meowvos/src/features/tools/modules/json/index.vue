@@ -649,7 +649,7 @@ onBeforeUnmount(() => {
     clamp(280px, var(--json-editor-left-width), calc(100% - 329px)) 9px
     minmax(320px, 1fr);
   align-items: stretch;
-  background: var(--surface);
+  background: transparent;
 }
 .json-editor-workspace__layout--visualizing > .json-editor {
   min-height: 0;
@@ -667,7 +667,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
-  background: var(--surface);
+  background: transparent;
   flex-direction: column;
 }
 
@@ -691,7 +691,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--meowv-os-divider);
-  background: color-mix(in srgb, var(--surface) 94%, var(--field));
+  background: transparent;
 }
 
 .json-editor-workspace__separator {
@@ -728,7 +728,7 @@ onBeforeUnmount(() => {
   flex: none;
   min-height: 44px;
   border-top: 1px solid var(--meowv-os-divider);
-  background: color-mix(in srgb, var(--surface) 92%, var(--field));
+  background: transparent;
   align-items: stretch;
   justify-content: space-between;
 }

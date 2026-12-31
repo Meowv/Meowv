@@ -291,7 +291,7 @@ textarea,
   min-height: 120px;
   padding: 12px;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--field);
   overflow: auto;
   user-select: text;
   white-space: pre-wrap;

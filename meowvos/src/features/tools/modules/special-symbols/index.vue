@@ -310,7 +310,7 @@ onBeforeUnmount(() => {
   padding: 4px 2px;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--field) 55%, transparent);
+  background: transparent;
 }
 .symbol-grid {
   display: grid;

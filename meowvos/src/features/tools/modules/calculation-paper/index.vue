@@ -223,9 +223,10 @@ onBeforeUnmount(() => {
 .calc-card .calc-input {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--meowv-os-divider);
-  background: var(--surface);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   font-size: var(--text-control-size);
   line-height: 1.7;
   resize: none;
@@ -235,8 +236,7 @@ onBeforeUnmount(() => {
 }
 .calc-card .calc-input:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: none;
 }
 .calc-summary {
   display: flex;

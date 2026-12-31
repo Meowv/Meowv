@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
   min-height: 180px;
   flex: 1;
   overflow: hidden;
-  background: var(--surface);
+  background: transparent;
 }
 .monaco-host :deep(.monaco-editor),
 .monaco-host :deep(.overflow-guard) {

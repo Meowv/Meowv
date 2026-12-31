@@ -1862,7 +1862,7 @@ useFileCommands(
   padding: 10px;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
-  background: var(--meowv-os-tile);
+  background: transparent;
 }
 .strip {
   display: flex;

@@ -848,7 +848,7 @@ watch(
   overflow: hidden;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
-  background: var(--surface);
+  background: transparent;
   flex-direction: column;
   container-type: inline-size;
 }
@@ -863,7 +863,7 @@ watch(
   align-items: center;
   flex: none;
   gap: 5px;
-  background: color-mix(in srgb, var(--surface) 94%, var(--meowv-os-tile));
+  background: transparent;
   flex-wrap: wrap;
 }
 
@@ -1008,7 +1008,7 @@ watch(
   display: grid;
   padding: 6px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--meowv-os-danger) 30%, var(--meowv-os-divider));
-  background: color-mix(in srgb, var(--meowv-os-danger) 8%, var(--surface));
+  background: color-mix(in srgb, var(--meowv-os-danger) 8%, transparent);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: none;
   gap: 12px;
@@ -1041,7 +1041,7 @@ watch(
   border-bottom: 1px solid var(--meowv-os-divider);
   grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: none;
-  background: color-mix(in srgb, var(--surface) 96%, var(--meowv-os-tile));
+  background: transparent;
 }
 .text-diff__labels > div {
   display: flex;
@@ -1080,7 +1080,7 @@ watch(
   display: flex;
   width: clamp(260px, 30%, 340px);
   border-left: 1px solid var(--meowv-os-divider);
-  background: color-mix(in srgb, var(--surface) 97%, var(--meowv-os-tile));
+  background: transparent;
   flex: none;
   min-width: 0;
   min-height: 0;
