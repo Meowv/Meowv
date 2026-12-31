@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { onScopeDispose, watch } from 'vue';
 import {
   confirmToast,
@@ -25,7 +26,7 @@ export function useTextImport(
     invalidate();
     const current = generation;
     if (file.size > 4 * 1024 ** 2) {
-      showToast('文本文件超过 4 MiB 上限', { kind: 'error', key: key + ':error' });
+      showToast(defaultT('tools.textFileExceeds4Mib'), { kind: 'error', key: key + ':error' });
       return false;
     }
     try {
@@ -34,8 +35,8 @@ export function useTextImport(
       if (
         text() &&
         !(await confirmToast({
-          message: '要用文件内容替换当前草稿吗？',
-          confirmLabel: '替换草稿',
+          message: defaultT('tools.replaceTheCurrentDraftWithFile'),
+          confirmLabel: defaultT('tools.replaceDraft'),
           key,
         }))
       )
@@ -44,7 +45,10 @@ export function useTextImport(
       return true;
     } catch {
       if (current !== generation) return true;
-      showToast('读取文件失败，已保留原文。', { kind: 'error', key: key + ':error' });
+      showToast(defaultT('tools.readFailedKeptTheOriginalText'), {
+        kind: 'error',
+        key: key + ':error',
+      });
       return false;
     }
   };

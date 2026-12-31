@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { Page } from './pages';
@@ -65,7 +66,8 @@ watch(
       );
       if (id === version) root.value?.replaceChildren(c);
     } catch {
-      if (id === version && root.value) root.value.textContent = '预览失败';
+      if (id === version && root.value)
+        root.value.textContent = defaultT('tools.pdf.previewFailed');
     }
   },
   { immediate: true },

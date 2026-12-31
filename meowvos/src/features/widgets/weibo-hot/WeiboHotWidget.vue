@@ -129,6 +129,13 @@ function onRefreshClick(): void {
   refreshFromControl();
 }
 
+const tagKeys: Record<string, string> = {
+  热: 'hot',
+  沸: 'trending',
+  新: 'new',
+  爆: 'viral',
+  暖: 'heartwarming',
+};
 const TAG_COLORS: Record<string, string> = {
   热: 'var(--meowv-os-warning)',
   沸: 'var(--meowv-os-danger)',
@@ -297,7 +304,7 @@ const {
                 backgroundColor: 'var(--meowv-os-control)',
               }"
             >
-              {{ item.tag }}
+              {{ tagKeys[item.tag] ? t('widget.weiboHot.tag.' + tagKeys[item.tag]) : item.tag }}
             </span>
             <span
               v-if="item.heat !== undefined && item.heat > 0"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { computed, ref } from 'vue';
 import type { DiffRow } from '../modules/text-json-diff/diff';
 const model = defineModel<string>({ required: true });
@@ -37,8 +38,16 @@ defineExpose({ reveal });
     <textarea
       ref="box"
       v-model="model"
-      :placeholder="side === 'left' ? '原始内容' : '修改内容'"
-      :aria-label="side === 'left' ? '左侧对比内容' : '右侧对比内容'"
+      :placeholder="
+        side === 'left'
+          ? defaultT('tools.text-json-diff.originalLabel')
+          : defaultT('tools.modifiedContent')
+      "
+      :aria-label="
+        side === 'left'
+          ? defaultT('tools.leftComparisonText')
+          : defaultT('tools.rightComparisonText')
+      "
       wrap="off"
       spellcheck="false"
       @scroll="sync"

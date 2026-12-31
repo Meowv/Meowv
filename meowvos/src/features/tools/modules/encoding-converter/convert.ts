@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 export type UrlScope = 'component' | 'full';
 export type HexFormat = 'spaced' | 'compact' | 'prefixed' | 'escaped';
 export interface ConvertOptions {
@@ -18,7 +19,7 @@ function toUtf8(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    throw new Error('解码结果不是有效的 UTF-8 文本（可能是二进制数据）');
+    throw new Error(defaultT('tools.encoding-converter.decodedDataIsnTValidUtf'));
   }
 }
 
@@ -33,10 +34,12 @@ function decodeBase64(value: string, urlSafe: boolean): string {
     normalized = normalized.replace(/-/g, '+').replace(/_/g, '/');
   }
   if (!normalized) return '';
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) throw new Error('Base64 含有非法字符');
-  if (normalized.replace(/=+$/, '').length % 4 === 1) throw new Error('Base64 长度或填充无效');
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))
+    throw new Error(defaultT('tools.encoding-converter.invalidBase64Characters'));
+  if (normalized.replace(/=+$/, '').length % 4 === 1)
+    throw new Error(defaultT('tools.encoding-converter.invalidBase64LengthOrPadding'));
   if (normalized.includes('=') && normalized.length % 4 !== 0) {
-    throw new Error('Base64 填充 “=” 数量不正确');
+    throw new Error(defaultT('tools.encoding-converter.incorrectNumberOfBase64PaddingCharacters'));
   }
   if (!normalized.includes('=')) normalized += '='.repeat((4 - (normalized.length % 4)) % 4);
   try {
@@ -44,7 +47,7 @@ function decodeBase64(value: string, urlSafe: boolean): string {
     return toUtf8(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
   } catch (error) {
     if (error instanceof Error && error.message.includes('UTF-8')) throw error;
-    throw new Error('Base64 内容无效，请检查字符与填充');
+    throw new Error(defaultT('tools.encoding-converter.invalidBase64CheckCharactersAndPadding'));
   }
 }
 
@@ -55,11 +58,17 @@ function encodeUnicode(value: string): string {
     if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
       const low = value.charCodeAt(i + 1);
       if (!(low >= 0xdc00 && low <= 0xdfff))
-        throw new Error(`第 ${i + 1} 个字符存在未配对的高代理项`);
+        throw new Error(
+          defaultT('tools.encoding-converter.unpairedHighSurrogateAtCharacter', {
+            position: i + 1,
+          }),
+        );
     } else if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
       const high = value.charCodeAt(i - 1);
       if (!(high >= 0xd800 && high <= 0xdbff))
-        throw new Error(`第 ${i + 1} 个字符存在未配对的低代理项`);
+        throw new Error(
+          defaultT('tools.encoding-converter.unpairedLowSurrogateAtCharacter', { position: i + 1 }),
+        );
     }
     result += `\\u${codeUnit.toString(16).toUpperCase().padStart(4, '0')}`;
   }
@@ -80,27 +89,32 @@ export function decodeUnicode(value: string): string {
     const long = remaining.match(/^\\U([\da-fA-F]{8})/);
     const unit = remaining.match(/^\\u([\da-fA-F]{4})/);
     const failAt = (msg: string): never => {
-      throw new Error(`第 ${offset + 1} 个字符附近${msg}`);
+      throw new Error(
+        defaultT('tools.encoding-converter.nearCharacter', { position: offset + 1, msg }),
+      );
     };
     if (brace || long) {
       const match = (brace ?? long)!;
       const cp = parseInt(match[1]!, 16);
-      if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) failAt('的 Unicode 码点超出有效范围');
+      if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
+        failAt(defaultT('tools.encoding-converter.unicodeCodePointOutOfRange'));
       out += String.fromCodePoint(cp);
       offset += match[0].length;
       continue;
     }
-    if (!unit) failAt('的 Unicode 转义格式无效（应为 \\uXXXX 或 \\u{...}）');
+    if (!unit) failAt(defaultT('tools.encoding-converter.invalidUnicodeEscapeExpectedUxxxxOr'));
     const code = parseInt(unit![1], 16);
     if (code >= 0xd800 && code <= 0xdbff) {
       const lowMatch = remaining.slice(unit![0].length).match(/^\\u([\da-fA-F]{4})/);
       const low = lowMatch ? parseInt(lowMatch[1]!, 16) : NaN;
-      if (!(low >= 0xdc00 && low <= 0xdfff)) failAt('的高代理项后缺少对应低代理项');
+      if (!(low >= 0xdc00 && low <= 0xdfff))
+        failAt(defaultT('tools.encoding-converter.missingLowSurrogateAfterHighSurrogate'));
       out += String.fromCodePoint(0x10000 + (code - 0xd800) * 0x400 + (low - 0xdc00));
       offset += unit![0].length + lowMatch![0].length;
       continue;
     }
-    if (code >= 0xdc00 && code <= 0xdfff) failAt('存在未配对的低代理项');
+    if (code >= 0xdc00 && code <= 0xdfff)
+      failAt(defaultT('tools.encoding-converter.unpairedLowSurrogate'));
     out += String.fromCharCode(code);
     offset += unit![0].length;
   }
@@ -127,7 +141,9 @@ function decodeHtml(value: string) {
       }
       const cp = parseInt(hexDigits ?? decDigits ?? '', hexDigits ? 16 : 10);
       if (!Number.isFinite(cp) || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) || cp === 0) {
-        throw new Error(`HTML 数字实体 ${entity} 超出有效 Unicode 范围`);
+        throw new Error(
+          defaultT('tools.encoding-converter.htmlNumericEntityIsOutsideThe', { entity }),
+        );
       }
       return String.fromCodePoint(cp);
     },
@@ -138,9 +154,11 @@ function decodeHex(value: string): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
   const cleaned = trimmed.replace(/\\x|0x/gi, '').replace(/[,\s:]+/g, '');
-  if (!/^[\da-f]*$/i.test(cleaned)) throw new Error('Hex 包含非十六进制字符');
+  if (!/^[\da-f]*$/i.test(cleaned))
+    throw new Error(defaultT('tools.encoding-converter.invalidHexadecimalCharacter'));
   const normalized = cleaned;
-  if (normalized.length % 2 !== 0) throw new Error('Hex 必须由完整的两位字节组成（当前为奇数位）');
+  if (normalized.length % 2 !== 0)
+    throw new Error(defaultT('tools.encoding-converter.hexRequiresCompleteBytePairsFound'));
   const bytes = Uint8Array.from(normalized.match(/../g) ?? [], (h) => parseInt(h, 16));
   return toUtf8(bytes);
 }
@@ -157,7 +175,7 @@ export function convert(
       try {
         return full ? decodeURI(text) : decodeURIComponent(text);
       } catch {
-        throw new Error('URL 含有不完整的百分号转义序列（如单独的 “%”）');
+        throw new Error(defaultT('tools.encoding-converter.incompletePercentEscapeInUrlE'));
       }
     }
     return full ? encodeURI(text) : encodeURIComponent(text);

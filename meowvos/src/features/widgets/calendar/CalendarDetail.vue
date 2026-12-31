@@ -14,7 +14,8 @@ import type { WidgetConfig } from '@/domain/widget';
 import type { WidgetDetailEvents, WidgetDetailProps } from '../contract';
 import { limitCountdownName } from '../countdown/countdownConfig';
 import { dateTimeInputIso } from '../runtime/dateTime';
-import { calendarEvents, lunarDate, type CalendarEvent } from './calendar';
+import { localizedHoliday } from '@/i18n/widgets/calendarEvents';
+import { calendarEvents, lunarLabel, lunarDate, type CalendarEvent } from './calendar';
 import {
   addCalendarDays,
   calendarDateKey,
@@ -130,7 +131,7 @@ const days = computed(() =>
       ...day,
       holiday: schedule.value.days.get(day.key),
       inRange: inRange(day.date),
-      text: event ? eventName(event) : lunarDate(day.date).shortText,
+      text: event ? eventName(event) : chinese.value ? lunarDate(day.date).shortText : '',
       tone: event?.kind,
     };
   }),
@@ -593,7 +594,7 @@ function handleDayMenu(id: string): void {
                   v-if="day.holiday"
                   class="month-status"
                   :class="day.holiday.type"
-                  :title="day.holiday.title"
+                  :title="localizedHoliday(day.holiday.period?.title ?? day.holiday.title, chinese)"
                 >
                   {{ t('widget.calendar.' + day.holiday.type) }}
                 </span>
@@ -611,7 +612,7 @@ function handleDayMenu(id: string): void {
               <p class="selected-weekday" :class="{ 'selected-today': selectedKey === todayKey }">
                 {{ selectedWeekday }}
               </p>
-              <div class="selected-lunar">
+              <div v-if="chinese" class="selected-lunar">
                 <p>{{ t('widget.calendar.lunar', { date: selectedLunar.fullText }) }}</p>
                 <p>
                   {{
@@ -622,6 +623,7 @@ function handleDayMenu(id: string): void {
                   }}
                 </p>
               </div>
+              <div v-else class="selected-lunar">{{ lunarLabel(selected, false) }}</div>
             </div>
 
             <section class="calendar-sidebar-section calendar-events">
@@ -641,7 +643,9 @@ function handleDayMenu(id: string): void {
                 <strong :class="selectedHoliday.type">{{
                   t('widget.calendar.holiday.' + selectedHoliday.type)
                 }}</strong>
-                {{ selectedHoliday.period?.title ?? selectedHoliday.title }}
+                {{
+                  localizedHoliday(selectedHoliday.period?.title ?? selectedHoliday.title, chinese)
+                }}
               </p>
               <p
                 v-else-if="!holidayLoading && holidayCoverage !== 'complete'"

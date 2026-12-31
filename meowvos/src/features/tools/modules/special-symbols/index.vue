@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { useToolCommands } from '../../session/commands';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
@@ -64,10 +65,10 @@ async function ensureCategory(id: SpecialSymbolCategoryId) {
   loaded.value = { ...loaded.value, [id]: buildIndex(id, items) };
 }
 function reportLoadError(run: () => void) {
-  showToast('符号数据加载失败，请点击重试', {
+  showToast(defaultT('tools.special-symbols.couldntLoadSymbolsClickTo'), {
     kind: 'error',
     key: 'tools-symbols-load-error',
-    action: { label: '重试', run },
+    action: { label: defaultT('common.retry'), run },
   });
 }
 async function loadCurrent() {
@@ -135,10 +136,14 @@ async function selectItem(entry: IndexedSymbol) {
   copyTimer = setTimeout(() => (copiedValue.value = ''), 2000);
 }
 const track = useToolCommands(props, () => [
-  ['copy-character', '复制字符', () => (d.copyMode = 'char')],
-  ['copy-html', '复制 HTML 实体', () => (d.copyMode = 'html')],
-  ['copy-code', '复制码点', () => (d.copyMode = 'code')],
-  ['show-code', '显示码点', () => (details.value = !details.value)],
+  ['copy-character', defaultT('tools.special-symbols.copyCharacter'), () => (d.copyMode = 'char')],
+  ['copy-html', defaultT('tools.special-symbols.copyHtmlEntity'), () => (d.copyMode = 'html')],
+  ['copy-code', defaultT('tools.special-symbols.copyCodePoint'), () => (d.copyMode = 'code')],
+  [
+    'show-code',
+    defaultT('tools.special-symbols.showCodePoints'),
+    () => (details.value = !details.value),
+  ],
 ]);
 function navigate(e: KeyboardEvent, i: number) {
   const el = e.currentTarget as HTMLElement,
@@ -168,24 +173,32 @@ onBeforeUnmount(() => {
       v-model="d.text"
       class="search-input"
       type="search"
-      placeholder="搜索符号、中文/拼音/英文名称、U+ 码点或 HTML 实体…"
-      aria-label="搜索特殊符号"
+      :placeholder="defaultT('tools.special-symbols.searchSymbolsChinesePinyinEnglishU')"
+      :aria-label="defaultT('tools.special-symbols.searchSpecialSymbols')"
     />
-    <div class="seg" role="group" aria-label="复制格式">
+    <div class="seg" role="group" :aria-label="defaultT('tools.special-symbols.copyFormat')">
       <button type="button" :aria-pressed="d.copyMode === 'char'" @click="d.copyMode = 'char'">
-        字符
+        {{ defaultT('tools.special-symbols.character') }}
       </button>
       <button type="button" :aria-pressed="d.copyMode === 'html'" @click="d.copyMode = 'html'">
-        HTML 实体
+        {{ defaultT('tools.special-symbols.htmlEntities') }}
       </button>
       <button type="button" :aria-pressed="d.copyMode === 'code'" @click="d.copyMode = 'code'">
-        U+ 码点
+        {{ defaultT('tools.special-symbols.uCodePoint') }}
       </button>
     </div>
-    <label><input v-model="details" type="checkbox" />显示码点</label>
+    <label
+      ><input v-model="details" type="checkbox" />{{
+        defaultT('tools.special-symbols.showCodePoints')
+      }}</label
+    >
   </div>
 
-  <div class="cat-strip desktop-app-scroll" role="group" aria-label="符号分类">
+  <div
+    class="cat-strip desktop-app-scroll"
+    role="group"
+    :aria-label="defaultT('tools.special-symbols.symbolCategories')"
+  >
     <button
       class="cat-pill"
       :aria-pressed="recent"
@@ -195,7 +208,7 @@ onBeforeUnmount(() => {
         resetCopied();
       "
     >
-      最近复制
+      {{ defaultT('tools.special-symbols.recentlyCopied') }}
     </button>
     <button
       v-for="id in specialSymbolCategoryIds"
@@ -215,11 +228,17 @@ onBeforeUnmount(() => {
   </div>
 
   <div class="symbol-scroll desktop-app-scroll">
-    <div v-if="!visible.length && loading" class="empty-state hint">正在加载分类数据…</div>
+    <div v-if="!visible.length && loading" class="empty-state hint">
+      {{ defaultT('tools.special-symbols.loadingCategories') }}
+    </div>
     <div v-else-if="!visible.length" class="empty-state hint">
-      <span v-if="searching">跨 10 个分类未找到匹配 “{{ d.text }}” 的符号</span>
-      <span v-else>该分类暂无符号</span>
-      <button v-if="d.text" type="button" @click="d.text = ''">清空搜索</button>
+      <span v-if="searching">{{
+        defaultT('tools.special-symbols.noResults', { query: d.text })
+      }}</span>
+      <span v-else>{{ defaultT('tools.special-symbols.noSymbolsInThisCategory') }}</span>
+      <button v-if="d.text" type="button" @click="d.text = ''">
+        {{ defaultT('common.resetSearch') }}
+      </button>
     </div>
     <div v-else class="symbol-grid">
       <button

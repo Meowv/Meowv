@@ -1,4 +1,5 @@
 <script lang="ts">
+import { defaultT } from '@/i18n';
 import type { UiIconName } from '@/shared/icons';
 import type { Action } from '../session/commands';
 
@@ -22,14 +23,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { UiIcon, type UiIconName as IconName } from '@/shared/icons';
 import ToolActionMenu from './ToolActionMenu.vue';
 
-const props = withDefaults(
-  defineProps<{
-    items: ToolBarOption[];
-    activeId?: string;
-    moreLabel?: string;
-  }>(),
-  { moreLabel: '更多' },
-);
+const props = defineProps<{
+  items: ToolBarOption[];
+  activeId?: string;
+  moreLabel?: string;
+}>();
+const moreLabel = computed(() => props.moreLabel ?? defaultT('common.more'));
 
 const root = ref<HTMLElement>();
 const moreWrap = ref<HTMLElement>();

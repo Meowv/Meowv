@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { actionLabel, actionId } from '../../session/actionIds';
 import { computed, inject, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
-import { imageActions as ops } from './actions';
+import { imageActions } from './actions';
 import { OPEN_PREVIEW } from '@/contracts/files';
 import { UiIcon, type UiIconName } from '@/shared/icons';
 import { dismissToastKey, showToast, type ToastKind } from '@/shared/composables/useToast';
@@ -93,20 +94,21 @@ const batch = computed(() =>
           : [],
 );
 
-const shortLabels = [
-  '裁剪',
-  '尺寸调整',
-  '圆角',
-  '补边留白',
-  '水印',
-  '合并图片',
-  '取色与主色',
-  '压缩',
-  '格式转换',
-  '转 PDF',
-  '合并 GIF',
-  '视频转 GIF',
-];
+const ops = computed(imageActions);
+const shortLabels = computed(() => [
+  defaultT('tools.image.crop'),
+  defaultT('tools.image.resize'),
+  defaultT('tools.image.roundCorners'),
+  defaultT('tools.image.padding'),
+  defaultT('tools.image.watermark'),
+  defaultT('tools.image.mergeImages'),
+  defaultT('tools.image.pickColors'),
+  defaultT('tools.image.compress'),
+  defaultT('tools.image.convertFormat'),
+  defaultT('tools.image.toPdf'),
+  defaultT('tools.image.makeGif'),
+  defaultT('tools.image.videoToGif'),
+]);
 
 const gif = reactive({
   start: 0,
@@ -171,7 +173,7 @@ watch(
   () => [props.shown, props.action],
   () => {
     if (props.shown && props.action) {
-      const found = ops.findIndex((a) => a === actionLabel('image', props.action!));
+      const found = ops.value.findIndex((a) => a === actionLabel('image', props.action!));
       if (found >= 0) mode.value = found;
     }
   },
@@ -231,7 +233,7 @@ async function rasterizeSvg(file: File): Promise<File> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
       image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('SVG 解码失败'));
+      image.onerror = () => reject(new Error(defaultT('tools.image.svgDecodingFailed')));
       image.src = objUrl;
     });
     const w = Math.min(4096, img.naturalWidth || 1024),
@@ -263,10 +265,11 @@ async function add(files: File[]) {
         list.length >= 50 ||
         list.reduce((s, x) => s + x.file.size, rawFile.size) > 256 * 1024 ** 2
       ) {
-        throw Error('请拆批：单个文件限 128 MiB，最多 50 张、合计 256 MiB');
+        throw Error(defaultT('tools.image.batchLimit'));
       }
       if (rawFile.type.startsWith('video/')) {
-        if (url.value && !(await confirmTool('替换当前视频？'))) continue;
+        if (url.value && !(await confirmTool(defaultT('tools.image.replaceCurrentVideo'))))
+          continue;
         if (url.value) URL.revokeObjectURL(url.value);
         url.value = URL.createObjectURL(rawFile);
         mode.value = 11;
@@ -280,7 +283,7 @@ async function add(files: File[]) {
         /^image\/(png|jpeg|webp|gif|avif|bmp|heic|heif|tiff?)$/i.test(rawFile.type) ||
         /\.(png|jpe?g|webp|gif|avif|bmp|heic|heif|tiff?)$/i.test(rawFile.name);
       if (!isSvg && !accepted) {
-        notes.push('不支持 ' + rawFile.name);
+        notes.push(defaultT('tools.image.unsupported') + rawFile.name);
         continue;
       }
       try {
@@ -297,7 +300,7 @@ async function add(files: File[]) {
         list.push({ file, w, h, recipe });
         cloneBlobUrl(file);
       } catch {
-        notes.push('无法解码或超过 3200 万像素 · ' + rawFile.name);
+        notes.push(defaultT('tools.image.decodeOrSizeError') + rawFile.name);
       }
     }
   } catch (e) {
@@ -307,7 +310,7 @@ async function add(files: File[]) {
     if (!task.signal.aborted && list.length > items.value.length) {
       if (mode.value === 11 && !url.value) mode.value = 0;
       commit(list);
-      track(ops[mode.value]);
+      track(ops.value[mode.value]);
     }
     busy.value = false;
   }
@@ -330,7 +333,7 @@ function position(key: 'x' | 'y' | 'zoom', e: Event) {
   const value = Number((e.target as HTMLInputElement).value);
   const min = key === 'zoom' ? 1 : -16000;
   if (!Number.isInteger(value) || value < min || value > 16000) {
-    notifyStatus('图层坐标范围为 -16000 到 16000（可为负数）', 'warning');
+    notifyStatus(defaultT('tools.image.layerCoordinatesMustBeBetween16000'), 'warning');
     return;
   }
   commit(items.value.map((a) => (a === current.value ? { ...a, [key]: value } : a)));
@@ -350,7 +353,7 @@ function moveLayer(delta: number) {
 }
 function removeAt(i: number) {
   commit(items.value.filter((_, k) => k !== i));
-  notifyStatus('已移除该素材');
+  notifyStatus(defaultT('tools.image.assetRemoved'));
 }
 
 function edited() {
@@ -370,7 +373,7 @@ function applyToBatch() {
     const next = edited();
     next.forEach(dimensions);
     commit(next);
-    notifyStatus(`已应用到 ${batch.value.length} 张素材（可用撤销还原）`, 'success');
+    notifyStatus(defaultT('tools.image.appliedCount', { count: batch.value.length }), 'success');
   } catch (e) {
     notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
@@ -430,7 +433,12 @@ watch(
         swatches.value = [];
         const found = edited().find((a) => a.file === current.value?.file) ?? current.value;
         const dim = dimensions(found);
-        size.value = `裁剪后 ${dim.sw} × ${dim.sh} px · 原图 ${current.value.w} × ${current.value.h}`;
+        size.value = defaultT('tools.image.croppedPxOriginal', {
+          width: dim.sw,
+          height: dim.sh,
+          originalWidth: current.value.w,
+          originalHeight: current.value.h,
+        });
         return;
       }
       const previewItems = edited();
@@ -455,10 +463,19 @@ watch(
       swatches.value = paletteStats(c);
       if (mode.value === 5) {
         const m = mergeMetrics(previewList, layout.value, mergeOptions());
-        size.value = `输出画布 ${m.w} × ${m.h} px（预览 ${c.width}×${c.height}）`;
+        size.value = defaultT('tools.image.canvasPxPreview', {
+          width: m.w,
+          height: m.h,
+          previewWidth: c.width,
+          previewHeight: c.height,
+        });
       } else {
         const dim = dimensions(active);
-        size.value = `${dim.width} × ${dim.height} px · 原图 ${Math.ceil(active.file.size / 1024)} KB`;
+        size.value = defaultT('tools.image.pxOriginalKb', {
+          width: dim.width,
+          height: dim.height,
+          size: Math.ceil(active.file.size / 1024),
+        });
       }
       if ([7, 8].includes(mode.value) && active.w * active.h <= 24000000) {
         const previewItem = previewItems.find((a) => a.file === active.file) ?? active;
@@ -472,7 +489,14 @@ watch(
           quality.value,
         );
         if (id === generation) {
-          size.value += ` → 预计导出 ${Math.ceil(blob.size / 1024)} KB · ${blob.size <= active.file.size ? '减少' : '增加'}${Math.round(Math.abs(1 - blob.size / Math.max(1, active.file.size)) * 100)}%`;
+          size.value += defaultT('tools.image.estimatedOutputKb', {
+            size: Math.ceil(blob.size / 1024),
+            trend:
+              blob.size <= active.file.size
+                ? defaultT('tools.image.down')
+                : defaultT('tools.image.up'),
+            percent: Math.round(Math.abs(1 - blob.size / Math.max(1, active.file.size)) * 100),
+          });
         }
       }
     } catch (e) {
@@ -624,15 +648,15 @@ function sample(e: MouseEvent) {
     );
   const [a, b, d] = c.getContext('2d')!.getImageData(x, y, 1, 1).data;
   pickedColor.value = hex(a, b, d);
-  notifyStatus(`已吸取坐标 (${x}, ${y}) 的颜色`);
+  notifyStatus(defaultT('tools.image.pickedColorAt', { x, y }));
 }
 
 async function copyText(text: string, label = text) {
   try {
     await navigator.clipboard.writeText(text);
-    notifyStatus('已复制 ' + label, 'success');
+    notifyStatus(defaultT('tools.image.copied') + label, 'success');
   } catch {
-    notifyStatus('复制失败，色值为 ' + text, 'error');
+    notifyStatus(defaultT('tools.image.copyFailedColor') + text, 'error');
   }
 }
 
@@ -657,7 +681,7 @@ async function encodeCanvas(
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(Error('读取图片失败'));
+      reader.onerror = () => reject(Error(defaultT('tools.image.couldntReadImage')));
       reader.readAsDataURL(png);
     });
     const svg = svgFromDataUrl(dataUrl, c.width, c.height);
@@ -690,7 +714,8 @@ async function buildGif(selected: Asset[], signal: AbortSignal) {
   const sig = currentGifSig(selected);
   if (gifBlob.value && gifSignature.value === sig) return gifBlob.value;
   const { animate } = await import('./export');
-  if (mode.value === 11 && (!video.value || !video.value.videoWidth)) throw Error('视频尚未就绪');
+  if (mode.value === 11 && (!video.value || !video.value.videoWidth))
+    throw Error(defaultT('tools.image.videoIsnTReady'));
   video.value?.pause();
   const result = await animate(
     selected,
@@ -713,12 +738,16 @@ async function previewGif() {
   try {
     const blob = await buildGif(batch.value, task.signal);
     notifyStatus(
-      `已生成 GIF 预览（${Math.ceil(blob.size / 1024)} KB），点击「导出 GIF」即可下载`,
+      defaultT('tools.image.gifReady', { size: Math.ceil(blob.size / 1024) }),
       'success',
     );
   } catch (e) {
     notifyStatus(
-      task.signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e),
+      task.signal.aborted
+        ? defaultT('common.canceled')
+        : e instanceof Error
+          ? e.message
+          : String(e),
       task.signal.aborted ? 'info' : 'error',
     );
   } finally {
@@ -763,7 +792,7 @@ async function save(handoff = false, preview = false) {
       } else {
         for (const [i, item] of selected.entries()) {
           signal.throwIfAborted();
-          notifyStatus('处理 ' + (i + 1) + ' / ' + selected.length);
+          notifyStatus(defaultT('tools.image.processing') + (i + 1) + ' / ' + selected.length);
           const fmt =
             mode.value === 7 && keepFormat.value ? mimeFor(item.file.type).format : format.value;
           const c = await paint(item, fmt === 'jpeg');
@@ -782,12 +811,12 @@ async function save(handoff = false, preview = false) {
       }
       await saveFiles(files, 'images', signal);
     }
-    track(ops[mode.value]);
-    notifyStatus('已开始下载', 'success');
+    track(ops.value[mode.value]);
+    notifyStatus(defaultT('tools.image.downloadStarted'), 'success');
     if (selected.length === items.value.length && !url.value) emit('dirty', false);
   } catch (e) {
     notifyStatus(
-      signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e),
+      signal.aborted ? defaultT('common.canceled') : e instanceof Error ? e.message : String(e),
       signal.aborted ? 'info' : 'error',
     );
   } finally {
@@ -886,14 +915,17 @@ onBeforeUnmount(() => {
   window.removeEventListener('keyup', spaceKey);
   window.removeEventListener('blur', release);
 });
-const groups = [
-  ['编辑', [0, 1, 2, 3, 4]],
-  ['转换', [7, 8, 9]],
-  ['合成', [5, 10, 11]],
-  ['分析', [6]],
-] as const;
-const groupLabels = new Map<number, string>();
-groups.forEach(([label, ids]) => ids.forEach((i) => groupLabels.set(i, label)));
+const groupLabels = computed(() => {
+  const groups = [
+    [defaultT('common.edit'), [0, 1, 2, 3, 4]],
+    [defaultT('tools.image.convert'), [7, 8, 9]],
+    [defaultT('tools.image.compose'), [5, 10, 11]],
+    [defaultT('tools.image.analyze'), [6]],
+  ] as const;
+  const groupLabels = new Map<number, string>();
+  groups.forEach(([label, ids]) => ids.forEach((i) => groupLabels.set(i, label)));
+  return groupLabels;
+});
 // 原先固定的 4 个主按钮保持在前，其余选项按序接上；宽度不足时从尾部收入“更多”。
 const toolbarOrder = [0, 1, 7, 8, 2, 3, 4, 5, 6, 9, 10, 11];
 const modeIcons: UiIconName[] = [
@@ -912,36 +944,46 @@ const modeIcons: UiIconName[] = [
 ];
 const toolbarItems = computed<ToolBarOption[]>(() =>
   toolbarOrder.map((i) => {
-    const id = actionId('image', ops[i]!)!;
+    const id = actionId('image', ops.value[i]!)!;
     return {
       id,
-      label: shortLabels[i]!,
-      menuLabel: groupLabels.get(i) + ' · ' + shortLabels[i],
+      label: shortLabels.value[i]!,
+      menuLabel: groupLabels.value.get(i) + ' · ' + shortLabels.value[i],
       icon: modeIcons[i]!,
-      action: [id, ops[i]!, () => choose(i), !busy.value],
+      action: [id, ops.value[i]!, () => choose(i), !busy.value],
       pressed: mode.value === i,
-      title: ops[i],
+      title: ops.value[i],
     };
   }),
 );
-const activeActionId = computed(() => actionId('image', ops[mode.value]!));
+const activeActionId = computed(() => actionId('image', ops.value[mode.value]!));
 function choose(i: number) {
   mode.value = i;
-  track(ops[i]);
+  track(ops.value[i]);
 }
-useSelectedAction(props, () => ops[mode.value] ?? '');
+useSelectedAction(props, () => ops.value[mode.value] ?? '');
 const actions = () =>
-  ops.map((op, i): Action => [actionId('image', op)!, op, () => choose(i), !busy.value]);
+  ops.value.map((op, i): Action => [actionId('image', op)!, op, () => choose(i), !busy.value]);
 const track = useToolCommands(props, () => [
   ...actions(),
-  ['add', '添加文件', () => picker.value?.open(), !busy.value, 'file'],
-  ['preview', '在预览中打开', () => save(false, true), canPreview.value, 'file'],
+  ['add', defaultT('tools.image.addFiles'), () => picker.value?.open(), !busy.value, 'file'],
+  [
+    'preview',
+    defaultT('tools.image.openInPreview'),
+    () => save(false, true),
+    canPreview.value,
+    'file',
+  ],
   ...(
     [
-      ['zoom-in', '放大', () => scale((zoom.value || 1) + 0.25)],
-      ['zoom-out', '缩小', () => scale(Math.max(0.25, (zoom.value || 1) - 0.25))],
-      ['actual-size', '实际尺寸', () => scale(1)],
-      ['fit', '适应窗口', () => scale(0)],
+      ['zoom-in', defaultT('tools.image.zoomIn'), () => scale((zoom.value || 1) + 0.25)],
+      [
+        'zoom-out',
+        defaultT('tools.image.zoomOut'),
+        () => scale(Math.max(0.25, (zoom.value || 1) - 0.25)),
+      ],
+      ['actual-size', defaultT('tools.image.actualSize'), () => scale(1)],
+      ['fit', defaultT('tools.image.fitToWindow'), () => scale(0)],
     ] as Action[]
   ).map(([id, label, fn]): Action => [id, label, fn, !!current.value && mode.value !== 11, 'view']),
 ]);
@@ -955,13 +997,13 @@ useFileCommands(
 </script>
 
 <template>
-  <nav class="img-op-nav bar tool-toolbar" aria-label="图片操作">
+  <nav class="img-op-nav bar tool-toolbar" :aria-label="defaultT('tools.image.imageActions')">
     <ToolOverflowBar :items="toolbarItems" :active-id="activeActionId" />
     <span style="flex: 1" data-toolbar-spacer />
     <ImportFiles
       v-if="ready"
       ref="picker"
-      label="添加"
+      :label="defaultT('common.add')"
       :primary="false"
       accept="image/*,video/*,.svg,.heic,.heif,.tif,.tiff"
       multiple
@@ -974,21 +1016,22 @@ useFileCommands(
       :aria-expanded="inspector"
       @click="inspector = !inspector"
     >
-      参数
+      {{ defaultT('tools.image.options') }}
     </button>
-    <button v-if="busy" @click="task.abort()">取消</button>
+    <button v-if="busy" @click="task.abort()">{{ defaultT('common.cancel') }}</button>
     <button
       v-else-if="ready"
       class="primary"
       :disabled="mode === 11 ? !url : !batch.length"
       @click="save()"
     >
-      导出{{
+      {{ defaultT('common.export')
+      }}{{
         mode >= 10
           ? ' GIF'
           : mode === 9
             ? ' PDF'
-            : ' ' + (mode === 7 && keepFormat ? '图片' : format.toUpperCase())
+            : ' ' + (mode === 7 && keepFormat ? defaultT('common.images') : format.toUpperCase())
       }}
     </button>
   </nav>
@@ -1012,7 +1055,7 @@ useFileCommands(
                 :checked="included(a)"
                 type="checkbox"
                 :disabled="busy || all"
-                :aria-label="'选择第 ' + (i + 1) + ' 张'"
+                :aria-label="defaultT('tools.image.selectNumber', { number: i + 1 })"
                 @change="
                   picked = included(a) ? picked.filter((f) => f !== a.file) : [...picked, a.file]
                 "
@@ -1025,7 +1068,7 @@ useFileCommands(
             <button
               type="button"
               class="thumb-del"
-              title="移除该张"
+              :title="defaultT('tools.image.removeThisImage')"
               :disabled="busy"
               @click="removeAt(i)"
             >
@@ -1058,10 +1101,10 @@ useFileCommands(
                 gif.end = Math.min(video!.duration, 3);
                 if (gif.end <= gif.start) gif.start = 0;
               "
-              @error="notifyStatus('无法解码，请换用浏览器支持的视频格式', 'error')"
+              @error="notifyStatus(defaultT('tools.image.cantDecodeChooseASupported'), 'error')"
             />
             <div v-if="gifPreviewUrl" class="gif-preview-overlay">
-              <img :src="gifPreviewUrl" alt="GIF 动图预览" />
+              <img :src="gifPreviewUrl" :alt="defaultT('tools.image.animatedGifPreview')" />
             </div>
           </template>
           <div v-else-if="mode !== 11 && current && mode === 0" class="crop-stage">
@@ -1113,27 +1156,40 @@ useFileCommands(
             v-if="original && current"
             class="original"
             :src="thumbMap.get(current.file)"
-            alt="原图"
+            :alt="defaultT('tools.image.originalImage')"
           />
 
           <!-- stage 在非裁剪模式直接替换子元素，裁剪画布通过独立挂载保持 -->
         </div>
 
         <div v-if="ready && mode !== 11" class="bar">
-          <button title="缩小" @click="scale(Math.max(0.25, (zoom || 1) - 0.25))">−</button>
-          <button title="实际尺寸" @click="scale(1)">
+          <button
+            :title="defaultT('tools.image.zoomOut')"
+            @click="scale(Math.max(0.25, (zoom || 1) - 0.25))"
+          >
+            −
+          </button>
+          <button :title="defaultT('tools.image.actualSize')" @click="scale(1)">
             {{ zoom ? Math.round(zoom * 100) + '%' : '1:1' }}
           </button>
-          <button title="放大" @click="scale((zoom || 1) + 0.25)">＋</button>
-          <button @click="scale(0)">适应窗口</button
-          ><button :aria-pressed="original" @click="original = !original">原图</button>
-          <button v-if="canPreview" @click="save(false, true)">在预览中打开</button>
+          <button :title="defaultT('tools.image.zoomIn')" @click="scale((zoom || 1) + 0.25)">
+            ＋
+          </button>
+          <button @click="scale(0)">{{ defaultT('tools.image.fitToWindow') }}</button><button
+            :aria-pressed="original"
+            @click="original = !original"
+          >
+            {{ defaultT('tools.image.originalImage') }}
+          </button>
+          <button v-if="canPreview" @click="save(false, true)">
+            {{ defaultT('tools.image.openInPreview') }}
+          </button>
         </div>
         <footer v-if="ready" class="tool-statusbar">
           <span v-if="ready && mode !== 11" class="hint">{{ size }}</span>
-          <span v-if="items.length && mode !== 11" class="hint"
-            >已选择 {{ batch.length }} / {{ items.length }} 张</span
-          >
+          <span v-if="items.length && mode !== 11" class="hint">{{
+            defaultT('tools.image.selectedCount', { count: batch.length, total: items.length })
+          }}</span>
         </footer>
       </div>
 
@@ -1146,20 +1202,20 @@ useFileCommands(
           <div class="tool-card-head">
             <span>{{ ops[mode] }}</span>
             <label v-if="mode < 9" class="scope-toggle">
-              <input v-model="all" type="checkbox" />应用到全部
+              <input v-model="all" type="checkbox" />{{ defaultT('tools.image.applyToAll') }}
             </label>
           </div>
 
           <!-- 0 裁剪 -->
           <template v-if="mode === 0">
             <label class="param-line">
-              裁剪比例
+              {{ defaultT('tools.image.cropRatio') }}
               <select
                 :value="edit.aspect"
-                aria-label="裁剪比例"
+                :aria-label="defaultT('tools.image.cropRatio')"
                 @change="setRatio(Number(($event.target as HTMLSelectElement).value))"
               >
-                <option :value="0">自由比例</option>
+                <option :value="0">{{ defaultT('tools.image.freeRatio') }}</option>
                 <option
                   v-for="ratio in [
                     [1, 1],
@@ -1181,14 +1237,14 @@ useFileCommands(
               </select>
             </label>
             <div class="param-group">
-              <small class="hint">常用场景</small>
+              <small class="hint">{{ defaultT('tools.image.presets') }}</small>
               <div class="bar">
                 <button
                   v-for="preset in [
-                    ['微信头像', 1],
-                    ['朋友圈', 4 / 3],
-                    ['小红书', 3 / 4],
-                    ['抖音', 9 / 16],
+                    [defaultT('tools.image.wechatAvatar'), 1],
+                    [defaultT('tools.image.wechatMoments'), 4 / 3],
+                    [defaultT('tools.image.rednote'), 3 / 4],
+                    [defaultT('tools.image.douyin'), 9 / 16],
                     ['Instagram', 4 / 5],
                   ]"
                   :key="preset[0]"
@@ -1202,7 +1258,12 @@ useFileCommands(
             </div>
             <div class="grid-2">
               <label
-                v-for="(name, k) in { left: '左裁', right: '右裁', top: '上裁', bottom: '下裁' }"
+                v-for="(name, k) in {
+                  left: defaultT('tools.image.cropLeft'),
+                  right: defaultT('tools.image.cropRight'),
+                  top: defaultT('tools.image.cropTop'),
+                  bottom: defaultT('tools.image.cropBottom'),
+                }"
                 :key="k"
               >
                 {{ name }}<input v-model.number="edit[k]" type="number" min="0" /> px
@@ -1210,46 +1271,53 @@ useFileCommands(
             </div>
             <div class="bar">
               <button type="button" @click="edit.left = edit.right = edit.top = edit.bottom = 0">
-                重置裁剪框
+                {{ defaultT('tools.image.resetCrop') }}
               </button>
               <button type="button" class="primary" :disabled="!batch.length" @click="applyToBatch">
-                应用到 {{ batch.length }} 张
+                {{ defaultT('tools.image.applyCount', { count: batch.length }) }}
               </button>
             </div>
-            <small class="hint">直接拖动预览中的裁剪框或四角手柄，无需先点应用即可导出</small>
+            <small class="hint">{{ defaultT('tools.image.dragTheCropBoxOrCorner') }}</small>
           </template>
 
           <!-- 1 尺寸 -->
           <template v-if="mode === 1">
             <label class="param-line"
-              >缩放方式
-              <select v-model="edit.scaleMode" aria-label="缩放方式">
-                <option value="percent">百分比</option>
-                <option value="fixed">固定宽高</option>
-                <option value="longest">最长边</option>
+              >{{ defaultT('tools.image.resizeMode') }}
+              <select v-model="edit.scaleMode" :aria-label="defaultT('tools.image.resizeMode')">
+                <option value="percent">{{ defaultT('tools.image.percentage') }}</option>
+                <option value="fixed">{{ defaultT('tools.image.fixedDimensions') }}</option>
+                <option value="longest">{{ defaultT('tools.image.longestEdge') }}</option>
               </select>
             </label>
             <label v-if="edit.scaleMode === 'percent'" class="param-line">
-              百分比<input v-model.number="edit.percent" type="number" min="1" max="1000" /> %
+              {{ defaultT('tools.image.percentage')
+              }}<input v-model.number="edit.percent" type="number" min="1" max="1000" /> %
             </label>
             <template v-if="edit.scaleMode === 'fixed'">
               <div class="grid-2">
-                <label>宽<input v-model.number="edit.width" type="number" min="1" /></label>
-                <label>高<input v-model.number="edit.height" type="number" min="1" /></label>
+                <label
+                  >{{ defaultT('tools.image.width')
+                  }}<input v-model.number="edit.width" type="number" min="1"
+                /></label>
+                <label
+                  >{{ defaultT('tools.image.height')
+                  }}<input v-model.number="edit.height" type="number" min="1"
+                /></label>
               </div>
               <label
-                ><input
-                  v-model="edit.lockAspect"
-                  type="checkbox"
-                />锁定宽高比（任一方向留空按另一边等比）</label
+                ><input v-model="edit.lockAspect" type="checkbox" />{{
+                  defaultT('tools.image.lockAspectRatioLeaveOneDimension')
+                }}</label
               >
             </template>
             <label v-if="edit.scaleMode === 'longest'" class="param-line">
-              最长边<input v-model.number="edit.longest" type="number" min="16" max="100000" /> px
+              {{ defaultT('tools.image.longestEdge')
+              }}<input v-model.number="edit.longest" type="number" min="16" max="100000" /> px
             </label>
             <div class="bar">
               <button type="button" class="primary" :disabled="!batch.length" @click="applyToBatch">
-                应用到 {{ batch.length }} 张
+                {{ defaultT('tools.image.applyCount', { count: batch.length }) }}
               </button>
             </div>
           </template>
@@ -1257,76 +1325,109 @@ useFileCommands(
           <!-- 2 圆角 -->
           <template v-if="mode === 2">
             <label class="param-line"
-              >单位
+              >{{ defaultT('tools.image.unit') }}
               <select v-model="edit.radiusUnit">
-                <option value="px">像素 px</option>
-                <option value="%">百分比 %</option>
+                <option value="px">{{ defaultT('tools.image.pixelsPx') }}</option>
+                <option value="%">{{ defaultT('tools.image.percent') }}</option>
               </select>
             </label>
-            <label><input v-model="edit.splitRadius" type="checkbox" />四角独立设置</label>
+            <label
+              ><input v-model="edit.splitRadius" type="checkbox" />{{
+                defaultT('tools.image.setEachCornerSeparately')
+              }}</label
+            >
             <div class="grid-2">
               <label
                 v-if="edit.splitRadius"
-                v-for="(label, i) in ['左上', '右上', '右下', '左下']"
+                v-for="(label, i) in [
+                  defaultT('tools.image.topLeft'),
+                  defaultT('tools.image.topRight'),
+                  defaultT('tools.image.bottomRight'),
+                  defaultT('tools.image.bottomLeft'),
+                ]"
                 :key="i"
               >
                 {{ label }}<input v-model.number="edit.corners[i]" type="number" min="0" />
               </label>
               <label v-else
-                >圆角半径<input v-model.number="edit.radius" type="number" min="0" />{{
+                >{{ defaultT('tools.image.cornerRadius')
+                }}<input v-model.number="edit.radius" type="number" min="0" />{{
                   edit.radiusUnit
                 }}</label
               >
             </div>
             <div class="bar">
               <button type="button" class="primary" :disabled="!batch.length" @click="applyToBatch">
-                应用到 {{ batch.length }} 张
+                {{ defaultT('tools.image.applyCount', { count: batch.length }) }}
               </button>
             </div>
           </template>
 
           <!-- 3 留白 -->
           <template v-if="mode === 3">
-            <label><input v-model="edit.splitPadding" type="checkbox" />独立四边边距</label>
+            <label
+              ><input v-model="edit.splitPadding" type="checkbox" />{{
+                defaultT('tools.image.setEachMarginSeparately')
+              }}</label
+            >
             <div class="grid-2">
               <label
                 v-if="edit.splitPadding"
-                v-for="(label, i) in ['上', '右', '下', '左']"
+                v-for="(label, i) in [
+                  defaultT('tools.image.up2'),
+                  defaultT('tools.image.right'),
+                  defaultT('tools.image.down2'),
+                  defaultT('tools.image.left'),
+                ]"
                 :key="i"
               >
                 {{ label }}<input v-model.number="edit.margins[i]" type="number" min="0" /> px
               </label>
               <label v-else
-                >四边留白<input v-model.number="edit.padding" type="number" min="0" /> px</label
+                >{{ defaultT('tools.image.paddingOnAllSides')
+                }}<input v-model.number="edit.padding" type="number" min="0" /> px</label
               >
             </div>
             <label
-              ><input v-model="edit.transparent" type="checkbox" />透明背景（导出 PNG/WebP
-              生效）</label
+              ><input v-model="edit.transparent" type="checkbox" />{{
+                defaultT('tools.image.transparentBackgroundPngWebpExport')
+              }}</label
             >
             <div class="param-line">
-              起始色<input v-model="edit.bg" type="color" aria-label="背景色" />
+              {{ defaultT('tools.image.startColor')
+              }}<input
+                v-model="edit.bg"
+                type="color"
+                :aria-label="defaultT('tools.image.backgroundColor')"
+              />
               <label
-                >渐变结束<input v-model="edit.gradEnd" type="color" aria-label="渐变结束色"
+                >{{ defaultT('tools.image.gradientEnd')
+                }}<input
+                  v-model="edit.gradEnd"
+                  type="color"
+                  :aria-label="defaultT('tools.image.gradientEndColor')"
               /></label>
-              <button v-if="edit.gradEnd" type="button" @click="edit.gradEnd = ''">取消渐变</button>
+              <button v-if="edit.gradEnd" type="button" @click="edit.gradEnd = ''">
+                {{ defaultT('tools.image.removeGradient') }}
+              </button>
             </div>
             <label v-if="edit.gradEnd" class="param-line"
-              >渐变方向
+              >{{ defaultT('tools.image.gradientDirection') }}
               <select v-model.number="edit.gradAngle">
-                <option :value="0">从左到右</option>
-                <option :value="90">从上到下</option>
-                <option :value="180">从右到左</option>
-                <option :value="270">从下到上</option>
+                <option :value="0">{{ defaultT('tools.image.leftToRight') }}</option>
+                <option :value="90">{{ defaultT('tools.image.topToBottom') }}</option>
+                <option :value="180">{{ defaultT('tools.image.rightToLeft') }}</option>
+                <option :value="270">{{ defaultT('tools.image.bottomToTop') }}</option>
               </select>
             </label>
             <label class="param-line"
-              >背景不透明度 {{ Math.round(edit.bgOpacity * 100) }}%
+              >{{ defaultT('tools.image.backgroundOpacity') }}
+              {{ Math.round(edit.bgOpacity * 100) }}%
               <input v-model.number="edit.bgOpacity" type="range" min="0" max="1" step="0.05" />
             </label>
             <div class="bar">
               <button type="button" class="primary" :disabled="!batch.length" @click="applyToBatch">
-                应用到 {{ batch.length }} 张
+                {{ defaultT('tools.image.applyCount', { count: batch.length }) }}
               </button>
             </div>
           </template>
@@ -1337,12 +1438,16 @@ useFileCommands(
             <input
               v-model="edit.mark"
               class="full-input"
-              aria-label="图片水印文字"
-              placeholder="水印文字（可与 Logo 同时使用）"
+              :aria-label="defaultT('tools.image.imageWatermarkText')"
+              :placeholder="defaultT('tools.image.watermarkTextCanBeCombinedWith')"
             />
             <div class="param-line">
-              九宫格位置
-              <div class="op-grid-9" role="group" aria-label="水印九宫格位置">
+              {{ defaultT('tools.image.gridPosition') }}
+              <div
+                class="op-grid-9"
+                role="group"
+                :aria-label="defaultT('tools.image.watermarkGridPosition')"
+              >
                 <button
                   v-for="(pos, idx) in ['tl', 'tc', 'tr', 'ml', 'center', 'mr', 'bl', 'bc', 'br']"
                   :key="pos"
@@ -1361,12 +1466,19 @@ useFileCommands(
             </div>
             <div class="grid-2">
               <label
-                >字号 px（0 自动）<input v-model.number="edit.fontSize" type="number" min="0"
+                >{{ defaultT('tools.image.fontSizeInPx0For')
+                }}<input v-model.number="edit.fontSize" type="number" min="0"
               /></label>
-              <label>颜色<input v-model="edit.ink" type="color" aria-label="水印颜色" /></label>
+              <label
+                >{{ defaultT('tools.image.color')
+                }}<input
+                  v-model="edit.ink"
+                  type="color"
+                  :aria-label="defaultT('tools.image.watermarkColor')"
+              /></label>
             </div>
             <label class="param-line"
-              >Logo 大小 {{ Math.round(edit.logoScale * 100) }}%
+              >{{ defaultT('tools.image.logoSize') }} {{ Math.round(edit.logoScale * 100) }}%
               <input
                 v-model.number="edit.logoScale"
                 type="range"
@@ -1376,19 +1488,27 @@ useFileCommands(
               />
             </label>
             <label class="param-line"
-              >透明度 {{ Math.round(edit.opacity * 100) }}%
+              >{{ defaultT('tools.image.opacity') }} {{ Math.round(edit.opacity * 100) }}%
               <input v-model.number="edit.opacity" type="range" min="0" max="1" step="0.05" />
             </label>
             <div class="grid-2">
               <label
-                >角度<input v-model.number="edit.angle" type="number" min="-180" max="180"
+                >{{ defaultT('tools.image.angle')
+                }}<input v-model.number="edit.angle" type="number" min="-180" max="180"
               /></label>
-              <label>平铺间距<input v-model.number="edit.tileGap" type="number" min="0" /></label>
+              <label
+                >{{ defaultT('tools.image.tileSpacing')
+                }}<input v-model.number="edit.tileGap" type="number" min="0"
+              /></label>
             </div>
-            <label><input v-model="edit.tile" type="checkbox" />平铺水印</label>
+            <label
+              ><input v-model="edit.tile" type="checkbox" />{{
+                defaultT('tools.image.tileWatermark')
+              }}</label
+            >
             <div class="bar">
               <button type="button" class="primary" :disabled="!batch.length" @click="applyToBatch">
-                应用到 {{ batch.length }} 张
+                {{ defaultT('tools.image.applyCount', { count: batch.length }) }}
               </button>
             </div>
           </template>
@@ -1396,43 +1516,47 @@ useFileCommands(
           <!-- 5 合并 -->
           <template v-if="mode === 5">
             <label class="param-line"
-              >排列方式
-              <select v-model="layout" aria-label="排列">
-                <option value="vertical">竖排</option>
-                <option value="horizontal">横排</option>
-                <option value="free">自由画布（可拖动图层）</option>
+              >{{ defaultT('tools.image.layoutMode') }}
+              <select v-model="layout" :aria-label="defaultT('tools.image.arrangement')">
+                <option value="vertical">{{ defaultT('tools.image.vertical') }}</option>
+                <option value="horizontal">{{ defaultT('tools.image.horizontal') }}</option>
+                <option value="free">{{ defaultT('tools.image.freeCanvasDragLayers') }}</option>
               </select>
             </label>
             <div class="grid-2">
               <template v-if="layout === 'free'">
                 <label
-                  >画布宽（0 自动）<input
-                    v-model.number="mergeCanvas.canvasW"
-                    type="number"
-                    min="0"
+                  >{{ defaultT('tools.image.canvasWidth0ForAuto')
+                  }}<input v-model.number="mergeCanvas.canvasW" type="number" min="0"
                 /></label>
                 <label
-                  >画布高（0 自动）<input
-                    v-model.number="mergeCanvas.canvasH"
-                    type="number"
-                    min="0"
+                  >{{ defaultT('tools.image.canvasHeight0ForAuto')
+                  }}<input v-model.number="mergeCanvas.canvasH" type="number" min="0"
                 /></label>
               </template>
               <label
-                >排列间距<input v-model.number="mergeCanvas.gap" type="number" min="0" max="2000" />
+                >{{ defaultT('tools.image.spacing')
+                }}<input v-model.number="mergeCanvas.gap" type="number" min="0" max="2000" />
                 px</label
               >
             </div>
-            <label><input v-model="mergeCanvas.transparent" type="checkbox" />透明画布背景</label>
+            <label
+              ><input v-model="mergeCanvas.transparent" type="checkbox" />{{
+                defaultT('tools.image.transparentCanvas')
+              }}</label
+            >
             <input
               v-if="!mergeCanvas.transparent"
               v-model="mergeCanvas.bg"
               type="color"
-              aria-label="合并画布背景"
+              :aria-label="defaultT('tools.image.mergedCanvasBackground')"
             />
             <template v-if="layout === 'free' && current">
               <div class="grid-2">
-                <label v-for="(label, k) in { x: 'X', y: 'Y', zoom: '缩放 %' }" :key="k">
+                <label
+                  v-for="(label, k) in { x: 'X', y: 'Y', zoom: defaultT('tools.image.scale') }"
+                  :key="k"
+                >
                   {{ label }}
                   <input
                     type="number"
@@ -1442,21 +1566,23 @@ useFileCommands(
                 </label>
               </div>
               <div class="bar">
-                <button type="button" @click="moveLayer(-1)">上移层级</button>
-                <button type="button" @click="moveLayer(1)">下移层级</button>
+                <button type="button" @click="moveLayer(-1)">
+                  {{ defaultT('tools.image.moveLayerUp') }}
+                </button>
+                <button type="button" @click="moveLayer(1)">
+                  {{ defaultT('tools.image.moveLayerDown') }}
+                </button>
               </div>
-              <small class="hint"
-                >在预览画布上直接按住当前选中素材拖动，可放在负坐标区域；用缩略图切换选中素材</small
-              >
+              <small class="hint">{{ defaultT('tools.image.dragTheSelectedImageOnThe') }}</small>
             </template>
             <div class="bar">
-              <select v-model="format" aria-label="格式">
+              <select v-model="format" :aria-label="defaultT('tools.image.format')">
                 <option value="webp">WebP</option>
                 <option value="png">PNG</option>
                 <option value="jpeg">JPEG</option>
               </select>
               <label v-if="format !== 'png'"
-                >质量 {{ quality
+                >{{ defaultT('tools.image.quality') }} {{ quality
                 }}<input v-model.number="quality" type="range" min=".1" max="1" step=".05"
               /></label>
             </div>
@@ -1464,29 +1590,33 @@ useFileCommands(
 
           <!-- 6 取色 -->
           <template v-if="mode === 6">
-            <small class="hint">点击左侧预览图任意位置精确取色；下方同时列出主色与占比</small>
+            <small class="hint">{{ defaultT('tools.image.clickThePreviewToPickA') }}</small>
             <div v-if="pickedColor" class="picked-box tool-card">
               <div class="picked-swatch" :style="{ background: pickedColor }" />
-              <input v-model="pickedColor" class="mono" aria-label="吸取的颜色" />
+              <input
+                v-model="pickedColor"
+                class="mono"
+                :aria-label="defaultT('tools.image.pickedColor')"
+              />
               <div class="bar">
-                <select v-model="pickedFormat" aria-label="取色格式">
+                <select v-model="pickedFormat" :aria-label="defaultT('tools.image.colorFormat')">
                   <option value="hex">HEX</option>
                   <option value="rgb">RGB</option>
                   <option value="hsl">HSL</option>
                 </select>
                 <button type="button" class="primary" @click="copyText(selectedColorValue())">
-                  复制 {{ selectedColorValue() }}
+                  {{ defaultT('common.copy') }} {{ selectedColorValue() }}
                 </button>
               </div>
             </div>
-            <small class="hint">主色占比</small>
+            <small class="hint">{{ defaultT('tools.image.dominantColors') }}</small>
             <div class="palette-list">
               <button
                 v-for="s in swatches"
                 :key="s.color"
                 type="button"
                 class="swatch-row"
-                title="点击复制 HEX"
+                :title="defaultT('tools.image.clickToCopyHex')"
                 @click="copyText(s.color)"
               >
                 <span class="swatch-chip" :style="{ background: s.color }" />
@@ -1498,54 +1628,54 @@ useFileCommands(
 
           <!-- 7 压缩 -->
           <template v-if="mode === 7">
-            <label><input v-model="keepFormat" type="checkbox" />保持原格式（PNG/JPEG/WebP）</label>
+            <label
+              ><input v-model="keepFormat" type="checkbox" />{{
+                defaultT('tools.image.keepOriginalFormatPngJpegWebp')
+              }}</label
+            >
             <label v-if="!keepFormat" class="param-line"
-              >压缩格式
-              <select v-model="format" aria-label="压缩格式">
-                <option value="webp">WebP（体积最小）</option>
+              >{{ defaultT('tools.image.compressionFormat') }}
+              <select v-model="format" :aria-label="defaultT('tools.image.compressionFormat')">
+                <option value="webp">{{ defaultT('tools.image.webpSmallest') }}</option>
                 <option value="jpeg">JPEG</option>
-                <option value="png">PNG 无损</option>
+                <option value="png">{{ defaultT('tools.image.losslessPng') }}</option>
               </select>
             </label>
             <label v-if="keepFormat || format !== 'png'" class="param-line"
-              >质量 {{ quality }}
+              >{{ defaultT('tools.image.quality') }} {{ quality }}
               <input v-model.number="quality" type="range" min=".1" max="1" step=".05" />
             </label>
-            <small class="hint"
-              >参数实时作用于预览与导出，无需额外点「应用」。PNG 无损重编码不一定减小体积，建议转
-              WebP 或 JPEG。</small
-            >
+            <small class="hint">{{ defaultT('tools.image.changesApplyToPreviewAndExport') }}</small>
           </template>
 
           <!-- 8 格式转换 -->
           <template v-if="mode === 8">
             <label class="param-line"
-              >目标格式
-              <select v-model="format" aria-label="目标格式">
+              >{{ defaultT('tools.image.targetFormat') }}
+              <select v-model="format" :aria-label="defaultT('tools.image.targetFormat')">
                 <option value="webp">WebP</option>
                 <option value="png">PNG</option>
                 <option value="jpeg">JPEG</option>
-                <option value="ico">ICO 图标（PNG 内嵌）</option>
-                <option value="svg">SVG（内嵌高清位图）</option>
+                <option value="ico">{{ defaultT('tools.image.icoIconEmbeddedPng') }}</option>
+                <option value="svg">
+                  {{ defaultT('tools.image.svgEmbeddedHighResolutionBitmap') }}
+                </option>
               </select>
             </label>
             <label v-if="format === 'webp' || format === 'jpeg'" class="param-line"
-              >质量 {{ quality }}
+              >{{ defaultT('tools.image.quality') }} {{ quality }}
               <input v-model.number="quality" type="range" min=".1" max="1" step=".05" />
             </label>
-            <small class="hint"
-              >支持 PNG、JPEG、WebP、GIF 首帧、AVIF、BMP 与安全清理后的
-              SVG、HEIC/TIFF（视浏览器解码支持）</small
-            >
+            <small class="hint">{{ defaultT('tools.image.supportsPngJpegWebpFirstGif') }}</small>
           </template>
 
           <!-- 9 转 PDF -->
           <template v-if="mode === 9">
             <div class="grid-2">
               <label
-                >纸张
-                <select v-model="pdfOpts.paper" aria-label="PDF 纸张">
-                  <option value="auto">按原图自适应</option>
+                >{{ defaultT('tools.image.paper') }}
+                <select v-model="pdfOpts.paper" :aria-label="defaultT('tools.image.pdfPaperSize')">
+                  <option value="auto">{{ defaultT('tools.image.fitOriginalImage') }}</option>
                   <option value="a4">A4</option>
                   <option value="a5">A5</option>
                   <option value="a3">A3</option>
@@ -1553,34 +1683,38 @@ useFileCommands(
                 </select>
               </label>
               <label
-                >方向
-                <select v-model="pdfOpts.orientation" aria-label="PDF 方向">
-                  <option value="auto">按原图横竖</option>
-                  <option value="portrait">竖向</option>
-                  <option value="landscape">横向</option>
+                >{{ defaultT('tools.image.orientation') }}
+                <select
+                  v-model="pdfOpts.orientation"
+                  :aria-label="defaultT('tools.image.pdfOrientation')"
+                >
+                  <option value="auto">{{ defaultT('tools.image.matchImage') }}</option>
+                  <option value="portrait">{{ defaultT('tools.image.portrait') }}</option>
+                  <option value="landscape">{{ defaultT('tools.image.landscape') }}</option>
                 </select>
               </label>
               <label
-                >适配方式
-                <select v-model="pdfOpts.fit" aria-label="PDF 适配方式">
-                  <option value="contain">适应留白</option>
-                  <option value="cover">填充铺满</option>
-                  <option value="original">原始大小</option>
+                >{{ defaultT('tools.image.fit') }}
+                <select v-model="pdfOpts.fit" :aria-label="defaultT('tools.image.pdfFitMode')">
+                  <option value="contain">{{ defaultT('tools.image.fitWithMargins') }}</option>
+                  <option value="cover">{{ defaultT('tools.image.fillPage') }}</option>
+                  <option value="original">{{ defaultT('tools.image.originalSize') }}</option>
                 </select>
               </label>
               <label
-                >边距 mm<input v-model.number="pdfOpts.marginMm" type="number" min="0" max="150"
+                >{{ defaultT('tools.image.marginMm')
+                }}<input v-model.number="pdfOpts.marginMm" type="number" min="0" max="150"
               /></label>
             </div>
             <label class="param-line"
-              >JPEG 内嵌质量 {{ pdfOpts.quality }}
+              >{{ defaultT('tools.image.jpegQuality') }} {{ pdfOpts.quality }}
               <input v-model.number="pdfOpts.quality" type="range" min="0.5" max="1" step="0.05" />
             </label>
-            <small class="hint"
-              >照片按可调质量 JPEG 内嵌，文件体积远小于 PNG 内嵌；页边距单位为 mm。</small
-            >
+            <small class="hint">{{
+              defaultT('tools.image.photosUseAdjustableJpegCompressionFor')
+            }}</small>
             <button type="button" :disabled="!batch.length" @click="save(true)">
-              生成并交给 PDF 工具
+              {{ defaultT('tools.image.createAndSendToPdfTools') }}
             </button>
           </template>
 
@@ -1589,14 +1723,16 @@ useFileCommands(
             <template v-if="mode === 11">
               <div class="grid-2">
                 <label
-                  >开始秒<input v-model.number="gif.start" type="number" min="0" step="0.1"
+                  >{{ defaultT('tools.image.startS')
+                  }}<input v-model.number="gif.start" type="number" min="0" step="0.1"
                 /></label>
                 <label
-                  >结束秒<input v-model.number="gif.end" type="number" min="0" step="0.1"
+                  >{{ defaultT('tools.image.endS')
+                  }}<input v-model.number="gif.end" type="number" min="0" step="0.1"
                 /></label>
               </div>
               <label class="range-line"
-                >开始
+                >{{ defaultT('tools.image.start') }}
                 <input
                   v-model.number="gif.start"
                   type="range"
@@ -1607,7 +1743,7 @@ useFileCommands(
                 />
               </label>
               <label class="range-line"
-                >结束
+                >{{ defaultT('tools.image.end') }}
                 <input
                   v-model.number="gif.end"
                   type="range"
@@ -1617,25 +1753,37 @@ useFileCommands(
                 />
               </label>
               <small class="hint"
-                >视频总长 {{ videoDuration.toFixed(1) }}s，选取片段最多导出 180 帧</small
+                >{{ defaultT('tools.image.videoLength') }} {{ videoDuration.toFixed(1)
+                }}{{ defaultT('tools.image.sExportUpTo180Frames') }}</small
               >
             </template>
             <div class="grid-2">
               <label
-                >长边 px<input v-model.number="gif.side" type="number" min="16" max="720"
+                >{{ defaultT('tools.image.longestEdgePx')
+                }}<input v-model.number="gif.side" type="number" min="16" max="720"
               /></label>
-              <label>帧率<input v-model.number="gif.fps" type="number" min="1" max="30" /></label>
+              <label
+                >{{ defaultT('tools.image.frameRate')
+                }}<input v-model.number="gif.fps" type="number" min="1" max="30"
+              /></label>
             </div>
             <label class="param-line"
-              >循环次数
+              >{{ defaultT('tools.image.loopCount') }}
               <input v-model.number="gif.loopCount" type="number" min="0" max="100" />
-              <small class="hint">0 为无限循环，1 为播放一次</small>
+              <small class="hint">{{ defaultT('tools.image.0LoopsForever1PlaysOnce') }}</small>
             </label>
             <div class="param-line">
-              背景<input v-model="gif.bg" type="color" aria-label="GIF 背景" />
+              {{ defaultT('tools.image.background')
+              }}<input
+                v-model="gif.bg"
+                type="color"
+                :aria-label="defaultT('tools.image.gifBackground')"
+              />
             </div>
             <div class="bar">
-              <button type="button" :disabled="busy" @click="previewGif">生成动图预览</button>
+              <button type="button" :disabled="busy" @click="previewGif">
+                {{ defaultT('tools.image.generateAnimationPreview') }}
+              </button>
             </div>
           </template>
         </fieldset>

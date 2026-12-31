@@ -6,7 +6,7 @@ import type {
   IRange,
 } from 'monaco-editor';
 import { analyzeJson } from '../../shared/json';
-import { defaultT } from '@/i18n';
+import { activeLocale, defaultT } from '@/i18n';
 
 type MonacoRuntime = typeof import('monaco-editor');
 
@@ -51,7 +51,7 @@ let monacoLoading: Promise<MonacoRuntime> | null = null;
 function loadMonaco(): Promise<MonacoRuntime> {
   monacoLoading ??= (async () => {
     // 中文翻译资源必须在 Monaco 主库求值前写入 globalThis
-    await import('monaco-editor/nls/lang/zh-cn.js');
+    if (activeLocale.value === 'zh') await import('monaco-editor/nls/lang/zh-cn.js');
     const [runtime, { default: EditorWorker }, { default: JsonWorker }, { jsonDefaults }] =
       await Promise.all([
         import('monaco-editor'),

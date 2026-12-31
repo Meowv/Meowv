@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 defineProps<{ message: string; options: string[] }>();
 const emit = defineEmits<{ choose: [number] }>();
@@ -23,7 +24,7 @@ onMounted(() =>
     <strong id="tool-question">{{ message }}</strong>
     <div>
       <button autofocus @click="emit('choose', -1)">
-        {{ options.length ? '取消' : '关闭' }}</button><button
+        {{ options.length ? defaultT('common.cancel') : defaultT('common.close') }}</button><button
         v-for="(option, i) in options"
         :key="option"
         @click="emit('choose', i)"

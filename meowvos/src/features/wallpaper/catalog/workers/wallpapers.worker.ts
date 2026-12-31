@@ -79,7 +79,10 @@ async function loadManifest(): Promise<CatalogManifest> {
         cache: 'no-cache',
         signal: AbortSignal.timeout(15000),
       });
-      if (!response.ok) throw new Error(`无法加载壁纸目录清单（HTTP ${response.status}）。`);
+      if (!response.ok)
+        throw new CatalogError('wallpaper.couldntLoadWallpaperManifestHttp', {
+          status: response.status,
+        });
       value = (await response.json()) as CatalogManifest;
     } catch (error) {
       const saved = await readCachedCatalog('manifest');
@@ -87,11 +90,11 @@ async function loadManifest(): Promise<CatalogManifest> {
       value = JSON.parse(new TextDecoder().decode(saved.payload)) as CatalogManifest;
     }
     if (value.schemaVersion !== 2 || !value.catalogs) {
-      throw new Error('壁纸目录清单格式不受支持。');
+      throw new CatalogError('wallpaper.unsupportedWallpaperManifestFormat');
     }
     for (const bucket of CATALOG_BUCKETS) {
       if (!/^wallpapers\.catalog\.[a-z0-9.-]+\.bin$/.test(value.catalogs[bucket]?.file ?? '')) {
-        throw new Error(`壁纸目录清单缺少 ${bucket} bucket。`);
+        throw new CatalogError('wallpaper.wallpaperManifestMissingBucket', { bucket });
       }
     }
     if (
@@ -99,7 +102,7 @@ async function loadManifest(): Promise<CatalogManifest> {
       value.encryptionVersion !== CATALOG_ENCRYPTION_VERSION ||
       value.compression !== CATALOG_COMPRESSION
     ) {
-      throw new Error('壁纸目录加密格式不受支持。');
+      throw new CatalogError('wallpaper.unsupportedWallpaperCatalogEncryptionFormat');
     }
     manifest = value;
     void writeCachedCatalog({
@@ -132,9 +135,11 @@ async function encryptionKey(context: string): Promise<CryptoKey> {
   const pending = catalogKeyPromises.get(context);
   if (pending) return pending;
   const promise = (async () => {
-    if (!WALLPAPER_RELEASE_KEY) throw new Error('壁纸目录解密密钥不可用。');
+    if (!WALLPAPER_RELEASE_KEY)
+      throw new CatalogError('wallpaper.wallpaperCatalogDecryptionKeyUnavailable');
     const masterKey = decodeBase64(WALLPAPER_RELEASE_KEY);
-    if (masterKey.length !== 32) throw new Error('壁纸目录解密密钥无效。');
+    if (masterKey.length !== 32)
+      throw new CatalogError('wallpaper.invalidWallpaperCatalogDecryptionKey');
     const contextBytes = new TextEncoder().encode(context);
     const material = new Uint8Array(
       masterKey.length + CATALOG_MAGIC.length + 1 + contextBytes.length,
@@ -157,12 +162,14 @@ async function encryptionKey(context: string): Promise<CryptoKey> {
 async function decryptPayload(payload: ArrayBuffer, context: string): Promise<string> {
   const bytes = new Uint8Array(payload);
   const headerSize = CATALOG_MAGIC.length + 1 + 12 + 16;
-  if (bytes.length <= headerSize) throw new Error('壁纸目录加密文件格式无效。');
+  if (bytes.length <= headerSize)
+    throw new CatalogError('wallpaper.invalidEncryptedWallpaperCatalogFile');
   for (let index = 0; index < CATALOG_MAGIC.length; index += 1) {
-    if (bytes[index] !== CATALOG_MAGIC[index]) throw new Error('壁纸目录加密文件格式无效。');
+    if (bytes[index] !== CATALOG_MAGIC[index])
+      throw new CatalogError('wallpaper.invalidEncryptedWallpaperCatalogFile');
   }
   if (bytes[CATALOG_MAGIC.length] !== CATALOG_ENCRYPTION_VERSION) {
-    throw new Error('壁纸目录加密版本不匹配。');
+    throw new CatalogError('wallpaper.wallpaperEncryptionVersionMismatch');
   }
   const ivStart = CATALOG_MAGIC.length + 1;
   const tagStart = ivStart + 12;
@@ -180,7 +187,7 @@ async function decryptPayload(payload: ArrayBuffer, context: string): Promise<st
     const stream = new Blob([clear]).stream().pipeThrough(new DecompressionStream('gzip'));
     return await new Response(stream).text();
   } catch {
-    throw new Error('壁纸目录解密失败。');
+    throw new CatalogError('wallpaper.wallpaperCatalogDecryptionFailed');
   }
 }
 
@@ -204,11 +211,11 @@ function openCache(): Promise<IDBDatabase> {
     };
     request.onerror = () => {
       cacheDbPromise = undefined;
-      reject(request.error ?? new Error('无法打开壁纸本地缓存。'));
+      reject(request.error ?? new CatalogError('wallpaper.cantOpenLocalWallpaperCache'));
     };
     request.onblocked = () => {
       cacheDbPromise = undefined;
-      reject(new Error('无法打开壁纸本地缓存。'));
+      reject(new CatalogError('wallpaper.cantOpenLocalWallpaperCache'));
     };
   });
   return cacheDbPromise;
@@ -223,7 +230,8 @@ async function readCachedCatalog(key: string): Promise<PersistedCatalog | null> 
         .objectStore(CATALOG_CACHE_STORE)
         .get(key);
       request.onsuccess = () => resolve((request.result as PersistedCatalog | undefined) ?? null);
-      request.onerror = () => reject(request.error ?? new Error('无法读取壁纸本地缓存。'));
+      request.onerror = () =>
+        reject(request.error ?? new CatalogError('wallpaper.cantReadLocalWallpaperCache'));
     });
   } catch {
     return null;
@@ -238,7 +246,8 @@ async function writeCachedCatalog(record: PersistedCatalog): Promise<void> {
       const store = transaction.objectStore(CATALOG_CACHE_STORE);
       store.put(record);
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error('无法保存壁纸本地缓存。'));
+      transaction.onerror = () =>
+        reject(transaction.error ?? new CatalogError('wallpaper.cantSaveLocalWallpaperCache'));
     });
   } catch {
     // 本地缓存不可用时继续使用内存目录。
@@ -261,7 +270,7 @@ async function cleanupCachedCatalogs(version: string): Promise<void> {
         };
         transaction.oncomplete = () => resolve();
         transaction.onerror = () =>
-          reject(transaction.error ?? new Error('无法清理壁纸本地缓存。'));
+          reject(transaction.error ?? new CatalogError('wallpaper.cantClearLocalWallpaperCache'));
       });
     } catch {
       // 本地缓存不可用时继续使用内存目录。
@@ -272,7 +281,7 @@ async function cleanupCachedCatalogs(version: string): Promise<void> {
 
 function prepareCatalog(value: WallpaperCatalog, bucket: CatalogBucket): PreparedCatalog {
   if (value.schemaVersion !== 2 || bucketKey(value.deviceType, value.contentType) !== bucket) {
-    throw new Error('壁纸目录分片内容不匹配。');
+    throw new CatalogError('wallpaper.wallpaperCatalogFragmentMismatch');
   }
   for (const item of value.items) itemsById.set(item.id, item);
   const prepared = prepareCatalogIndex(value);
@@ -307,7 +316,10 @@ async function loadCatalog(bucket: CatalogBucket): Promise<PreparedCatalog> {
       cache: 'force-cache',
       signal: AbortSignal.timeout(20000),
     });
-    if (!response.ok) throw new Error(`无法加载壁纸目录（HTTP ${response.status}）。`);
+    if (!response.ok)
+      throw new CatalogError('wallpaper.couldntLoadWallpaperCatalogHttp', {
+        status: response.status,
+      });
     const payload = await response.arrayBuffer();
     const prepared = await decode(payload);
     await cleanupCachedCatalogs(version);
@@ -384,6 +396,16 @@ async function randomWallpapers(query: WallpaperRandomQuery): Promise<WallpaperI
   return [publicItem(selection)];
 }
 
+// Worker 只传递错误键，由主线程按当前语言显示。
+class CatalogError extends Error {
+  constructor(
+    key: string,
+    readonly params?: Record<string, number | string>,
+  ) {
+    super(key);
+  }
+}
+
 self.onmessage = async (event: MessageEvent<WallpaperWorkerRequest>) => {
   const request = event.data;
   const response: WallpaperWorkerResponse = { id: request.id, ok: true };
@@ -412,7 +434,10 @@ self.onmessage = async (event: MessageEvent<WallpaperWorkerRequest>) => {
     }
   } catch (error) {
     response.ok = false;
-    response.error = error instanceof Error ? error.message : '壁纸目录查询失败。';
+    if (error instanceof CatalogError) {
+      response.errorKey = error.message;
+      response.params = error.params;
+    } else if (error instanceof Error) response.error = error.message;
   }
   self.postMessage(response);
 };

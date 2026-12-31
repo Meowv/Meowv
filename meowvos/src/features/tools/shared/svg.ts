@@ -1,11 +1,12 @@
+import { defaultT } from '@/i18n';
 /** 清理 SVG 中的脚本、外部引用与事件属性后再交给浏览器解码。 */
 export async function sanitizeSvgSource(blob: Blob): Promise<Blob> {
   if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') {
-    throw new Error('当前浏览器无法安全解析 SVG');
+    throw new Error(defaultT('tools.browserCanTSafelyParseSvg'));
   }
   const doc = new DOMParser().parseFromString(await blob.text(), 'image/svg+xml');
   if (doc.querySelector('parsererror') || doc.documentElement.localName.toLowerCase() !== 'svg') {
-    throw new TypeError('SVG 内容无效');
+    throw new TypeError(defaultT('tools.invalidSvg'));
   }
   const blocked = new Set([
     'script',
@@ -66,7 +67,7 @@ export function svgFromDataUrl(dataUrl: string, width: number, height: number) {
 
 /** 将 PNG 字节封装为单帧 ICO（Vista+ 与预览 App 均支持 PNG 帧 ICO）。 */
 export function icoFromPng(png: Uint8Array, width: number, height: number): Uint8Array {
-  if (png.length > 0xffffffff - 22) throw new Error('图片过大，无法封装 ICO');
+  if (png.length > 0xffffffff - 22) throw new Error(defaultT('tools.imageTooLargeToPackageAs'));
   const buffer = new ArrayBuffer(22 + png.length);
   const view = new DataView(buffer);
   view.setUint16(0, 0, true);

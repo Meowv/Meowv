@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { activeLocale, type Translate } from '@/i18n';
 import { computed, inject, ref, watch, onBeforeUnmount } from 'vue';
-import type { Translate } from '@/i18n';
 import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/domain/desktop';
 import {
   WIDGET_TYPES,
@@ -107,7 +107,7 @@ async function submit() {
       inert
       :style="{ width: span.cols * 76 + 'px', height: span.rows * 76 + 'px', maxWidth: '100%' }"
     >
-      <WidgetRenderer :item="item" language="zh-CN" :t="t" preview />
+      <WidgetRenderer :item="item" :language="activeLocale" :t="t" preview />
     </DesktopWidgetTile>
   </div>
 </template>

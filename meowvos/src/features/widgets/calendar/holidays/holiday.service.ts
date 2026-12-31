@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import type ICAL from 'ical.js';
 import type {
   CalendarCoverage,
@@ -31,14 +32,17 @@ function requireValue(condition: unknown, message: string): asserts condition {
 function record(value: unknown): Record<string, unknown> {
   requireValue(
     value !== null && typeof value === 'object' && !Array.isArray(value),
-    '无效的数据结构',
+    defaultT('widget.calendar.invalidDataStructure'),
   );
   return value as Record<string, unknown>;
 }
 
 function boundedString(value: unknown, maximum = 200): string {
-  requireValue(typeof value === 'string' && value.trim().length > 0, '缺少必要的文本字段');
-  requireValue(value.length <= maximum, '文本字段过长');
+  requireValue(
+    typeof value === 'string' && value.trim().length > 0,
+    defaultT('widget.calendar.requiredTextFieldMissing'),
+  );
+  requireValue(value.length <= maximum, defaultT('widget.calendar.textFieldTooLong'));
   return value.trim();
 }
 
@@ -49,20 +53,32 @@ function optionalString(value: unknown, maximum: number): string | undefined {
 
 function validateSize(value: unknown): void {
   const serialized = typeof value === 'string' ? value : JSON.stringify(value);
-  requireValue(typeof serialized === 'string', '无效的日历数据');
-  requireValue(serialized.length <= MAX_HOLIDAY_BYTES, '日历数据超过大小限制');
-  requireValue(new TextEncoder().encode(serialized).length <= MAX_HOLIDAY_BYTES, '日历数据过大');
+  requireValue(typeof serialized === 'string', defaultT('widget.calendar.invalidCalendarData'));
+  requireValue(
+    serialized.length <= MAX_HOLIDAY_BYTES,
+    defaultT('widget.calendar.calendarDataExceedsSizeLimit'),
+  );
+  requireValue(
+    new TextEncoder().encode(serialized).length <= MAX_HOLIDAY_BYTES,
+    defaultT('widget.calendar.calendarDataTooLarge'),
+  );
 }
 
 function yearValue(value: string): number {
-  requireValue(/^\d{4}$/.test(value), '无效的年度');
+  requireValue(/^\d{4}$/.test(value), defaultT('widget.calendar.invalidYear'));
   const year = Number(value);
-  requireValue(year >= MIN_YEAR && year <= MAX_YEAR, '年度超出支持范围');
+  requireValue(
+    year >= MIN_YEAR && year <= MAX_YEAR,
+    defaultT('widget.calendar.yearOutsideSupportedRange'),
+  );
   return year;
 }
 
 function dateKey(value: unknown, allowEnd = false): DateKey {
-  requireValue(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value), '无效的日期');
+  requireValue(
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value),
+    defaultT('widget.calendar.invalidDate'),
+  );
   const [year, month, day] = value.split('-').map(Number);
   const civilDate = new Date(Date.UTC(year!, month! - 1, day!));
   requireValue(
@@ -71,7 +87,7 @@ function dateKey(value: unknown, allowEnd = false): DateKey {
       civilDate.getUTCDate() === day &&
       value >= MIN_DATE &&
       (allowEnd ? value <= MAX_END_DATE : value < MAX_END_DATE),
-    '日期超出范围或不存在',
+    defaultT('widget.calendar.dateOutOfRangeOrNonexistent'),
   );
   return value as DateKey;
 }
@@ -87,12 +103,15 @@ function addDays(value: DateKey, count: number): DateKey {
 
 function validateSpan(start: DateKey, end: DateKey): number {
   const duration = dayNumber(end) - dayNumber(start);
-  requireValue(duration > 0 && duration <= 31, '假期区间长度无效');
+  requireValue(duration > 0 && duration <= 31, defaultT('widget.calendar.invalidHolidayDuration'));
   return duration;
 }
 
 function validateFetchedAt(value: unknown): number {
-  requireValue(typeof value === 'number' && Number.isFinite(value) && value >= 0, '无效的获取时间');
+  requireValue(
+    typeof value === 'number' && Number.isFinite(value) && value >= 0,
+    defaultT('widget.calendar.invalidRetrievalTime'),
+  );
   return value;
 }
 
@@ -102,7 +121,7 @@ function announcementUrl(value: unknown): string | undefined {
   const parsed = new URL(url);
   requireValue(
     ['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password,
-    '无效的公告地址',
+    defaultT('widget.calendar.invalidAnnouncementUrl'),
   );
   return url;
 }
@@ -114,17 +133,20 @@ function sortEvents(events: HolidayEvent[]): HolidayEvent[] {
 }
 
 function validateEvents(events: HolidayEvent[]): void {
-  requireValue(events.length <= MAX_EVENTS, '日历事件数量超过限制');
+  requireValue(events.length <= MAX_EVENTS, defaultT('widget.calendar.tooManyCalendarEvents'));
   const statuses = new Map<DateKey, HolidayEvent['type']>();
   const ids = new Set<string>();
   for (const event of events) {
-    requireValue(!ids.has(event.id), '日历事件标识重复');
+    requireValue(!ids.has(event.id), defaultT('widget.calendar.duplicateCalendarEventId'));
     ids.add(event.id);
     const endDate = event.endDate ?? addDays(event.date, 1);
     validateSpan(event.date, endDate);
     for (let current = event.date; current < endDate; current = addDays(current, 1)) {
       const existing = statuses.get(current);
-      requireValue(!existing || existing === event.type, '同一天存在冲突的休班安排');
+      requireValue(
+        !existing || existing === event.type,
+        defaultT('widget.calendar.conflictingWorkSchedulesOnTheSame'),
+      );
       statuses.set(current, event.type);
     }
   }
@@ -147,7 +169,7 @@ function addPartialCoverage(
 
 function primaryOwner(event: HolidayEvent): number {
   const match = /^lanceliao:(\d{4}):/.exec(event.period?.id ?? '');
-  requireValue(match, '主源事件缺少年度归属');
+  requireValue(match, defaultT('widget.calendar.primaryEventMissingYear'));
   return yearValue(match[1]!);
 }
 
@@ -156,11 +178,17 @@ export function parsePrimaryHolidays(input: unknown, fetchedAt: number): Holiday
   const data = record(input);
   boundedString(data.Name);
   boundedString(data.Version, 40);
-  requireValue(data.Timezone === 'Asia/Shanghai', '主源时区不受支持');
+  requireValue(
+    data.Timezone === 'Asia/Shanghai',
+    defaultT('widget.calendar.unsupportedPrimaryTimeZone'),
+  );
   const updatedAt = boundedString(data.Generated, 80);
   const years = record(data.Years);
   const entries = Object.entries(years);
-  requireValue(entries.length > 0 && entries.length <= MAX_YEAR - MIN_YEAR + 1, '缺少年度安排');
+  requireValue(
+    entries.length > 0 && entries.length <= MAX_YEAR - MIN_YEAR + 1,
+    defaultT('widget.calendar.missingAnnualSchedule'),
+  );
   const events: HolidayEvent[] = [];
   const coverage: Record<number, CalendarCoverage> = {};
 
@@ -168,7 +196,7 @@ export function parsePrimaryHolidays(input: unknown, fetchedAt: number): Holiday
     const year = yearValue(yearKey);
     requireValue(
       Array.isArray(table) && table.length >= 6 && table.length <= 7,
-      `${year} 年安排不完整`,
+      defaultT('widget.calendar.incompleteScheduleFor', { year }),
     );
     const names = new Set<string>();
     for (const value of table) {
@@ -179,31 +207,40 @@ export function parsePrimaryHolidays(input: unknown, fetchedAt: number): Holiday
         holidayNames.length === 1 ||
           (holidayNames.length === 2 &&
             holidayNames.every((name) => ['中秋节', '国庆节'].includes(name))),
-        '无法识别合并假期名称',
+        defaultT('widget.calendar.unrecognizedCombinedHolidayName'),
       );
       for (const name of holidayNames) {
-        requireValue(ANNUAL_HOLIDAYS.includes(name) && !names.has(name), '年度假期名称缺失或重复');
+        requireValue(
+          ANNUAL_HOLIDAYS.includes(name) && !names.has(name),
+          defaultT('widget.calendar.missingOrDuplicateHolidayName'),
+        );
         names.add(name);
       }
       const startDate = dateKey(item.StartDate);
       const inclusiveEndDate = dateKey(item.EndDate);
       const endDate = dateKey(addDays(inclusiveEndDate, 1), true);
       const duration = validateSpan(startDate, endDate);
-      requireValue(duration === item.Duration, '假期天数与日期区间不一致');
+      requireValue(
+        duration === item.Duration,
+        defaultT('widget.calendar.holidayDurationDoesnTMatchDate'),
+      );
       requireValue(
         startDate <= `${year}-12-31` && inclusiveEndDate >= `${year}-01-01`,
-        '假期不属于声明的年度',
+        defaultT('widget.calendar.holidayOutsideDeclaredYear'),
       );
       requireValue(
         Array.isArray(item.CompDays) && item.CompDays.length <= 20,
-        '无效的补班日期列表',
+        defaultT('widget.calendar.invalidMakeupWorkdayList'),
       );
       const compDays = item.CompDays.map((value: unknown) => dateKey(value));
-      requireValue(new Set(compDays).size === compDays.length, '补班日期重复');
+      requireValue(
+        new Set(compDays).size === compDays.length,
+        defaultT('widget.calendar.duplicateMakeupWorkday'),
+      );
       for (const compDay of compDays) {
         requireValue(
           Math.abs(dayNumber(compDay) - dayNumber(startDate)) <= 62,
-          '补班日期距离关联假期过远',
+          defaultT('widget.calendar.makeupWorkdayTooFarFromHoliday'),
         );
       }
       const period: HolidayPeriod = {
@@ -230,7 +267,7 @@ export function parsePrimaryHolidays(input: unknown, fetchedAt: number): Holiday
       for (const compDay of compDays) {
         events.push({
           id: `${period.id}:${compDay}:workday`,
-          title: `${title}补班`,
+          title: defaultT('widget.calendar.makeupWorkday', { title }),
           date: compDay,
           endDate: addDays(compDay, 1),
           allDay: true,
@@ -241,7 +278,10 @@ export function parsePrimaryHolidays(input: unknown, fetchedAt: number): Holiday
         });
       }
     }
-    requireValue(names.size === ANNUAL_HOLIDAYS.length, `${year} 年安排不完整`);
+    requireValue(
+      names.size === ANNUAL_HOLIDAYS.length,
+      defaultT('widget.calendar.incompleteScheduleFor', { year }),
+    );
     coverage[year] = 'complete';
   }
   validateEvents(events);
@@ -261,7 +301,10 @@ function icalDate(
   allowEnd = false,
 ): DateKey {
   const property = component.getFirstProperty(name);
-  requireValue(property?.type === 'date', '备用源必须使用全天日期');
+  requireValue(
+    property?.type === 'date',
+    defaultT('widget.calendar.fallbackSourceRequiresAllDayDates'),
+  );
   return dateKey(property.toJSON()[3], allowEnd);
 }
 
@@ -273,14 +316,14 @@ function parseBackupFeed(
   validateSize(text);
   requireValue(
     /^BEGIN:VCALENDAR\r?\n/i.test(text.trim()) && /END:VCALENDAR\s*$/i.test(text),
-    '无效的 ICS 数据',
+    defaultT('widget.calendar.invalidIcsData'),
   );
   const calendar = new ical.Component(ical.parse(text));
-  requireValue(calendar.name === 'vcalendar', '无效的 ICS 日历');
+  requireValue(calendar.name === 'vcalendar', defaultT('widget.calendar.invalidIcsCalendar'));
   const components = calendar.getAllSubcomponents('vevent');
   requireValue(
     components.length > 0 && components.length <= MAX_EVENTS,
-    '备用源没有有效事件或数量过多',
+    defaultT('widget.calendar.missingOrExcessiveFallbackEvents'),
   );
   const events: HolidayEvent[] = [];
   for (const component of components) {
@@ -288,9 +331,12 @@ function parseBackupFeed(
       !['rrule', 'rdate', 'exdate', 'exrule', 'recurrence-id'].some((name) =>
         component.hasProperty(name),
       ),
-      '备用源仅支持明确日期，不接受重复规则',
+      defaultT('widget.calendar.fallbackSourceRequiresExplicitDatesWithout'),
     );
-    requireValue(!component.hasProperty('duration'), '备用源仅支持明确的起止日期');
+    requireValue(
+      !component.hasProperty('duration'),
+      defaultT('widget.calendar.fallbackSourceRequiresExplicitStartAnd'),
+    );
     const date = icalDate(component, 'dtstart');
     const endDate = component.hasProperty('dtend')
       ? icalDate(component, 'dtend', true)
@@ -353,7 +399,10 @@ export function mergeHolidaySnapshots(
   incoming: HolidaySnapshot,
 ): HolidaySnapshot {
   if (!previous) return incoming;
-  requireValue(previous.source === incoming.source, '不能合并不同来源的快照');
+  requireValue(
+    previous.source === incoming.source,
+    defaultT('widget.calendar.cantMergeSnapshotsFromDifferent'),
+  );
   if (previous.fetchedAt > incoming.fetchedAt) return previous;
   let retained: HolidayEvent[];
   const coverage: Record<number, CalendarCoverage> = {};
@@ -416,24 +465,33 @@ export function resolveHolidayData(snapshots: HolidaySnapshot[]): ResolvedHolida
 export function restoreHolidaySnapshot(input: unknown, source: HolidaySourceId): HolidaySnapshot {
   validateSize(input);
   const snapshot = record(input);
-  requireValue(snapshot.source === source, '缓存来源不匹配');
+  requireValue(snapshot.source === source, defaultT('widget.calendar.cacheSourceMismatch'));
   const fetchedAt = validateFetchedAt(snapshot.fetchedAt);
   requireValue(
     Array.isArray(snapshot.events) &&
       snapshot.events.length > 0 &&
       snapshot.events.length <= MAX_EVENTS,
-    '缓存事件无效',
+    defaultT('widget.calendar.invalidCachedEvent'),
   );
   const rawCoverage = record(snapshot.coverage);
   const coverage: Record<number, CalendarCoverage> = {};
   for (const [year, value] of Object.entries(rawCoverage)) {
-    requireValue(value === 'complete' || value === 'partial', '缓存覆盖状态无效');
+    requireValue(
+      value === 'complete' || value === 'partial',
+      defaultT('widget.calendar.invalidCacheCoverage'),
+    );
     coverage[yearValue(year)] = value;
   }
   const events = snapshot.events.map((value: unknown): HolidayEvent => {
     const event = record(value);
-    requireValue(event.source === source && event.allDay === true, '缓存事件来源或日期类型无效');
-    requireValue(event.type === 'dayoff' || event.type === 'workday', '缓存事件状态无效');
+    requireValue(
+      event.source === source && event.allDay === true,
+      defaultT('widget.calendar.invalidCachedEventSourceOrDate'),
+    );
+    requireValue(
+      event.type === 'dayoff' || event.type === 'workday',
+      defaultT('widget.calendar.invalidCachedEventStatus'),
+    );
     return {
       id: boundedString(event.id, 600),
       uid: optionalString(event.uid, 256),
@@ -457,9 +515,12 @@ export function restoreHolidaySnapshot(input: unknown, source: HolidaySourceId):
     }
     for (const event of events) {
       const owner = primaryOwner(event);
-      requireValue(years[owner], '缓存事件年度缺少完整校验');
+      requireValue(years[owner], defaultT('widget.calendar.cachedYearHasnTBeenFully'));
       const period = event.period!;
-      requireValue(period.source === source, '缓存假期来源不匹配');
+      requireValue(
+        period.source === source,
+        defaultT('widget.calendar.cachedHolidaySourceMismatch'),
+      );
       if (seen.has(period.id)) continue;
       seen.add(period.id);
       years[owner]!.push({
@@ -484,27 +545,27 @@ export function restoreHolidaySnapshot(input: unknown, source: HolidaySourceId):
     );
     requireValue(
       JSON.stringify(sortEvents(events)) === JSON.stringify(restored.events),
-      '缓存事件与年度安排不一致',
+      defaultT('widget.calendar.cachedEventDiffersFromAnnualSchedule'),
     );
     requireValue(
       Object.keys(coverage).length === Object.keys(restored.coverage).length &&
         Object.entries(coverage).every(
           ([year, value]) => restored.coverage[Number(year)] === value,
         ),
-      '缓存年度覆盖不一致',
+      defaultT('widget.calendar.cachedAnnualCoverageMismatch'),
     );
     return restored;
   }
   requireValue(
     snapshot.updatedAt === null && events.every((event) => !event.period),
-    '备用缓存包含不支持的元数据',
+    defaultT('widget.calendar.unsupportedFallbackCacheMetadata'),
   );
   const expectedCoverage: Record<number, CalendarCoverage> = {};
   addPartialCoverage(events, expectedCoverage);
   requireValue(
     Object.keys(coverage).length === Object.keys(expectedCoverage).length &&
       Object.entries(coverage).every(([year, value]) => value === expectedCoverage[Number(year)]),
-    '备用缓存不能声明完整年度',
+    defaultT('widget.calendar.fallbackCacheCanTDeclareFull'),
   );
   return { source, fetchedAt, updatedAt: null, events: sortEvents(events), coverage };
 }

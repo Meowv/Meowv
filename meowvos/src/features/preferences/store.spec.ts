@@ -127,7 +127,7 @@ it('starts without automatic locking and preserves an existing chosen interval',
   expect(settings.language).toBe('zh');
 
   // 旧数据仍可能含有不支持的语言；必须回退到中文。
-  settings.restoreStorage(null, { lockIdleTimeout: 300, language: 'en' as never });
+  settings.restoreStorage(null, { lockIdleTimeout: 300, language: 'fr' as never });
   expect(settings.lockIdleTimeout).toBe(300);
   expect(settings.language).toBe('zh');
 });
@@ -259,7 +259,17 @@ it('synchronizes the time zone and falls back to following the system', async ()
   settings.stopRemote();
 });
 
-it('defaults to Chinese and ignores unsupported stored or remote locales', async () => {
+it('restores English after local reload and switches back to Chinese', async () => {
+  const { settings, target } = setupStorage();
+  await settings.setLanguage('en');
+  const saved = await settings.readStorage(target);
+  expect(saved?.language).toBe('en');
+  settings.restoreStorage(target, saved);
+  expect(settings.t('common.language')).toBe('Language');
+  await settings.setLanguage('zh');
+  expect(settings.t('common.language')).toBe('语言');
+});
+it('defaults to Chinese and applies English from remote preferences', async () => {
   const settings = usePreferencesStore();
   settings.restoreStorage(null, null);
   expect(settings.language).toBe('zh');
@@ -270,7 +280,8 @@ it('defaults to Chinese and ignores unsupported stored or remote locales', async
     () => true,
   );
   expect(await settings.pullRemote()).toBe(true);
-  expect(settings.language).toBe('zh');
+  expect(settings.language).toBe('en');
+  expect(settings.t('common.language')).toBe('Language');
 });
 
 it('keeps the current theme color if browser storage rejects the replacement', async () => {

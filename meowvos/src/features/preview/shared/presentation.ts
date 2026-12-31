@@ -1,4 +1,4 @@
-import { defaultT as t } from '@/i18n';
+import { activeLocale, intlLocale, defaultT as t } from '@/i18n';
 export function displayName(value: string | undefined) {
   // File.name is normally just a basename. Do not display incidental paths or bidi control characters.
   const basename = value?.split(/[\\/]/).at(-1) ?? '';
@@ -10,7 +10,9 @@ export function displayName(value: string | undefined) {
 export function fileSize(bytes: number) {
   const index = bytes >= 1024 ** 3 ? 3 : bytes >= 1024 ** 2 ? 2 : bytes >= 1024 ? 1 : 0;
   return (
-    (bytes / 1024 ** index).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) +
+    (bytes / 1024 ** index).toLocaleString(intlLocale(activeLocale.value), {
+      maximumFractionDigits: 1,
+    }) +
     ' ' +
     ['B', 'KB', 'MB', 'GB'][index]
   );

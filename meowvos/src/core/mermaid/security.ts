@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 const BLOCKED_ELEMENT_NAMES = new Set([
   'animate',
   'animatemotion',
@@ -170,17 +171,17 @@ function hasInternalHref(element: Element): boolean {
  */
 export function sanitizeMermaidSvg(svg: string): string {
   if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') {
-    throw new Error('当前环境无法安全解析 Mermaid SVG。');
+    throw new Error(defaultT('mermaid.cantSafelyParseMermaidSvg'));
   }
 
   const parsed = new DOMParser().parseFromString(normalizeSvgMarkup(svg), 'image/svg+xml');
   if (parsed.querySelector('parsererror')) {
-    throw new Error('Mermaid 返回了无效 SVG。');
+    throw new Error(defaultT('mermaid.mermaidReturnedInvalidSvg'));
   }
 
   const root = parsed.documentElement;
   if (root.localName.toLocaleLowerCase() !== 'svg') {
-    throw new Error('Mermaid 返回内容不是 SVG。');
+    throw new Error(defaultT('mermaid.mermaidOutputIsnTSvg'));
   }
 
   for (const element of [root, ...root.querySelectorAll('*')]) {

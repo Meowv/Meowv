@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import DOMPurify from 'dompurify';
 import MarkdownIt from 'markdown-it';
 import { isNoteId } from '@/domain/note';
@@ -31,7 +32,7 @@ function renderer() {
     }
   });
   instance.renderer.rules.note_checkbox = (tokens, index) =>
-    `<input type="checkbox" disabled ${tokens[index]?.meta ? 'checked' : ''} aria-label="${tokens[index]?.meta ? '已完成' : '未完成'}"> `;
+    `<input type="checkbox" disabled ${tokens[index]?.meta ? 'checked' : ''} aria-label="${tokens[index]?.meta ? defaultT('common.completed') : defaultT('common.incomplete')}"> `;
   instance.renderer.rules.link_open = (tokens, index, options, env, self) => {
     const token = tokens[index]!;
     if (!isAllowedLinkUrl(token.attrGet('href'))) {

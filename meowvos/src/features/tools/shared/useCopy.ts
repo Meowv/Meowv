@@ -1,14 +1,17 @@
-import { ref, nextTick } from 'vue';
+import { defaultT } from '@/i18n';
+import { ref, computed, nextTick } from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 const COPY_ERROR_KEY = 'tools-copy-error';
 export function useCopy() {
-  const status = ref(''),
+  const statusKey = ref(''),
+    status = computed(() => (statusKey.value ? defaultT(statusKey.value) : '')),
+    copied = computed(() => statusKey.value === 'common.copied'),
     fallback = ref(''),
     manual = ref<HTMLInputElement | HTMLTextAreaElement>();
   let version = 0;
   function reset() {
     version++;
-    status.value = '';
+    statusKey.value = '';
     fallback.value = '';
   }
   async function copy(value: string) {
@@ -18,12 +21,12 @@ export function useCopy() {
       await navigator.clipboard.writeText(value);
       if (current !== version) return false;
       dismissToastKey(COPY_ERROR_KEY);
-      status.value = '已复制';
+      statusKey.value = 'common.copied';
       return true;
     } catch {
       if (current !== version) return false;
       fallback.value = value;
-      status.value = value ? '请手动复制' : '复制失败';
+      statusKey.value = value ? 'tools.copyManually' : 'common.copyFailed';
       showToast(status.value, { kind: 'error', key: COPY_ERROR_KEY });
       await nextTick();
       if (current === version) {
@@ -33,5 +36,5 @@ export function useCopy() {
       return false;
     }
   }
-  return { copy, status, fallback, manual, reset };
+  return { copy, copied, status, fallback, manual, reset };
 }

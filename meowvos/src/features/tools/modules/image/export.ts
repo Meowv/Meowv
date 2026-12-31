@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { canvas, encode } from '../../shared/files';
 import { paint, type Asset } from './paint';
 
@@ -20,7 +21,7 @@ export async function documentFrom(items: Asset[], options: PdfExportOptions, si
   const { PDFDocument } = await import('pdf-lib');
   const pdf = await PDFDocument.create();
   const margin = (options.marginMm * 72) / 25.4;
-  if (margin < 0 || margin > 150) throw new Error('边距范围为 0–150 mm');
+  if (margin < 0 || margin > 150) throw new Error(defaultT('tools.image.marginsMustBe0150Mm'));
   for (const item of items) {
     signal.throwIfAborted();
     const c = await paint(item, true);
@@ -94,7 +95,7 @@ export async function animate(
     ) ||
     (video && (!(start >= 0) || !(end > start) || end > video.duration + 0.05))
   )
-    throw Error('请检查片段时长与尺寸：视频需结束晚于开始且最多 180 帧，图片最多 50 帧');
+    throw Error(defaultT('tools.image.checkDurationAndDimensionsVideoMust'));
 
   const loopValue =
     options.loopCount !== undefined
@@ -124,7 +125,7 @@ export async function animate(
   });
   for (let i = 0; i < count; i++) {
     signal.throwIfAborted();
-    progress('编码 ' + (i + 1) + ' / ' + count);
+    progress(defaultT('tools.image.encoding') + (i + 1) + ' / ' + count);
     if (video) {
       await new Promise<void>((resolve, reject) => {
         const done = () => {
@@ -134,7 +135,7 @@ export async function animate(
         };
         const fail = () => {
           done();
-          reject(Error('无法读取视频帧'));
+          reject(Error(defaultT('tools.image.cantReadVideoFrame')));
         };
         const timer = setTimeout(fail, 6000);
         video.onseeked = () => {

@@ -38,7 +38,7 @@ const input = computed({
   },
 });
 const saveStatus = ref(
-  !hadSessionDraft && savedDraft ? t('tools.calculation-paper.statusRestored') : '',
+  !hadSessionDraft && savedDraft ? 'tools.calculation-paper.statusRestored' : '',
 );
 const saveError = ref(false);
 let ready = false;
@@ -66,18 +66,16 @@ function saveDraft(): void {
     if (input.value) localStorage.setItem(STORAGE_KEY, input.value);
     else localStorage.removeItem(STORAGE_KEY);
     setSaveStatus(
-      input.value
-        ? t('tools.calculation-paper.statusSaved')
-        : t('tools.calculation-paper.statusCleared'),
+      input.value ? 'tools.calculation-paper.statusSaved' : 'tools.calculation-paper.statusCleared',
     );
   } catch {
-    setSaveStatus(t('tools.calculation-paper.statusSaveFailed'), true);
+    setSaveStatus('tools.calculation-paper.statusSaveFailed', true);
   }
 }
 
 function queueSave(): void {
   if (saveTimer !== null) window.clearTimeout(saveTimer);
-  setSaveStatus(t('tools.calculation-paper.statusSaving'));
+  setSaveStatus('tools.calculation-paper.statusSaving');
   saveTimer = window.setTimeout(() => {
     saveTimer = null;
     saveDraft();
@@ -91,9 +89,9 @@ function clearDraft(): void {
   input.value = '';
   try {
     localStorage.removeItem(STORAGE_KEY);
-    setSaveStatus(t('tools.calculation-paper.statusCleared'));
+    setSaveStatus('tools.calculation-paper.statusCleared');
   } catch {
-    setSaveStatus(t('tools.calculation-paper.statusClearFailed'), true);
+    setSaveStatus('tools.calculation-paper.statusClearFailed', true);
   }
 }
 
@@ -136,7 +134,7 @@ onBeforeUnmount(() => {
         <span>{{ t('tools.calculation-paper.inputHeading') }}</span>
         <div class="bar calc-head-actions">
           <small :class="{ 'calc-save-error': saveError }" role="status">{{
-            saveStatus || t('tools.calculation-paper.lineRule')
+            saveStatus ? t(saveStatus) : t('tools.calculation-paper.lineRule')
           }}</small>
           <button
             type="button"

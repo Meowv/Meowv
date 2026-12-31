@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
+import { defaultT } from '@/i18n';
 import { overlaysLocked } from '@/shared/composables/useToast';
 import { computed, ref, watch } from 'vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
@@ -20,7 +21,7 @@ const selected = computed(() => new Set(props.values));
 const entries = computed(() => [
   {
     id: ALL,
-    label: props.allLabel ?? '全部',
+    label: props.allLabel ?? defaultT('common.all'),
     checked: selected.value.size === 0,
     checkbox: true,
   },
@@ -35,7 +36,7 @@ const summary = computed(
   () =>
     props.summary ??
     (selected.value.size === 0 || selected.value.size === props.options.length
-      ? (props.allLabel ?? '全部')
+      ? (props.allLabel ?? defaultT('common.all'))
       : (props.options.find((option) => selected.value.has(option.value))?.label ?? '')),
 );
 

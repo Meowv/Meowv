@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
 import { useToolCommands, useSelectedAction } from '../../session/commands';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { canvas, download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
 import { useCopy } from '../../shared/useCopy';
@@ -32,14 +33,14 @@ const svgText = ref(''),
   previewUrl = ref(''),
   dragging = ref(false),
   busy = ref(false);
-const { copy, status: copyStatus, fallback } = useCopy();
+const { copy, copied, reset: resetCopy, fallback } = useCopy();
 
-const levels = [
-  { value: 'L', label: 'L · 约 7% 容错' },
-  { value: 'M', label: 'M · 约 15% 容错' },
-  { value: 'Q', label: 'Q · 约 25% 容错' },
-  { value: 'H', label: 'H · 约 30% 容错' },
-];
+const levels = computed(() => [
+  { value: 'L', label: defaultT('tools.qr-code.l7Recovery') },
+  { value: 'M', label: defaultT('tools.qr-code.m15Recovery') },
+  { value: 'Q', label: defaultT('tools.qr-code.q25Recovery') },
+  { value: 'H', label: defaultT('tools.qr-code.h30Recovery') },
+]);
 const sizes = ['256', '512', '1024'];
 
 watch(
@@ -77,14 +78,14 @@ async function regenerate() {
     ]);
     if (id !== requestId) return;
     d.src = png;
-    if (d.tab === 'generate') track('生成二维码');
+    if (d.tab === 'generate') track('generate');
     svgText.value = svg;
     dismissToastKey('tools-qr-gen-error');
   } catch {
     if (id !== requestId) return;
     d.src = '';
     svgText.value = '';
-    showToast('内容超出当前纠错级别容量，请缩短文本或降低纠错级别', {
+    showToast(defaultT('tools.qr-code.contentExceedsTheCapacityForThis'), {
       kind: 'error',
       key: 'tools-qr-gen-error',
     });
@@ -98,7 +99,7 @@ watch(
     d.src = '';
     svgText.value = '';
     dismissToastKey('tools-qr-gen-error');
-    copyStatus.value = '';
+    resetCopy();
     clearTimeout(timer);
     timer = setTimeout(() => void regenerate(), 150);
     emit('dirty', !!d.text || !!d.scanResult);
@@ -132,17 +133,17 @@ function setPreview(file: File) {
 }
 
 async function decodeFile(file: File) {
-  if (file.size > 50 * 1024 ** 2) throw new Error('图片大小超过 50 MiB 上限');
+  if (file.size > 50 * 1024 ** 2) throw new Error(defaultT('tools.qr-code.imageExceeds50Mib'));
   if (
     !/\.(png|jpe?g|webp|gif)$/i.test(file.name) &&
     !/^image\/(png|jpeg|webp|gif)$/.test(file.type)
   ) {
-    throw new Error('请使用清晰的 PNG、JPEG、WebP 或 GIF 图片');
+    throw new Error(defaultT('tools.qr-code.chooseAClearPngJpegWebp'));
   }
   const bitmap = await createImageBitmap(file);
   try {
     if (bitmap.width * bitmap.height > 50_000_000) {
-      throw new Error('图片像素超过 5000 万上限，请缩小后再试');
+      throw new Error(defaultT('tools.qr-code.imageExceeds50MegapixelsResizeIt'));
     }
     const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
     const w = Math.max(1, Math.round(bitmap.width * scale)),
@@ -153,7 +154,7 @@ async function decodeFile(file: File) {
     const result = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, {
       inversionAttempts: 'attemptBoth',
     });
-    if (!result) throw new Error('未识别到二维码，请换用更清晰或正面对准的截图');
+    if (!result) throw new Error(defaultT('tools.qr-code.noQrCodeFoundTryA'));
     return result.data;
   } finally {
     bitmap.close();
@@ -171,7 +172,7 @@ async function read(files: File[]) {
     setPreview(file);
     dismissToastKey('tools-qr-scan-error');
     emit('dirty', true);
-    track('二维码识别');
+    track('scan');
     return true;
   } catch (error) {
     showToast(error instanceof Error ? error.message : String(error), {
@@ -222,16 +223,16 @@ onBeforeUnmount(() => {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
 });
 const track = useToolCommands(props, () => [
-  ['generate', '生成二维码', () => (d.tab = 'generate')],
-  ['scan', '识别二维码', () => (d.tab = 'scan')],
+  ['generate', defaultT('tools.qr-code.generateQrCode'), () => (d.tab = 'generate')],
+  ['scan', defaultT('tools.qr-code.readQrCode'), () => (d.tab = 'scan')],
   [
     'export',
-    '导出 ' + d.format.toUpperCase(),
+    defaultT('tools.qr-code.export') + d.format.toUpperCase(),
     saveCurrent,
     d.tab === 'generate' && !!d.src,
     'file',
   ],
-  ['copy-image', '复制图片', copyImage, d.tab === 'generate' && !!d.src, 'edit'],
+  ['copy-image', defaultT('common.copyImage'), copyImage, d.tab === 'generate' && !!d.src, 'edit'],
 ]);
 async function copyImage() {
   const id = requestId;
@@ -239,21 +240,25 @@ async function copyImage() {
     const blob = await (await fetch(d.src)).blob();
     if (id !== requestId) return;
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    if (id === requestId) showToast('已复制图片', { kind: 'success', key: 'tools-qr-copy' });
+    if (id === requestId)
+      showToast(defaultT('tools.qr-code.imageCopied'), { kind: 'success', key: 'tools-qr-copy' });
   } catch {
-    showToast('无法复制图片，请导出后使用', { kind: 'error', key: 'tools-qr-copy' });
+    showToast(defaultT('tools.qr-code.cantCopyImageExportIt'), {
+      kind: 'error',
+      key: 'tools-qr-copy',
+    });
   }
 }
 </script>
 
 <template>
   <div class="bar" style="justify-content: space-between">
-    <div class="seg" role="group" aria-label="二维码模式">
+    <div class="seg" role="group" :aria-label="defaultT('tools.qr-code.qrMode')">
       <button type="button" :aria-pressed="d.tab === 'generate'" @click="d.tab = 'generate'">
-        生成二维码
+        {{ defaultT('tools.qr-code.generateQrCode') }}
       </button>
       <button type="button" :aria-pressed="d.tab === 'scan'" @click="d.tab = 'scan'">
-        识别二维码
+        {{ defaultT('tools.qr-code.readQrCode') }}
       </button>
     </div>
   </div>
@@ -262,41 +267,43 @@ async function copyImage() {
     <div class="qr-columns">
       <section class="tool-card text-area-card">
         <div class="tool-card-head">
-          <span>二维码内容</span>
-          <small class="hint">{{ Array.from(d.text).length }} 字</small>
+          <span>{{ defaultT('tools.qr-code.qrContent') }}</span>
+          <small class="hint"
+            >{{ Array.from(d.text).length }} {{ defaultT('tools.qr-code.characters') }}</small
+          >
         </div>
         <textarea
-          aria-label="二维码内容"
+          :aria-label="defaultT('tools.qr-code.qrContent')"
           v-model="d.text"
-          placeholder="输入文本、链接或任意内容，自动实时生成…"
+          :placeholder="defaultT('tools.qr-code.enterTextALinkOrOther')"
         />
         <div class="qr-options">
           <label>
-            纠错级别
-            <select v-model="d.level" aria-label="纠错级别">
+            {{ defaultT('tools.qr-code.errorCorrection') }}
+            <select v-model="d.level" :aria-label="defaultT('tools.qr-code.errorCorrection')">
               <option v-for="level in levels" :key="level.value" :value="level.value">
                 {{ level.label }}
               </option>
             </select>
           </label>
           <label v-if="d.format === 'png'">
-            PNG 尺寸
-            <select v-model="d.size" aria-label="PNG 尺寸">
+            {{ defaultT('tools.qr-code.pngDimensions') }}
+            <select v-model="d.size" :aria-label="defaultT('tools.qr-code.pngDimensions')">
               <option v-for="s in sizes" :key="s" :value="s">{{ s }} × {{ s }} px</option>
             </select>
           </label>
           <label>
-            静区边距
-            <select v-model="d.margin" aria-label="静区边距">
-              <option value="4">标准（4 模块）</option>
-              <option value="8">宽（8 模块）</option>
+            {{ defaultT('tools.qr-code.quietZone') }}
+            <select v-model="d.margin" :aria-label="defaultT('tools.qr-code.quietZone')">
+              <option value="4">{{ defaultT('tools.qr-code.standard4Modules') }}</option>
+              <option value="8">{{ defaultT('tools.qr-code.wide8Modules') }}</option>
             </select>
           </label>
           <label>
-            导出格式
-            <select v-model="d.format" aria-label="导出格式">
-              <option value="png">PNG 位图</option>
-              <option value="svg">SVG 矢量（适合印刷）</option>
+            {{ defaultT('tools.qr-code.exportFormat') }}
+            <select v-model="d.format" :aria-label="defaultT('tools.qr-code.exportFormat')">
+              <option value="png">{{ defaultT('tools.qr-code.pngBitmap') }}</option>
+              <option value="svg">{{ defaultT('tools.qr-code.svgVectorForPrint') }}</option>
             </select>
           </label>
         </div>
@@ -304,25 +311,35 @@ async function copyImage() {
 
       <section class="tool-card qr-preview-card">
         <div class="tool-card-head">
-          <span>实时预览</span>
+          <span>{{ defaultT('tools.qr-code.livePreview') }}</span>
           <div class="bar">
-            <button :disabled="!d.src" @click="copyImage">复制图片</button>
+            <button :disabled="!d.src" @click="copyImage">
+              {{ defaultT('common.copyImage') }}
+            </button>
             <button class="primary" :disabled="!d.src || !svgText" @click="saveCurrent">
-              导出 {{ d.format.toUpperCase() }}
+              {{ defaultT('common.export') }} {{ d.format.toUpperCase() }}
             </button>
           </div>
         </div>
         <div class="qr-canvas-box">
-          <img v-if="d.src" :src="d.src" :alt="'二维码预览'" class="qr-image" />
+          <img
+            v-if="d.src"
+            :src="d.src"
+            :alt="defaultT('tools.qr-code.qrCodePreview')"
+            class="qr-image"
+          />
           <span v-else class="qr-empty hint"
             ><UiIcon name="qrcode" :size="42" />{{
-              d.text ? '正在生成…' : '输入内容后自动生成二维码'
+              d.text
+                ? defaultT('tools.qr-code.generating')
+                : defaultT('tools.qr-code.enterContentToGenerateAQr')
             }}</span
           >
         </div>
         <small v-if="d.src" class="hint"
-          >{{ d.format === 'png' ? d.size + ' px' : 'SVG' }} · 纠错 {{ d.level }} ·
-          本地生成，不上传内容</small
+          >{{ d.format === 'png' ? d.size + ' px' : 'SVG' }}
+          {{ defaultT('tools.qr-code.correction') }} {{ d.level }}
+          {{ defaultT('tools.qr-code.generatedLocallyNoUploads') }}</small
         >
       </section>
     </div>
@@ -334,7 +351,7 @@ async function copyImage() {
         class="tool-card drop-zone"
         :class="{ dragging }"
         tabindex="0"
-        aria-label="二维码图片投放区"
+        :aria-label="defaultT('tools.qr-code.qrImageDropZone')"
         @dragover.prevent="dragging = true"
         @dragleave="dragging = false"
         @drop.prevent="
@@ -345,37 +362,39 @@ async function copyImage() {
       >
         <div class="drop-zone-head">
           <ImportFiles
-            label="选择二维码图片"
+            :label="defaultT('tools.qr-code.chooseQrImage')"
             accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
             :disabled="busy"
             @files="read"
           />
-          <small class="hint">或拖拽图片到此，也可直接按 ⌘/Ctrl + V 粘贴截图</small>
+          <small class="hint">{{ defaultT('tools.qr-code.dropAnImageHereOrPress') }}</small>
         </div>
         <div class="scan-preview">
-          <img v-if="previewUrl" :src="previewUrl" alt="待识别的二维码图片" />
-          <span v-else class="hint">支持反色二维码（黑底白码）与超大图自动缩放</span>
+          <img v-if="previewUrl" :src="previewUrl" :alt="defaultT('tools.qr-code.qrImageToScan')" />
+          <span v-else class="hint">{{
+            defaultT('tools.qr-code.supportsInvertedCodesAndAutomaticScaling')
+          }}</span>
         </div>
-        <small class="hint">单张限 50 MiB / 5000 万像素 · 仅在本机解码</small>
+        <small class="hint">{{ defaultT('tools.qr-code.upTo50Mib50Megapixels') }}</small>
       </section>
 
       <section class="tool-card text-area-card">
         <div class="tool-card-head">
-          <span>识别结果</span>
+          <span>{{ defaultT('tools.qr-code.scanResult') }}</span>
           <div class="bar">
             <button type="button" :disabled="!d.scanResult" @click="copy(d.scanResult)">
-              {{ copyStatus === '已复制' ? '✓ 已复制' : '复制' }}
+              {{ copied ? defaultT('tools.qr-code.copied') : defaultT('common.copy') }}
             </button>
             <button type="button" class="primary" :disabled="!d.scanResult" @click="useResult">
-              以此生成二维码
+              {{ defaultT('tools.qr-code.generateQrCodeFromResult') }}
             </button>
           </div>
         </div>
         <textarea
           readonly
-          aria-label="二维码识别结果"
+          :aria-label="defaultT('tools.qr-code.qrScanResult')"
           :value="d.scanResult"
-          placeholder="识别到的内容显示在这里，不会覆盖其他草稿"
+          :placeholder="defaultT('tools.qr-code.decodedContentAppearsHereWithoutOverwriting')"
         />
       </section>
     </div>
@@ -385,7 +404,7 @@ async function copyImage() {
     v-if="fallback"
     readonly
     :value="fallback"
-    aria-label="手动复制识别结果"
+    :aria-label="defaultT('tools.qr-code.copyResultManually')"
     @focus="($event.target as HTMLInputElement).select()"
   />
 </template>

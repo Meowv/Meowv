@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 export const specialSymbolCategoryIds = [
   'Popular',
   'Letters',
@@ -21,15 +22,33 @@ export interface CharacterItem {
 }
 
 export const categoryLabels: Record<SpecialSymbolCategoryId, string> = {
-  Popular: '常用',
-  Letters: '字母',
-  Punctuation: '标点',
-  Math: '数学',
-  Numbers: '数字序号',
-  Currency: '货币',
-  Symbols: '符号',
-  Hieroglyphs: '象形字符',
-  Arrows: '箭头',
+  get Popular() {
+    return defaultT('tools.special-symbols.popular');
+  },
+  get Letters() {
+    return defaultT('tools.special-symbols.letters');
+  },
+  get Punctuation() {
+    return defaultT('tools.special-symbols.punctuation');
+  },
+  get Math() {
+    return defaultT('tools.special-symbols.math');
+  },
+  get Numbers() {
+    return defaultT('tools.special-symbols.numbers');
+  },
+  get Currency() {
+    return defaultT('tools.special-symbols.currency');
+  },
+  get Symbols() {
+    return defaultT('tools.special-symbols.symbols');
+  },
+  get Hieroglyphs() {
+    return defaultT('tools.special-symbols.hieroglyphs');
+  },
+  get Arrows() {
+    return defaultT('tools.special-symbols.arrows');
+  },
   Emoji: 'Emoji',
 };
 

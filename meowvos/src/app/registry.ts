@@ -48,7 +48,7 @@ export function enabledFeatures(): FeatureApp[] {
   );
 }
 
-export function lazyWindow(load: FeatureWindow['load'], name = '') {
+export function lazyWindow(load: FeatureWindow['load'], nameKey = '') {
   return defineComponent({
     inheritAttrs: false,
     setup(_, { attrs, slots }) {
@@ -81,7 +81,12 @@ export function lazyWindow(load: FeatureWindow['load'], name = '') {
           },
           delay: 180,
           loadingComponent: () =>
-            h(AppContentState, { kind: 'loading', label: name + defaultT('common.loading') }),
+            h(AppContentState, {
+              kind: 'loading',
+              label: [nameKey && defaultT(nameKey), defaultT('common.loading')]
+                .filter(Boolean)
+                .join(' '),
+            }),
         });
       }
       retry();
@@ -111,7 +116,7 @@ for (const definition of enabledFeatures().flatMap((feature) => feature.windows 
     ...definition,
     ...(app && { stage: { key: app.id, icon: app.icon }, showInDock: true }),
     load,
-    component: lazyWindow(load, app ? defaultT(app.titleKey) : undefined),
+    component: lazyWindow(load, app?.titleKey),
   });
 }
 

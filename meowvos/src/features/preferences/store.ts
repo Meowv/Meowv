@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ApiError } from '@/core/api';
 import type { Preferences, PreferencesEnvelope } from '@/core/api/types';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
@@ -20,7 +20,7 @@ import {
   normalizeDesktopScrollDirection,
   type DesktopScrollDirection,
 } from '@/domain/desktop';
-import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n';
+import { activeLocale, DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n';
 import { mergeWoodenFish, normalizeWoodenFish } from '@/domain/woodenFish';
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme';
 import { supportedTimeZone } from '@/shared/time/timeZones';
@@ -273,6 +273,13 @@ function readDock(source: Partial<Record<keyof DockPreferences, unknown>>): Dock
 
 export const usePreferencesStore = defineStore('settings', () => {
   const language = ref<Locale>(DEFAULT_LOCALE);
+  watch(
+    language,
+    (value) => {
+      activeLocale.value = value;
+    },
+    { immediate: true, flush: 'sync' },
+  );
   const lockIdleTimeout = ref<number>(0);
   const holdSpaceToLock = ref(false);
   /**

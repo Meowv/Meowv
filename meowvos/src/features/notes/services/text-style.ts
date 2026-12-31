@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 export interface NoteTextStyleAction {
   label: string;
   title: string;
@@ -29,7 +30,7 @@ const wrap = (
     };
   }
   return {
-    text: `${prefix}${before}${selected || '文本'}${after}${suffix}`,
+    text: `${prefix}${before}${selected || defaultT('notes.text')}${after}${suffix}`,
     selectionStart: start + before.length,
     selectionEnd: start + before.length + (selected ? selected.length : 0),
   };
@@ -60,55 +61,75 @@ const prefixLine = (
 export const NOTE_TEXT_ACTIONS: NoteTextStyleAction[] = [
   {
     label: 'B',
-    title: '加粗',
+    get title() {
+      return defaultT('notes.bold');
+    },
     shortcut: { key: 'b' },
     apply: (text, start, end) => wrap(text, start, end, '**', '**'),
   },
   {
     label: 'I',
-    title: '斜体',
+    get title() {
+      return defaultT('notes.italic');
+    },
     shortcut: { key: 'i' },
     apply: (text, start, end) => wrap(text, start, end, '*', '*'),
   },
   {
     label: 'S',
-    title: '删除线',
+    get title() {
+      return defaultT('notes.strikethrough');
+    },
     shortcut: { key: 'x', shift: true },
     apply: (text, start, end) => wrap(text, start, end, '~~', '~~'),
   },
   {
     label: '`',
-    title: '行内代码',
+    get title() {
+      return defaultT('notes.inlineCode');
+    },
     apply: (text, start, end) => wrap(text, start, end, '`', '`'),
   },
   {
     label: 'H1',
-    title: '一级标题',
+    get title() {
+      return defaultT('notes.heading1');
+    },
     apply: (text, start, end) => prefixLine(text, start, end, '# ', '# '),
   },
   {
     label: 'H2',
-    title: '二级标题',
+    get title() {
+      return defaultT('notes.heading2');
+    },
     apply: (text, start, end) => prefixLine(text, start, end, '## ', '## '),
   },
   {
     label: '•',
-    title: '无序列表',
+    get title() {
+      return defaultT('notes.bulletedList');
+    },
     apply: (text, start, end) => prefixLine(text, start, end, '- ', '- '),
   },
   {
     label: '1.',
-    title: '有序列表',
+    get title() {
+      return defaultT('notes.numberedList');
+    },
     apply: (text, start, end) => prefixLine(text, start, end, '1. ', '1. '),
   },
   {
     label: '❝',
-    title: '引用',
+    get title() {
+      return defaultT('notes.quote');
+    },
     apply: (text, start, end) => prefixLine(text, start, end, '> ', '> '),
   },
   {
     label: '—',
-    title: '分隔线',
+    get title() {
+      return defaultT('notes.divider');
+    },
     apply: (text, start, end) => {
       const before = text.slice(0, start);
       const suffix = text.slice(end);

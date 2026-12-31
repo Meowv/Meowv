@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import ToolSplitView from '../../components/ToolSplitView.vue';
 import { useToolCommands, useSelectedAction } from '../../session/commands';
 import { computed, ref, watch } from 'vue';
@@ -29,13 +30,13 @@ d.urlSafe ??= '0';
 d.urlScope ??= 'component';
 d.hexFormat ??= 'spaced';
 
-const modes = [
+const modes = computed(() => [
   { id: 'Base64', label: 'Base64' },
   { id: 'URL', label: 'URL' },
   { id: 'Unicode', label: 'Unicode' },
-  { id: 'HTML', label: 'HTML 实体' },
+  { id: 'HTML', label: defaultT('tools.encoding-converter.htmlEntities') },
   { id: 'Hex', label: 'Hex' },
-];
+]);
 
 const transformation = computed(() => {
   try {
@@ -63,7 +64,10 @@ watch(
 );
 
 function stats(value: string) {
-  return `${Array.from(value).length} 字符 · ${new TextEncoder().encode(value).length} 字节`;
+  return defaultT('tools.encoding-converter.charactersBytes', {
+    characters: Array.from(value).length,
+    bytes: new TextEncoder().encode(value).length,
+  });
 }
 
 function swapDirection() {
@@ -73,7 +77,7 @@ function swapDirection() {
 }
 function loadExample() {
   d.dir = 'encode';
-  d.text = '你好，MeowvOS 👋';
+  d.text = defaultT('tools.encoding-converter.helloMeowvos');
 }
 function clearAll() {
   d.text = '';
@@ -86,7 +90,7 @@ function saveTxt() {
     `meowv-${d.mode.toLowerCase()}.txt`,
   );
 }
-const { copy, status, fallback, manual, reset } = useCopy();
+const { copy, copied, fallback, manual, reset } = useCopy();
 const previous = ref<string>();
 watch(
   () => d.text,
@@ -115,12 +119,12 @@ watch(
 const options = ref(false),
   picker = ref<InstanceType<typeof ImportFiles>>();
 const track = useToolCommands(props, () => [
-  ['encode', '编码', () => (d.dir = 'encode')],
-  ['decode', '解码', () => (d.dir = 'decode')],
-  ['swap', '交换', swapDirection, !!transformation.value.value],
-  ['clear', '清空内容', clearAll, !!d.text, 'edit'],
-  ['open', '打开文件', () => picker.value?.open(), true, 'file'],
-  ['export', '导出', saveTxt, !!d.result, 'file'],
+  ['encode', defaultT('tools.encoding-converter.encode'), () => (d.dir = 'encode')],
+  ['decode', defaultT('tools.encoding-converter.decode'), () => (d.dir = 'decode')],
+  ['swap', defaultT('common.swap'), swapDirection, !!transformation.value.value],
+  ['clear', defaultT('tools.encoding-converter.clearContent'), clearAll, !!d.text, 'edit'],
+  ['open', defaultT('tools.encoding-converter.openFile'), () => picker.value?.open(), true, 'file'],
+  ['export', defaultT('common.export'), saveTxt, !!d.result, 'file'],
 ]);
 watch(
   () => props.action,
@@ -142,10 +146,18 @@ watch(
 
 <template>
   <div class="bar">
-    <select class="type-select" aria-label="编码类型" v-model="d.mode">
+    <select
+      class="type-select"
+      :aria-label="defaultT('tools.encoding-converter.encodingType')"
+      v-model="d.mode"
+    >
       <option v-for="m in modes" :key="m.id" :value="m.id">{{ m.label }}</option>
     </select>
-    <div class="seg types" role="group" aria-label="编码类型">
+    <div
+      class="seg types"
+      role="group"
+      :aria-label="defaultT('tools.encoding-converter.encodingType')"
+    >
       <button
         v-for="m in modes"
         :key="m.id"
@@ -156,19 +168,23 @@ watch(
         {{ m.label }}
       </button>
     </div>
-    <div class="seg" role="group" aria-label="转换方向">
+    <div
+      class="seg"
+      role="group"
+      :aria-label="defaultT('tools.encoding-converter.conversionDirection')"
+    >
       <button type="button" :aria-pressed="d.dir === 'encode'" @click="d.dir = 'encode'">
-        编码
+        {{ defaultT('tools.encoding-converter.encode') }}
       </button>
       <button type="button" :aria-pressed="d.dir === 'decode'" @click="d.dir = 'decode'">
-        解码
+        {{ defaultT('tools.encoding-converter.decode') }}
       </button>
     </div>
     <button
       type="button"
       class="swap-btn"
-      title="交换输入与结果"
-      aria-label="交换并反转方向"
+      :title="defaultT('tools.encoding-converter.swapInputAndOutput')"
+      :aria-label="defaultT('tools.encoding-converter.swapAndReverseDirection')"
       :disabled="!!transformation.error || !transformation.value"
       @click="swapDirection"
     >
@@ -180,7 +196,7 @@ watch(
       :aria-expanded="options"
       @click="options = !options"
     >
-      <UiIcon name="adjustments" :size="18" />配置
+      <UiIcon name="adjustments" :size="18" />{{ defaultT('tools.encoding-converter.options') }}
     </button>
   </div>
   <div
@@ -194,25 +210,37 @@ watch(
         :checked="d.urlSafe === '1'"
         @change="d.urlSafe = ($event.target as HTMLInputElement).checked ? '1' : '0'"
       />
-      URL Safe（-_ 替换 +/、省略尾部 =）
+      {{ defaultT('tools.encoding-converter.urlSafeReplaceWithAndOmit') }}
     </label>
     <label v-if="d.mode === 'URL'">
-      范围
-      <select v-model="d.urlScope" aria-label="URL 编码范围">
-        <option value="component">URL 组件（encodeURIComponent）</option>
-        <option value="full">完整 URL（encodeURI，保留 ://）</option>
+      {{ defaultT('tools.encoding-converter.range') }}
+      <select
+        v-model="d.urlScope"
+        :aria-label="defaultT('tools.encoding-converter.urlEncodingScope')"
+      >
+        <option value="component">
+          {{ defaultT('tools.encoding-converter.urlComponentEncodeuricomponent') }}
+        </option>
+        <option value="full">
+          {{ defaultT('tools.encoding-converter.fullUrlEncodeuriPreserve') }}
+        </option>
       </select>
     </label>
     <label v-if="d.mode === 'Hex'">
-      格式
-      <select v-model="d.hexFormat" aria-label="Hex 输出格式">
-        <option value="spaced">48 65（空格分隔）</option>
-        <option value="compact">4865（连续）</option>
+      {{ defaultT('tools.encoding-converter.format') }}
+      <select
+        v-model="d.hexFormat"
+        :aria-label="defaultT('tools.encoding-converter.hexOutputFormat')"
+      >
+        <option value="spaced">{{ defaultT('tools.encoding-converter.4865Spaced') }}</option>
+        <option value="compact">{{ defaultT('tools.encoding-converter.4865Compact') }}</option>
         <option value="prefixed">0x48 0x65</option>
         <option value="escaped">\x48\x65</option>
       </select>
     </label>
-    <span class="hint">实时转换，无需手动执行</span>
+    <span class="hint">{{
+      defaultT('tools.encoding-converter.convertsAutomaticallyAsYouType')
+    }}</span>
   </div>
 
   <ToolSplitView sync>
@@ -220,12 +248,16 @@ watch(
       <div class="tool-card-head">
         <span
           >{{ modes.find((m) => m.id === d.mode)?.label }}
-          {{ d.dir === 'encode' ? '输入' : '待解码' }}</span
+          {{
+            d.dir === 'encode'
+              ? defaultT('tools.encoding-converter.input')
+              : defaultT('tools.encoding-converter.encodedInput')
+          }}</span
         >
         <div class="bar">
           <ImportFiles
             ref="picker"
-            label="打开文件"
+            :label="defaultT('tools.encoding-converter.openFile')"
             accept=".txt,.text,text/plain"
             :primary="false"
             @files="readFile"
@@ -237,17 +269,26 @@ watch(
               previous = undefined;
             "
           >
-            撤销导入</button
-          ><button type="button" @click="loadExample">示例</button>
-          <button type="button" :disabled="!d.text" aria-label="清空输入" @click="clearAll">
+            {{ defaultT('tools.encoding-converter.undoImport') }}</button><button
+            type="button"
+            @click="loadExample"
+          >
+            {{ defaultT('common.sample') }}
+          </button>
+          <button
+            type="button"
+            :disabled="!d.text"
+            :aria-label="defaultT('tools.encoding-converter.clearInput')"
+            @click="clearAll"
+          >
             <UiIcon name="delete" :size="18" />
           </button>
         </div>
       </div>
       <textarea
-        aria-label="转换输入"
+        :aria-label="defaultT('tools.encoding-converter.conversionInput')"
         v-model="d.text"
-        placeholder="输入要转换的文本…"
+        :placeholder="defaultT('tools.encoding-converter.enterTextToConvert')"
         spellcheck="false"
       />
       <small class="hint">{{ stats(d.text) }}</small>
@@ -258,32 +299,36 @@ watch(
         <div class="tool-card-head">
           <span
             >{{ modes.find((m) => m.id === d.mode)?.label }}
-            {{ d.dir === 'encode' ? '编码结果' : '解码结果' }}</span
+            {{
+              d.dir === 'encode'
+                ? defaultT('tools.encoding-converter.encodedResult')
+                : defaultT('tools.encoding-converter.decodedResult')
+            }}</span
           >
           <div class="bar">
             <button
               type="button"
               :disabled="!transformation.value || !!transformation.error"
-              aria-label="复制结果"
-              title="复制结果"
+              :aria-label="defaultT('common.copyResult')"
+              :title="defaultT('common.copyResult')"
               @click="copy(transformation.value)"
             >
-              <UiIcon :name="status === '已复制' ? 'confirm' : 'copy'" :size="18" />
+              <UiIcon :name="copied ? 'confirm' : 'copy'" :size="18" />
             </button>
             <button
               type="button"
               :disabled="!transformation.value || !!transformation.error"
               @click="saveTxt"
             >
-              保存
+              {{ defaultT('common.save') }}
             </button>
           </div>
         </div>
         <textarea
-          aria-label="转换结果"
+          :aria-label="defaultT('tools.encoding-converter.conversionResult')"
           readonly
           :value="transformation.value"
-          placeholder="转换结果实时显示"
+          :placeholder="defaultT('tools.encoding-converter.resultsUpdateAsYouType')"
         />
         <small class="hint">{{ stats(transformation.value) }}</small>
       </section></template
@@ -295,7 +340,7 @@ watch(
     ref="manual"
     readonly
     :value="fallback"
-    aria-label="手动复制内容"
+    :aria-label="defaultT('tools.encoding-converter.copyContentManually')"
     @focus="($event.target as HTMLInputElement).select()"
   />
 </template>

@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { parse, stringify, isLosslessNumber } from 'lossless-json';
 import { load as loadYaml, YAMLException } from 'js-yaml';
 
@@ -25,7 +26,10 @@ export function uncomment(text: string, stripTrailingCommas = true) {
       if (end < 0) {
         const line = text.slice(0, i).split('\n').length;
         throw new Error(
-          `第 ${line} 行第 ${text.slice(text.lastIndexOf('\n', i - 1) + 1, i).length + 1} 列存在未闭合的块注释`,
+          defaultT('tools.lineColumnUnclosedBlockComment', {
+            line,
+            column: text.slice(text.lastIndexOf('\n', i - 1) + 1, i).length + 1,
+          }),
         );
       }
       for (let j = i; j <= end + 1; j++) {
@@ -71,7 +75,7 @@ function quotedSegment(source: string, start: number) {
     if (escaped === undefined) break;
     if (escaped === 'u') {
       const hex = source.slice(index + 1, index + 5);
-      if (!/^[\da-f]{4}$/i.test(hex)) throw new Error('路径中的 Unicode 转义无效');
+      if (!/^[\da-f]{4}$/i.test(hex)) throw new Error(defaultT('tools.invalidUnicodeEscapeInPath'));
       value += String.fromCharCode(parseInt(hex, 16));
       index += 5;
       continue;
@@ -82,7 +86,7 @@ function quotedSegment(source: string, start: number) {
       ] ?? escaped;
     index++;
   }
-  throw new Error('路径中的字符串未闭合');
+  throw new Error(defaultT('tools.unclosedStringInPath'));
 }
 
 function bracketSegment(source: string, start: number) {
@@ -90,15 +94,15 @@ function bracketSegment(source: string, start: number) {
   if (source[index] === '"' || source[index] === "'") {
     const parsed = quotedSegment(source, index);
     index = skipWs(source, parsed.next);
-    if (source[index] !== ']') throw new Error('路径缺少右中括号 “]”');
+    if (source[index] !== ']') throw new Error(defaultT('tools.missingClosingBracketInPath'));
     return { value: parsed.value, next: index + 1 };
   }
   const numberStart = index;
   while (index < source.length && /\d/.test(source[index]!)) index++;
-  if (numberStart === index) throw new Error('数组下标必须是非负整数或带引号的键名');
+  if (numberStart === index) throw new Error(defaultT('tools.arrayIndexMustBeANonnegative'));
   const raw = source.slice(numberStart, index);
   index = skipWs(source, index);
-  if (source[index] !== ']') throw new Error('路径缺少右中括号 “]”');
+  if (source[index] !== ']') throw new Error(defaultT('tools.missingClosingBracketInPath'));
   return { value: raw, next: index + 1 };
 }
 
@@ -121,7 +125,7 @@ export function parseJsonPath(expression: string): string[] {
       index = skipWs(source, index + 1);
       const start = index;
       while (index < source.length && /[\w$]/.test(source[index]!)) index++;
-      if (start === index) throw new Error('点号后必须是属性名');
+      if (start === index) throw new Error(defaultT('tools.expectedAPropertyNameAfterThe'));
       segments.push(source.slice(start, index));
       continue;
     }
@@ -137,10 +141,11 @@ export function parseJsonPath(expression: string): string[] {
       segments.push(source.slice(start, index));
       continue;
     }
-    throw new Error('路径只支持属性名、点号和数组下标');
+    throw new Error(defaultT('tools.pathsSupportOnlyPropertyNamesDots'));
   }
   for (const segment of segments) {
-    if (UNSAFE_KEYS.has(segment)) throw new Error(`不支持访问特殊属性 “${segment}”`);
+    if (UNSAFE_KEYS.has(segment))
+      throw new Error(defaultT('tools.accessToSpecialPropertyIsUnsupported', { segment }));
   }
   return segments;
 }
@@ -211,7 +216,7 @@ export function stripComments(text: string): string {
       result += ch;
     }
   }
-  if (blockComment) throw new Error(`第 ${blockStartLine} 行存在未闭合的块注释`);
+  if (blockComment) throw new Error(defaultT('tools.lineUnclosedBlockComment', { blockStartLine }));
   return result;
 }
 
@@ -227,10 +232,10 @@ export function filterJsonText(text: string, expression: string): string {
   } catch (error) {
     const reason =
       text.trim() && !analyzeJson(text, false).ok
-        ? `请先修复 JSON：${analyzeJson(text, false).reason}`
+        ? defaultT('tools.fixJsonFirst', { reason: analyzeJson(text, false).reason })
         : error instanceof Error
           ? error.message
-          : '过滤表达式无效';
+          : defaultT('tools.invalidFilterExpression');
     return `// ${reason}`;
   }
 }
@@ -269,7 +274,7 @@ export function format(
   const value = path
     ? (() => {
         const result = getPathValue(parse(uncomment(text)), parseJsonPath(path));
-        if (!result.found) throw new Error('路径不存在');
+        if (!result.found) throw new Error(defaultT('tools.pathNotFound'));
         return result.value;
       })()
     : parse(strict ? text : uncomment(text));
@@ -296,7 +301,9 @@ export function jsonErrorPosition(text: string, error: unknown) {
     const offset = Math.max(0, Math.min(text.length, Number(match[1])));
     return { offset, ...offsetToLineCol(text, offset) };
   }
-  const lineMatch = message.match(/第\s*(\d+)\s*行(?:第\s*(\d+)\s*列)?/);
+  const lineMatch =
+    message.match(/Line\s+(\d+)(?:,\s*column\s+(\d+))?:/i) ??
+    message.match(/第\s*(\d+)\s*行(?:第\s*(\d+)\s*列)?/);
   if (lineMatch) {
     const lines = text.split('\n');
     const line = Math.min(lines.length, Math.max(1, Number(lineMatch[1])));
@@ -310,16 +317,16 @@ export function jsonErrorPosition(text: string, error: unknown) {
 }
 
 const JSON_REASON_PATTERNS: [RegExp, string][] = [
-  [/Object value expected after ':'/i, '冒号后缺少属性值'],
-  [/Colon ':' expected after property name/i, '属性名后缺少冒号“:”'],
-  [/Comma ',' expected after value/i, '属性或数组项之间缺少逗号“,”'],
-  [/Quoted object key expected but got '}'/i, '多余的逗号或缺少属性名（对象末尾不能有尾逗号）'],
-  [/Array item expected but got '\]'/i, '数组末尾不能有尾逗号'],
-  [/Quoted object key expected/i, '属性名必须使用双引号包裹'],
-  [/Quoted object key or end of object/i, '对象未闭合或缺少逗号（期望属性名或“}”）'],
-  [/End of string/i, '字符串未闭合（缺少右双引号）'],
-  [/Expected end of input/i, 'JSON 根值结束后存在多余内容'],
-  [/Object key expected/i, '此处应为带双引号的属性名'],
+  [/Object value expected after ':'/i, 'tools.missingValueAfterColon'],
+  [/Colon ':' expected after property name/i, 'tools.missingColonAfterPropertyName'],
+  [/Comma ',' expected after value/i, 'tools.missingCommaBetweenPropertiesOrArray'],
+  [/Quoted object key expected but got '}'/i, 'tools.extraCommaOrMissingPropertyName'],
+  [/Array item expected but got '\]'/i, 'tools.trailingCommasArenTAllowedIn'],
+  [/Quoted object key expected/i, 'tools.propertyNamesRequireDoubleQuotes'],
+  [/Quoted object key or end of object/i, 'tools.unclosedObjectOrMissingCommaExpected'],
+  [/End of string/i, 'tools.unclosedStringMissingClosingQuote'],
+  [/Expected end of input/i, 'tools.extraContentAfterRootJsonValue'],
+  [/Object key expected/i, 'tools.expectedADoubleQuotedPropertyName'],
 ];
 
 export function jsonErrorReason(error: unknown) {
@@ -328,9 +335,14 @@ export function jsonErrorReason(error: unknown) {
     .replace(/\s*at position\s+\d+.*/i, '')
     .trim();
   for (const [pattern, reason] of JSON_REASON_PATTERNS) {
-    if (pattern.test(message)) return reason;
+    if (pattern.test(message)) return defaultT(reason);
   }
-  return message.replace(/第\s*\d+\s*行(?:第\s*\d+\s*列)?存在/, '').trim() || message;
+  return (
+    message
+      .replace(/^Line\s+\d+(?:,\s*column\s+\d+)?:\s*/i, '')
+      .replace(/第\s*\d+\s*行(?:第\s*\d+\s*列)?存在/, '')
+      .trim() || message
+  );
 }
 
 export function describeJsonError(text: string, error: unknown) {
@@ -338,7 +350,11 @@ export function describeJsonError(text: string, error: unknown) {
   const match = message.match(/position\s+(\d+)/i);
   if (match) {
     const { line, column } = offsetToLineCol(text, Number(match[1]));
-    return `第 ${line} 行第 ${column} 列：${message.replace(/at position\s+\d+/i, '').trim()}`;
+    return defaultT('tools.lineColumn', {
+      line,
+      column,
+      reason: message.replace(/at position\s+\d+/i, '').trim(),
+    });
   }
   return message.replace(/^Error:\s*/, '');
 }
@@ -359,7 +375,7 @@ export function analyzeJson(text: string, strict = false): JsonDiagnostic {
     return {
       ok: true,
       mode: 'empty',
-      reason: '等待输入',
+      reason: defaultT('tools.waitingForInput'),
       detail: '',
       line: 1,
       column: 1,
@@ -373,8 +389,10 @@ export function analyzeJson(text: string, strict = false): JsonDiagnostic {
     return {
       ok: true,
       mode: jsonc ? 'jsonc' : 'json',
-      reason: jsonc ? 'JSONC 有效' : 'JSON 有效',
-      detail: jsonc ? '含注释或尾逗号' : '符合严格 JSON 语法',
+      reason: jsonc ? defaultT('tools.validJsonc') : defaultT('tools.validJson'),
+      detail: jsonc
+        ? defaultT('tools.containsCommentsOrTrailingCommas')
+        : defaultT('tools.strictJson'),
       line: 1,
       column: 1,
       offset: 0,
@@ -397,7 +415,7 @@ export function analyzeJson(text: string, strict = false): JsonDiagnostic {
 export function xmlToJson(xml: string) {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.querySelector('parsererror') || !doc.documentElement) {
-    throw new Error('XML 内容无效，无法自动转换');
+    throw new Error(defaultT('tools.invalidXmlCanTConvertAutomatically'));
   }
   function convertElement(node: Element): unknown {
     const out: Record<string, unknown> = {};
@@ -428,19 +446,21 @@ export function xmlToJson(xml: string) {
 
 /** YAML 转 JSON：使用 js-yaml CORE_SCHEMA（安全标签集），限制别名/合并键防止解析炸弹。 */
 export function yamlToJson(text: string): string {
-  if (!text.trim()) throw new Error('YAML 内容为空');
+  if (!text.trim()) throw new Error(defaultT('tools.emptyYaml'));
   try {
     const value = loadYaml(text, { maxAliases: 200, maxTotalMergeKeys: 10000 });
-    if (value === undefined) throw new Error('YAML 文档没有内容');
+    if (value === undefined) throw new Error(defaultT('tools.yamlDocumentHasNoContent'));
     return JSON.stringify(normalizeYamlValue(value), null, 2) ?? 'null';
   } catch (error) {
     if (error instanceof YAMLException) {
       const line = (error.mark?.line ?? 0) + 1,
         column = (error.mark?.column ?? 0) + 1;
-      throw new Error(`YAML 语法错误（第 ${line} 行第 ${column} 列）：${error.reason}`);
+      throw new Error(
+        defaultT('tools.yamlSyntaxErrorAtLineColumn', { line, column, reason: error.reason }),
+      );
     }
     if (error instanceof Error && error.message.startsWith('YAML')) throw error;
-    throw new Error(error instanceof Error ? error.message : 'YAML 解析失败');
+    throw new Error(error instanceof Error ? error.message : defaultT('tools.yamlParsingFailed'));
   }
 }
 

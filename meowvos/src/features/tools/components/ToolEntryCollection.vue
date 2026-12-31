@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { activeLocale, intlLocale, defaultT, type Translate } from '@/i18n';
 import { ref } from 'vue';
 import { UiIcon } from '@/shared/icons';
 import type { UiIconName } from '@/shared/icons/types';
-import type { Translate } from '@/i18n';
 import type { Tool } from '../catalog';
 import type { ToolViewMode } from '../session/usage';
 import { actionIcon } from '../session/actionIcons';
@@ -51,7 +51,7 @@ function subtitleOf(row: EntryRow): string {
 }
 
 function formatTime(time: number): string {
-  return new Date(time).toLocaleString('zh-CN', {
+  return new Date(time).toLocaleString(intlLocale(activeLocale.value), {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
@@ -76,7 +76,11 @@ function favLabel(row: EntryRow): string {
     const base = active ? props.t('tools.removeFavorite') : props.t('tools.addFavorite');
     return base + '：' + row.tool.title;
   }
-  return (active ? '取消收藏' : '收藏') + row.tool.title + row.action;
+  return (
+    (active ? defaultT('tools.removeFavorite') : defaultT('tools.favorite')) +
+    row.tool.title +
+    row.action
+  );
 }
 
 function onContextMenu(event: MouseEvent, row: EntryRow): void {
@@ -150,8 +154,8 @@ function onContextMenu(event: MouseEvent, row: EntryRow): void {
         v-if="kind === 'favorites' && layout === 'list' && i"
         type="button"
         class="move-fav"
-        :aria-label="'上移 ' + row.tool.title + row.action"
-        :title="'上移 ' + row.tool.title + row.action"
+        :aria-label="defaultT('tools.moveUp') + row.tool.title + row.action"
+        :title="defaultT('tools.moveUp') + row.tool.title + row.action"
         @click="emit('move', row.key, i - 1)"
       >
         <UiIcon name="arrow-up" :size="16" />
@@ -170,8 +174,8 @@ function onContextMenu(event: MouseEvent, row: EntryRow): void {
         v-if="kind === 'recent'"
         type="button"
         class="tools-fav-btn tools-remove-recent"
-        :aria-label="'移除记录 ' + row.tool.title + row.action"
-        :title="'移除记录 ' + row.tool.title + row.action"
+        :aria-label="defaultT('tools.removeEntry') + row.tool.title + row.action"
+        :title="defaultT('tools.removeEntry') + row.tool.title + row.action"
         @click="emit('removeRecent', row.key)"
       >
         <UiIcon name="close" :size="16" />

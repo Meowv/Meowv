@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 /**
  * Radio Browser 目录访问。
  *
@@ -33,14 +34,14 @@ const BASE_URL = 'https://all.api.radio-browser.info';
 const MAX_ATTEMPTS = 2;
 const TIMEOUT_MS = 8_000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const UNKNOWN_NAME = '未命名电台';
+const unknownName = () => defaultT('radio.unnamedStation');
 
 export function isRadioUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_PATTERN.test(value);
 }
 
 function cleanName(value: unknown): string {
-  if (typeof value !== 'string') return UNKNOWN_NAME;
+  if (typeof value !== 'string') return unknownName();
 
   const text = value
     .replace(/<[^>]*>/g, ' ')
@@ -49,7 +50,7 @@ function cleanName(value: unknown): string {
     .replace(/\s+/g, ' ')
     .trim();
 
-  return text ? text.slice(0, 120) : UNKNOWN_NAME;
+  return text ? text.slice(0, 120) : unknownName();
 }
 
 function isPrivateHost(hostname: string): boolean {

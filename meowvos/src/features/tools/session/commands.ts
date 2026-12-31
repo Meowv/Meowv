@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { useWindowCommands, type WindowCommand } from '@/shared/windows/commands';
 import { inject, watch, type InjectionKey, type Ref } from 'vue';
 export function useFileCommands(
@@ -12,21 +13,21 @@ export function useFileCommands(
       ? [
           {
             id: 'file.tools-export',
-            label: '导出副本',
+            label: defaultT('tools.exportCopy'),
             section: 'file',
             enabled: !busy.value && canSave(),
             invoke: save,
           },
           {
             id: 'edit.tools-undo',
-            label: '撤销',
+            label: defaultT('common.undo'),
             section: 'edit',
             enabled: !busy.value && !!history.past.value.length,
             invoke: history.undo,
           },
           {
             id: 'edit.tools-redo',
-            label: '重做',
+            label: defaultT('common.redo'),
             section: 'edit',
             enabled: !busy.value && !!history.future.value.length,
             invoke: history.redo,

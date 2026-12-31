@@ -1,217 +1,252 @@
+import type { Translate } from './index';
 // 章节随探索窗口按需加载。
-export const chapters = [
+export const chapters = (t: Translate) =>
   [
-    'desktop',
-    '认识桌面',
-    'apps',
-    '从程序坞打开应用程序，用名称或拼音搜索，按回车启动。',
-    '拖动标题栏移动窗口，拖动边缘调整大小。最小化后从程序坞找回窗口。',
-    '从右上角打开控制中心，调整亮度、查看设备状态或控制播放。切换桌面页，看看第二页的诗词和热搜。',
-  ],
-  [
-    'personal',
-    '个性化桌面',
-    'wallpaper',
-    '打开一张壁纸，在详情中应用到桌面。也可以在设置中调整外观、程序坞和深浅色。',
-    '在桌面空白处打开右键菜单，添加链接或新建文件夹。拖动图标整理位置，误操作时及时撤销。',
-  ],
-  [
-    'widgets',
-    '小组件与侧边栏',
-    'widgets',
-    '选中组件后预览不同尺寸，点加号放到桌面。打开侧边栏也能管理常看的组件。',
-    '在天气里选城市，试试日历的不同布局，或添加另一个时区的时钟。给下次旅行设一个倒计时。',
-    '用便笺记事，用计算器算账。在音乐和电台组件上控制播放，已授权的摄像头也能放到桌面。',
-    '翻页读一首诗、看看微博热搜，或者轻敲木鱼放松一下。',
-  ],
-  [
-    'sound',
-    '音乐与电台',
-    'music',
-    '在音乐中搜索歌曲并播放，打开播放列表或查看歌词。收起窗口，用桌面音乐组件暂停和继续。',
-    '想换换心情？打开电台选择频道，在控制中心也能控制当前播放。',
-  ],
-  [
-    'work',
-    '便笺与效率',
-    'notes',
-    '新建一张便笺，写下今天的计划。打开更多菜单，选择「添加到桌面」。',
-    '用日历查看日期，打开时钟比较不同时区的时间。需要算一笔账时，可以直接打开计算器。',
-  ],
-  [
-    'files',
-    '文件与预览',
-    'preview',
-    '从「文件」菜单打开本地文件，或把文件拖进预览窗口。移除最近记录不会删除原文件。',
-    '双击图片切换适应窗口与原始大小，试试旋转和缩放。阅读 PDF 时可以搜索、查看缩略图，按权限打印。',
-    '试试音视频、Markdown、代码、压缩包、字体、EPUB 和 CBZ。部分 Office 文档仅显示简化内容。',
-    '按 I 查看文件信息，多文件时按 B 切换侧栏，左右键翻看，Esc 收起面板。',
-  ],
-  [
-    'tools',
-    '实用工具',
-    'tools',
-    '搜索工具名称，点星标收藏。试试裁剪、压缩和转换图片，或合并、拆分和整理 PDF 页面。',
-    '格式化 JSON，对比两段文本或 JSON，试试编码转换和简繁转换。',
-    '用取色器转换颜色，为 meowv.com 生成二维码，或复制一个特殊符号。',
-  ],
-  [
-    'sites',
-    '收藏夹与网站',
-    'explore',
-    '按分类浏览或搜索网站，点网站旁的加号，选择放到桌面或文件夹。',
-    '想放自己的网址？在桌面空白处打开菜单，添加链接，填写网址、名称并选择图标。桌面上的博客入口可以直达文章。',
-  ],
-  [
-    'chat',
-    '聊天室',
-    'chat',
-    '登录后浏览公共消息和成员列表。准备好再发送消息，请勿分享私人信息。',
-    '关闭聊天窗口后仍可在桌面接收未读提醒。可在账号中设置头像。',
-  ],
-  [
-    'camera',
-    '摄像头与设备',
-    'camera',
-    '需要已授权的设备。选择设备查看直播，在支持的设备上尝试云台控制。',
-    '使用画中画或把摄像头小组件放到桌面。没有设备也可以读完本章。',
-  ],
-  [
-    'sync',
-    '账号与云同步',
-    'settings',
-    '在设置中使用邮箱登录，管理个人资料。游客和不同账号的本地桌面分别保存。',
-    '开启布局同步后，在另一台设备登录查看布局。遇到冲突先比较两份布局，也可以稍后决定。',
-    '布局同步不会上传本地文档或最近打开记录。换设备时，本地文件需要重新选择。',
-  ],
-  [
-    'tips',
-    '快捷操作与技巧',
-    'apps',
-    '按场景查快捷键和鼠标手势，试试键盘整理桌面、批量看图和便笺排版。',
-  ],
-] as const;
+    [
+      'desktop',
+      t('guide.chapter.meetYourDesktop'),
+      'apps',
+      t('guide.chapter.openApplicationsFromTheDockSearch'),
+      t('guide.chapter.dragTheTitleBarToMove'),
+      t('guide.chapter.openControlCenterAtTheTop'),
+    ],
+    [
+      'personal',
+      t('guide.chapter.personalizeYourDesktop'),
+      'wallpaper',
+      t('guide.chapter.openAWallpaperAndApplyIt'),
+      t('guide.chapter.rightClickTheDesktopToAdd'),
+    ],
+    [
+      'widgets',
+      t('guide.chapter.widgetsAndSidebar'),
+      'widgets',
+      t('guide.chapter.previewDifferentWidgetSizesAndClick'),
+      t('guide.chapter.chooseACityInWeatherChange'),
+      t('guide.chapter.takeNotesAndDoCalculationsControl'),
+      t('guide.chapter.turnThePageToReadPoetry'),
+    ],
+    [
+      'sound',
+      t('guide.chapter.musicAndRadio'),
+      'music',
+      t('guide.chapter.findAndPlayASongBrowse'),
+      t('guide.chapter.forAChangeChooseAStation'),
+    ],
+    [
+      'work',
+      t('guide.chapter.notesAndProductivity'),
+      'notes',
+      t('guide.chapter.createANoteWithTodayS'),
+      t('guide.chapter.checkDatesInCalendarAndCompare'),
+    ],
+    [
+      'files',
+      t('guide.chapter.filesAndPreview'),
+      'preview',
+      t('guide.chapter.openLocalFilesFromFileOr'),
+      t('guide.chapter.doubleClickAnImageToSwitch'),
+      t('guide.chapter.tryAudioVideoMarkdownCodeArchives'),
+      t('guide.chapter.pressIForFileInfoB'),
+    ],
+    [
+      'tools',
+      t('guide.chapter.utilities'),
+      'tools',
+      t('guide.chapter.searchToolsByNameAndStar'),
+      t('guide.chapter.formatJsonCompareTextOrJson'),
+      t('guide.chapter.convertColorsGenerateAQrCode'),
+    ],
+    [
+      'sites',
+      t('guide.chapter.bookmarksAndSites'),
+      'explore',
+      t('guide.chapter.browseByCategoryOrSearchClick'),
+      t('guide.chapter.toAddACustomUrlOpen'),
+    ],
+    [
+      'chat',
+      t('guide.chapter.chatRoom'),
+      'chat',
+      t('guide.chapter.signInToViewPublicMessages'),
+      t('guide.chapter.unreadNotificationsContinueOnTheDesktop'),
+    ],
+    [
+      'camera',
+      t('guide.chapter.camerasAndDevices'),
+      'camera',
+      t('guide.chapter.chooseAnAuthorizedDeviceToWatch'),
+      t('guide.chapter.usePictureInPictureOrAdd'),
+    ],
+    [
+      'sync',
+      t('guide.chapter.accountAndCloudSync'),
+      'settings',
+      t('guide.chapter.signInWithEmailInSettings'),
+      t('guide.chapter.enableLayoutSyncAndSignIn'),
+      t('guide.chapter.layoutSyncExcludesLocalDocumentsAnd'),
+    ],
+    [
+      'tips',
+      t('guide.chapter.shortcutsAndTips'),
+      'apps',
+      t('guide.chapter.browseShortcutsAndGesturesForOrganizing'),
+    ],
+  ] as const;
 
 // 每条依次为操作名称、按键或手势、适用条件与效果。速查页和章节搜索共用这些内容。
-export const shortcutGroups = [
+export const shortcutGroups = (t: Translate) =>
   [
-    'desktop',
-    '桌面',
     [
+      'desktop',
+      t('guide.chapter.desktop'),
       [
-        '键盘移动图标',
-        '空格 → 方向键 → Enter',
-        '用 Tab 聚焦桌面图标，按空格拿起，方向键选择落点，回车放下。按 Esc 可取消。',
-      ],
-      ['重命名', 'F2', '聚焦网站链接或文件夹后修改名称。应用和小组件不支持此操作。'],
-      ['打开右键菜单', 'Shift + F10', '聚焦桌面项目后打开它的菜单。键盘上有菜单键时也可以直接按。'],
-      ['切换桌面页', '← / →', '焦点在桌面时左右翻页。设置为纵向滚动后，改用 ↑ 和 ↓。'],
-    ],
-  ],
-  [
-    'apps',
-    '应用程序',
-    [
-      [
-        '用拼音启动',
-        'jsq → Enter',
-        '在搜索框输入 jsq 打开计算器。输入 gj 可找工具，输入 bz 可找壁纸。',
-      ],
-      [
-        '在结果间移动',
-        '↑ / ↓',
-        '搜索框内用上下方向键切换选中行，按回车打开选中项。焦点在应用图标上时也能左右移动。',
-      ],
-      ['清空或退出搜索', 'Esc', '有关键词时先清空，搜索框为空时再按一次关闭应用程序窗口。'],
-    ],
-  ],
-  [
-    'preview',
-    '预览',
-    [
-      ['查看文件信息', 'I', '打开文件后按字母 I 显示信息面板，再按一次收起。'],
-      ['打开文件列表', 'B', '一次打开多个文件时，按 B 显示或隐藏批次侧栏。'],
-      [
-        '快速翻看图片',
-        '← / →',
-        '一次打开多张图片，单击图片区域后左右切换。焦点在输入框或侧栏时先移回图片。',
-      ],
-      ['查看原图细节', '双击图片', '在原始大小和适应窗口之间切换。放大后可拖动查看局部。'],
-      ['连续缩放', 'Ctrl / ⌘ + 滚轮', '将指针放到图片上，按住 Ctrl 或 ⌘ 滚动鼠标滚轮。'],
-      [
-        '逐页阅读 PDF',
-        'Page Up / Page Down',
-        '切换到单页模式，点一下阅读区。放大时先滚到页首或页尾，再按键翻页。',
+        [
+          t('guide.chapter.moveIconsWithTheKeyboard'),
+          t('guide.chapter.spaceArrowsEnter'),
+          t('guide.chapter.tabToAnIconPressSpace'),
+        ],
+        [t('guide.chapter.rename'), 'F2', t('guide.chapter.focusALinkOrFolderTo')],
+        [
+          t('guide.chapter.openContextMenu'),
+          'Shift + F10',
+          t('guide.chapter.focusADesktopItemToOpen'),
+        ],
+        [
+          t('guide.chapter.switchDesktopPages'),
+          '← / →',
+          t('guide.chapter.useLeftAndRightArrowsOn'),
+        ],
       ],
     ],
-  ],
-  [
-    'notes',
-    '便笺',
     [
-      ['加粗文字', 'Ctrl / ⌘ + B', '编辑时选中文字，用粗体标出重点。'],
-      ['添加斜体', 'Ctrl / ⌘ + I', '编辑时选中文字，为书名或引用添加斜体。'],
-      ['划掉已完成事项', 'Ctrl / ⌘ + Shift + X', '选中已完成的一行，添加删除线，保留原文。'],
-      ['查看排版效果', 'Esc', '退出文字编辑，查看便笺的渲染效果。'],
-    ],
-  ],
-  [
-    'tools',
-    '工具',
-    [
+      'apps',
+      t('guide.chapter.applications'),
       [
-        '查找工具或操作',
-        'Ctrl / ⌘ + K',
-        '在工具窗口内聚焦搜索框。若浏览器拦截了按键，直接点击工具搜索框。',
-      ],
-      [
-        '打开首个结果',
-        'Enter',
-        '在工具搜索框输入「压缩」等关键词，按回车打开首项。按 Esc 清空搜索。',
-      ],
-      [
-        '微调颜色',
-        '方向键',
-        '聚焦取色器的选色区域，左右调饱和度，上下调明度，每次调整 1 个百分点。',
-      ],
-      [
-        '快速调整颜色',
-        'Shift + 方向键',
-        '在同一选色区域，每次调整 10 个百分点，再松开 Shift 微调。',
+        [
+          t('guide.chapter.launchByPinyin'),
+          'jsq → Enter',
+          t('guide.chapter.typeJsqForCalculatorGjFor'),
+        ],
+        [t('guide.chapter.navigateResults'), '↑ / ↓', t('guide.chapter.inSearchPressOrToSelect')],
+        [
+          t('guide.chapter.clearOrExitSearch'),
+          'Esc',
+          t('guide.chapter.clearTheQueryFirstPressAgain'),
+        ],
       ],
     ],
-  ],
-  [
-    'calculator',
-    '计算器',
     [
-      ['键盘计算', '12 * 8 → =', '在计算面板输入算式，按等号得到 96。乘法用 *，除法用 /。'],
-      ['改正最后一位', 'Backspace', '输入数字时逐位退格，无需重新输入整串数字。'],
-      ['清空计算', 'Delete / Esc', '焦点在计算面板时全部清除，开始下一笔计算。'],
-    ],
-  ],
-  [
-    'clock',
-    '世界时钟',
-    [
+      'preview',
+      t('guide.chapter.preview'),
       [
-        '调整城市顺序',
-        'Alt + ↑ / ↓',
-        '在时钟中聚焦城市卡片，按住 Alt（Mac 上为 Option）向上或向下移动一位。',
-      ],
-      ['打开城市菜单', 'Shift + F10', '聚焦城市卡片后打开该城市的操作菜单。'],
-    ],
-  ],
-  [
-    'chat',
-    '聊天',
-    [
-      ['换行继续写', 'Shift + Enter', '在聊天输入框内另起一行，消息不会发出。'],
-      [
-        '选择要提及的成员',
-        '@ → ↑ / ↓ → Tab',
-        '输入 @ 后用上下方向键选择成员，按 Tab 插入名字。按 Esc 取消选择。',
+        [t('guide.chapter.showFileInfo'), 'I', t('guide.chapter.withAFileOpenPressI')],
+        [t('guide.chapter.showFileList'), 'B', t('guide.chapter.withMultipleFilesOpenPressB')],
+        [t('guide.chapter.browseImages'), '← / →', t('guide.chapter.openSeveralImagesAndClickThe')],
+        [
+          t('guide.chapter.inspectImageDetails'),
+          t('guide.chapter.doubleClickImage'),
+          t('guide.chapter.switchBetweenActualSizeAndFit'),
+        ],
+        [
+          t('guide.chapter.continuousZoom'),
+          t('guide.chapter.ctrlWheel'),
+          t('guide.chapter.pointAtTheImageHoldCtrl'),
+        ],
+        [
+          t('guide.chapter.readPdfsPageByPage'),
+          'Page Up / Page Down',
+          t('guide.chapter.selectSinglePageModeAndClick'),
+        ],
       ],
     ],
-  ],
-] as const;
+    [
+      'notes',
+      t('guide.chapter.notes'),
+      [
+        [t('guide.chapter.boldText'), 'Ctrl / ⌘ + B', t('guide.chapter.selectTextInTheEditorAnd')],
+        [
+          t('guide.chapter.italicizeText'),
+          'Ctrl / ⌘ + I',
+          t('guide.chapter.selectABookTitleOrQuotation'),
+        ],
+        [
+          t('guide.chapter.crossOffCompletedTasks'),
+          'Ctrl / ⌘ + Shift + X',
+          t('guide.chapter.selectACompletedLineAndApply'),
+        ],
+        [t('guide.chapter.previewFormatting'), 'Esc', t('guide.chapter.leaveEditingModeToSeeThe')],
+      ],
+    ],
+    [
+      'tools',
+      t('guide.chapter.tools'),
+      [
+        [
+          t('guide.chapter.findToolsOrActions'),
+          'Ctrl / ⌘ + K',
+          t('guide.chapter.focusSearchInToolsIfThe'),
+        ],
+        [
+          t('guide.chapter.openFirstResult'),
+          'Enter',
+          t('guide.chapter.searchForCompressAndPressEnter'),
+        ],
+        [
+          t('guide.chapter.fineTuneColor'),
+          t('guide.chapter.arrowKeys'),
+          t('guide.chapter.focusTheColorAreaUseAnd'),
+        ],
+        [
+          t('guide.chapter.adjustColorQuickly'),
+          t('guide.chapter.shiftArrows'),
+          t('guide.chapter.changeTheValueInTenPoint'),
+        ],
+      ],
+    ],
+    [
+      'calculator',
+      t('guide.chapter.calculator'),
+      [
+        [
+          t('guide.chapter.keyboardCalculations'),
+          '12 * 8 → =',
+          t('guide.chapter.typeTheExpressionAndPressEquals'),
+        ],
+        [
+          t('guide.chapter.correctLastDigit'),
+          'Backspace',
+          t('guide.chapter.backspaceOneDigitAtATime'),
+        ],
+        [
+          t('guide.chapter.clearCalculation'),
+          'Delete / Esc',
+          t('guide.chapter.focusCalculatorAndClearEverythingTo'),
+        ],
+      ],
+    ],
+    [
+      'clock',
+      t('guide.chapter.worldClock'),
+      [
+        [t('guide.chapter.reorderCities'), 'Alt + ↑ / ↓', t('guide.chapter.focusACityCardInClock')],
+        [t('guide.chapter.openCityMenu'), 'Shift + F10', t('guide.chapter.focusACityCardToOpen')],
+      ],
+    ],
+    [
+      'chat',
+      t('guide.chapter.chat'),
+      [
+        [
+          t('guide.chapter.insertLineBreak'),
+          'Shift + Enter',
+          t('guide.chapter.startAnotherLineInChatWithout'),
+        ],
+        [
+          t('guide.chapter.chooseAMemberToMention'),
+          '@ → ↑ / ↓ → Tab',
+          t('guide.chapter.typeSelectAMemberWithOr'),
+        ],
+      ],
+    ],
+  ] as const;

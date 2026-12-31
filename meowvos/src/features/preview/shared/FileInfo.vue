@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { activeLocale, intlLocale, defaultT as t } from '@/i18n';
 import type { PhotoInfo } from '@/core/files/preview';
 import { computed } from 'vue';
-import { defaultT as t } from '@/i18n';
 
 const props = defineProps<{
   name: string;
@@ -14,19 +14,22 @@ const props = defineProps<{
   encoding?: string;
   photo?: PhotoInfo;
 }>();
-const formatBytes = new Intl.NumberFormat('zh-CN');
-const dateFormat = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+const formatBytes = computed(() => new Intl.NumberFormat(intlLocale(activeLocale.value)));
+const dateFormat = computed(
+  () =>
+    new Intl.DateTimeFormat(intlLocale(activeLocale.value), {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }),
+);
 const modifiedAt = computed(() => {
   if (!props.lastModified || !Number.isFinite(props.lastModified)) return undefined;
   const date = new Date(props.lastModified);
-  return Number.isNaN(date.valueOf()) ? undefined : dateFormat.format(date);
+  return Number.isNaN(date.valueOf()) ? undefined : dateFormat.value.format(date);
 });
 const declaredMime = computed(() =>
   props.mime &&

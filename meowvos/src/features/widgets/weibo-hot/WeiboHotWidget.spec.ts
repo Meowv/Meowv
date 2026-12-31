@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, meowvOSApi } from '@/core/api';
-import { defaultT } from '@/i18n';
+import { defaultT, translate } from '@/i18n';
 import WeiboHotWidget from './WeiboHotWidget.vue';
 import { previewWeiboHot } from './preview';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
@@ -43,7 +43,10 @@ it('renders rank, tag and heat and rejects an unsafe destination', async () => {
   });
   const view = open();
   await flushPromises();
+  await view.setProps({ t: defaultT });
   expect(view.text()).toMatch(/3Hot topic热1.2万/);
+  await view.setProps({ language: 'en', t: translate.bind(null, 'en') });
+  expect(view.text()).toContain('Hot topicHot');
   const rows = view.findAll('[title="Hot topic"], [title="Broken destination"]');
   // 不渲染 href：浏览器就不会在左下角预告目标地址。
   expect(rows[0]!.attributes('href')).toBeUndefined();

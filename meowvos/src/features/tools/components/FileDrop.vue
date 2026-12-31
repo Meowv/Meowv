@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { computed, ref } from 'vue';
 import { UiIcon } from '@/shared/icons';
 
@@ -16,7 +17,11 @@ const emit = defineEmits<{ files: [File[]] }>();
 
 const picker = ref<HTMLInputElement>();
 const pickLabel = computed(() =>
-  props.type === 'pdf' ? '选择 PDF' : props.type === 'video' ? '选择视频' : '选择图片',
+  props.type === 'pdf'
+    ? defaultT('tools.choosePdf')
+    : props.type === 'video'
+      ? defaultT('tools.chooseVideo')
+      : defaultT('common.chooseImages'),
 );
 const icon = computed(() =>
   props.type === 'pdf' ? 'pdf' : props.type === 'video' ? 'film' : 'image',
@@ -33,7 +38,7 @@ function select(files?: FileList | null) {
       type="button"
       class="drop-logo"
       :aria-label="pickLabel"
-      :title="pickLabel + '（也可拖入或粘贴）'"
+      :title="pickLabel + defaultT('tools.orDropOrPaste')"
       :disabled="disabled"
       @click="picker?.click()"
     >
@@ -48,13 +53,22 @@ function select(files?: FileList | null) {
       @change="select(picker?.files)"
     />
     <div class="drop-copy">
-      <strong>拖入或粘贴{{ type === 'pdf' ? ' PDF' : type === 'image' ? '图片' : '视频' }}</strong>
+      <strong
+        >{{ defaultT('tools.dropOrPaste')
+        }}{{
+          type === 'pdf'
+            ? ' PDF'
+            : type === 'image'
+              ? defaultT('common.images')
+              : defaultT('common.video')
+        }}</strong
+      >
       <small>{{
         type === 'pdf'
           ? hint
           : type === 'image'
-            ? '可一次选择多张，动图只读取首帧'
-            : '选择片段后导出为 GIF'
+            ? defaultT('tools.multipleImageHint')
+            : defaultT('tools.videoClipHint')
       }}</small>
     </div>
   </div>

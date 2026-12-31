@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { computed, ref, nextTick, watch } from 'vue';
 import hljs from 'highlight.js/lib/core';
 import jsonLanguage from 'highlight.js/lib/languages/json';
@@ -13,7 +14,7 @@ const props = withDefaults(
     ariaLabel?: string;
     readonly?: boolean;
   }>(),
-  { placeholder: '', ariaLabel: 'JSON 工具', readonly: false },
+  { placeholder: '', readonly: false },
 );
 const emit = defineEmits<{ cursor: [{ line: number; column: number }] }>();
 
@@ -141,7 +142,11 @@ defineExpose({ focusLine, findText });
       @mousedown.prevent
       @click="fold = fold ? undefined : match"
     >
-      {{ fold ? '展开并编辑' : '折叠 ' + (match!.start + 1) + ' ↔ ' + (match!.end + 1) }}
+      {{
+        fold
+          ? defaultT('tools.expandAndEdit')
+          : defaultT('tools.collapse') + (match!.start + 1) + ' ↔ ' + (match!.end + 1)
+      }}
     </button>
     <div ref="gutter" class="code-gutter" aria-hidden="true">
       <div v-for="n in lineNumbers" :key="n" :class="{ bad: !fold && n === errorLine }">
@@ -160,7 +165,7 @@ defineExpose({ focusLine, findText });
         @keydown.enter="indent"
         class="code-input"
         :placeholder="props.placeholder"
-        :aria-label="props.ariaLabel"
+        :aria-label="props.ariaLabel ?? defaultT('tools.json')"
         :readonly="props.readonly || !!fold"
         spellcheck="false"
         autocapitalize="off"

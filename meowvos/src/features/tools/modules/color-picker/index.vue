@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { useToolCommands } from '../../session/commands';
 import { computed, reactive, ref, watch } from 'vue';
 import { formatColorFormats, hex, hexWithAlpha, rgbToHsv, parseColor } from '../../shared/colors';
@@ -216,16 +217,16 @@ const { copy, fallback } = useCopy();
 useKeyedErrorToast(
   () =>
     Object.values(invalid).some(Boolean)
-      ? '当前输入格式暂未识别（支持 #RGB、#RRGGBB、rgb()、hsl() 或纯数值），修正后自动同步其余格式'
+      ? defaultT('tools.color-picker.unknownFormatUseRgbRrggbbRgb')
       : '',
   'tools-color-invalid',
 );
 const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
 const track = useToolCommands(props, () => [
-  ['pick', '屏幕取色', pickScreen, hasEyeDropper],
+  ['pick', defaultT('tools.color-picker.pickFromScreen'), pickScreen, hasEyeDropper],
   [
     'copy-color',
-    '复制颜色',
+    defaultT('tools.color-picker.copyColor'),
     () => {
       remember();
       return copy(formats.value[0].value);
@@ -242,7 +243,11 @@ const track = useToolCommands(props, () => [
         tabindex="0"
         role="group"
         :aria-label="
-          '方向键调整饱和度和明度 ' + Math.round(hsv.s * 100) + '% ' + Math.round(hsv.v * 100) + '%'
+          defaultT('tools.color-picker.useArrowKeysToAdjustSaturation') +
+          Math.round(hsv.s * 100) +
+          '% ' +
+          Math.round(hsv.v * 100) +
+          '%'
         "
         :style="{ backgroundColor: 'hsl(' + hsv.h + ' 100% 50%)' }"
         @pointerdown="point"
@@ -256,7 +261,7 @@ const track = useToolCommands(props, () => [
       <input
         type="range"
         class="hue"
-        aria-label="色相"
+        :aria-label="defaultT('tools.color-picker.hue')"
         :value="hsv.h"
         max="360"
         @input="setHsv(Number(($event.target as HTMLInputElement).value), hsv.s, hsv.v)"
@@ -265,7 +270,7 @@ const track = useToolCommands(props, () => [
       <label class="alpha-row"
         ><input
           type="range"
-          aria-label="透明度"
+          :aria-label="defaultT('tools.color-picker.opacity')"
           :style="{
             background:
               'linear-gradient(90deg,transparent,' +
@@ -279,23 +284,29 @@ const track = useToolCommands(props, () => [
       >
       <div class="bar">
         <button :disabled="!hasEyeDropper" @click="pickScreen">
-          <UiIcon name="eyedropper" :size="18" />屏幕吸管
+          <UiIcon name="eyedropper" :size="18" />{{ defaultT('tools.color-picker.eyedropper') }}
         </button>
-        <label>背景<input type="color" v-model="background" /></label>
+        <label
+          >{{ defaultT('tools.color-picker.background') }}<input type="color" v-model="background"
+        /></label>
         <span
-          >对比度 {{ contrast.toFixed(2) }}:1 ·
-          {{ contrast >= 4.5 ? '正文 AA 通过' : '正文 AA 未通过' }}</span
+          >{{ defaultT('tools.color-picker.contrast') }} {{ contrast.toFixed(2) }}:1 ·
+          {{
+            contrast >= 4.5
+              ? defaultT('tools.color-picker.bodyTextPassesAa')
+              : defaultT('tools.color-picker.bodyTextFailsAa')
+          }}</span
         >
       </div>
       <div v-if="recentList.length" class="palette-block">
         <div class="bar" style="justify-content: space-between">
-          <small class="hint">最近使用</small>
+          <small class="hint">{{ defaultT('tools.color-picker.recent') }}</small>
           <button
             type="button"
             style="padding: 2px 8px; font-size: var(--text-caption-size)"
             @click="d.recent = ''"
           >
-            清除
+            {{ defaultT('common.clear') }}
           </button>
         </div>
         <div class="swatches">
@@ -305,10 +316,10 @@ const track = useToolCommands(props, () => [
             type="button"
             class="swatch-btn"
             :style="{ background: c }"
-            :title="c + ' · 右键或 Delete 移除'"
+            :title="c + defaultT('tools.color-picker.rightClickOrPressDeleteTo')"
             @contextmenu.prevent="d.recent = recentList.filter((x) => x !== c).join(',')"
             @keydown.delete.prevent="d.recent = recentList.filter((x) => x !== c).join(',')"
-            :aria-label="'使用最近颜色 ' + c"
+            :aria-label="defaultT('tools.color-picker.useRecentColor') + c"
             @click="applyHex(c)"
           />
         </div>
@@ -319,13 +330,13 @@ const track = useToolCommands(props, () => [
         <div
           class="color-preview"
           :style="{ background: `rgba(${state.r}, ${state.g}, ${state.b}, ${state.a})` }"
-          aria-label="当前颜色预览"
+          :aria-label="defaultT('tools.color-picker.currentColorPreview')"
         />
         <input
           :value="hex(state.r, state.g, state.b)"
           type="color"
           class="native-color"
-          aria-label="打开系统色板"
+          :aria-label="defaultT('tools.color-picker.openSystemColorPicker')"
           @input="changeNativeColor"
           @change="remember"
         />
@@ -353,7 +364,7 @@ const track = useToolCommands(props, () => [
         />
         <button
           type="button"
-          :aria-label="'复制 ' + f.label"
+          :aria-label="defaultT('tools.color-picker.copy') + f.label"
           @click="
             copy(f.value);
             remember();
@@ -367,7 +378,7 @@ const track = useToolCommands(props, () => [
 
   <section class="tool-card">
     <div class="palette-block">
-      <small class="hint">常用色板</small>
+      <small class="hint">{{ defaultT('tools.color-picker.commonColors') }}</small>
       <div class="swatches">
         <button
           v-for="c in PRESETS"
@@ -376,7 +387,7 @@ const track = useToolCommands(props, () => [
           class="swatch-btn"
           :style="{ background: c }"
           :title="c"
-          :aria-label="'使用颜色 ' + c"
+          :aria-label="defaultT('tools.color-picker.useColor') + c"
           @click="applyHex(c)"
         />
       </div>
@@ -387,12 +398,12 @@ const track = useToolCommands(props, () => [
     v-if="fallback"
     readonly
     :value="fallback"
-    aria-label="手动复制色值"
+    :aria-label="defaultT('tools.color-picker.copyColorManually')"
     @focus="($event.target as HTMLInputElement).select()"
   />
 
   <footer class="tool-statusbar">
-    <span role="status">修改任意格式输入框即可同步调色 · HSV 值域为角度与百分比</span>
+    <span role="status">{{ defaultT('tools.color-picker.editAnyFieldToUpdateAll') }}</span>
   </footer>
 </template>
 

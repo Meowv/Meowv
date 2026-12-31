@@ -1,5 +1,5 @@
+import { activeLocale, intlLocale, defaultT as t } from '@/i18n';
 import { computed, onScopeDispose, ref, type Ref } from 'vue';
-import { defaultT as t } from '@/i18n';
 import type { ChatParticipant, ChatMessage } from '@/core/api/types';
 import type { ChatSession } from './session';
 import { parseChatMarkdown } from './chat-markdown';
@@ -44,13 +44,22 @@ export function useMessageRows(chat: Readonly<Ref<ChatSession | undefined>>) {
       );
     return rendered.get(item);
   }
-  const date = new Intl.DateTimeFormat('zh-CN', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  const date = computed(
+    () =>
+      new Intl.DateTimeFormat(intlLocale(activeLocale.value), {
+        month: 'numeric',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  );
+  const clock = computed(
+    () =>
+      new Intl.DateTimeFormat(intlLocale(activeLocale.value), {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  );
   const today = ref(new Date());
   function refreshDay() {
     const now = new Date();
@@ -61,10 +70,10 @@ export function useMessageRows(chat: Readonly<Ref<ChatSession | undefined>>) {
   function stamp(value: Date) {
     const yesterday = new Date(today.value);
     yesterday.setDate(yesterday.getDate() - 1);
-    if (value.toDateString() === today.value.toDateString()) return clock.format(value);
+    if (value.toDateString() === today.value.toDateString()) return clock.value.format(value);
     if (value.toDateString() === yesterday.toDateString())
-      return t('chat.yesterday') + ' ' + clock.format(value);
-    return date.format(value);
+      return t('chat.yesterday') + ' ' + clock.value.format(value);
+    return date.value.format(value);
   }
   const messageRows = computed(() =>
     (chat.value?.items ?? []).map((item, i, items) => {
@@ -80,8 +89,8 @@ export function useMessageRows(chat: Readonly<Ref<ChatSession | undefined>>) {
       return {
         item,
         separator: separate ? stamp(currentDate) : '',
-        time: date.format(currentDate),
-        clockTime: clock.format(currentDate),
+        time: date.value.format(currentDate),
+        clockTime: clock.value.format(currentDate),
         grouped:
           !!previous &&
           previous.userId === item.userId &&

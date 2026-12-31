@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { activeLocale, intlLocale, defaultT as t } from '@/i18n';
 import { escapeSearch } from '../shared/keyboard';
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PreviewWindowFiles, RecentFileItem } from '@/contracts/files';
-import { defaultT as t } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
@@ -26,23 +26,29 @@ function stopLoading() {
 const failed = ref(false);
 const busy = ref(false);
 const mutating = ref(false);
-const timeFormat = new Intl.DateTimeFormat('zh-CN', {
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-const fullDateFormat = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
+const timeFormat = computed(
+  () =>
+    new Intl.DateTimeFormat(intlLocale(activeLocale.value), {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+);
+const fullDateFormat = computed(
+  () =>
+    new Intl.DateTimeFormat(intlLocale(activeLocale.value), {
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+);
 function formatDate(timestamp: number) {
   const value = new Date(timestamp);
   const format = value.getFullYear() === new Date().getFullYear() ? timeFormat : fullDateFormat;
-  return format.format(value);
+  return format.value.format(value);
 }
 const filtered = computed(() =>
   rows.value.filter((row) => row.name.toLowerCase().includes(query.value.trim().toLowerCase())),

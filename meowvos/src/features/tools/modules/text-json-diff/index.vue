@@ -46,19 +46,12 @@ const COMPARE_DELAY = 250;
 const STATUS_KEY = 'tools-text-diff-status';
 
 const TEXT_EXAMPLE = {
-  original: `# MeowvOS 1.0.0 发布说明
-
-- API 地址：https://api.example.com/v1
-- 支持 Unicode：你好，世界 👋
-- 修复导出文件名偶尔为空的问题
-- 优化编辑器启动速度`,
-  modified: `# MeowvOS 1.1.0 发布说明
-
-- API 地址：https://api.example.com/v2
-- 支持 Unicode：你好，世界 🌍
-- 修复导出文件名偶尔为空的问题
-- 优化编辑器启动与预加载速度
-- 新增：任意文本对比`,
+  get original() {
+    return defaultT('tools.text-json-diff.originalExample');
+  },
+  get modified() {
+    return defaultT('tools.text-json-diff.modifiedExample');
+  },
 };
 
 const JSON_EXAMPLE = {

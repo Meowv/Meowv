@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import {
   PDFDocument,
   StandardFonts,
@@ -55,7 +56,7 @@ export function formatPageNumber(pattern: string | undefined, num: number, total
 export function range(text: string, pages: Page[]) {
   const ids = new Set<number>();
   const trimmed = text.trim();
-  if (!trimmed) throw Error('请输入页码范围，如 1,3-5（或 odd/even）');
+  if (!trimmed) throw Error(defaultT('tools.pdf.rangeRequired'));
   for (const item of trimmed.split(/[,，]/)) {
     const token = item.trim().toLowerCase();
     if (['odd', '奇', '奇数页'].includes(token)) {
@@ -71,10 +72,10 @@ export function range(text: string, pages: Page[]) {
       continue;
     }
     const m = token.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-    if (!m) throw Error('请输入页码范围，如 1,3-5');
+    if (!m) throw Error(defaultT('tools.pdf.invalidRange'));
     const a = Number(m[1]),
       b = Number(m[2] ?? m[1]);
-    if (a < 1 || b < a || b > pages.length) throw Error('页码超出范围');
+    if (a < 1 || b < a || b > pages.length) throw Error(defaultT('tools.pdf.pageNumberOutOfRange'));
     for (let i = a; i <= b; i++) ids.add(pages[i - 1]!.id);
   }
   return [...ids];
@@ -87,16 +88,17 @@ export function parsePageGroups(text: string, pageCount: number, bySemicolon: bo
     .split(sep)
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!parts.length) throw Error('请输入拆分页码范围');
+  if (!parts.length) throw Error(defaultT('tools.pdf.enterPageRangesToSplit'));
   return parts.map((part) => {
     const nums = new Set<number>();
     for (const tokenRaw of part.split(/[,，]/)) {
       const token = tokenRaw.trim();
       const m = token.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-      if (!m) throw Error(`“${token}”不是有效页码`);
+      if (!m) throw Error(defaultT('tools.pdf.isnTAValidPageNumber', { token }));
       const a = Number(m[1]),
         b = Number(m[2] ?? m[1]);
-      if (a < 1 || b < a || b > pageCount) throw Error(`页码必须在 1 到 ${pageCount} 之间`);
+      if (a < 1 || b < a || b > pageCount)
+        throw Error(defaultT('tools.pdf.pageNumbersMustBeBetween1', { pageCount }));
       for (let n = a; n <= b; n++) nums.add(n);
     }
     return [...nums];

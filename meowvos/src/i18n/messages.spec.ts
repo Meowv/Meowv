@@ -10,9 +10,10 @@ import {
 
 it('defaults to Chinese and derives the locale list from the dictionary registry', () => {
   expect(DEFAULT_LOCALE).toBe('zh');
-  expect(SUPPORTED_LOCALES).toEqual(['zh']);
+  expect(SUPPORTED_LOCALES).toEqual(['zh', 'en']);
   expect(isLocale('zh')).toBe(true);
-  expect(isLocale('en')).toBe(false);
+  expect(isLocale('en')).toBe(true);
+  expect(isLocale('fr')).toBe(false);
   expect(isLocale(undefined)).toBe(false);
 });
 
@@ -26,6 +27,8 @@ it('keeps every supported dictionary complete, self-labelled and interpolable', 
     expect(Object.keys(dictionaries[locale]).sort()).toEqual(Object.keys(reference).sort());
     expect(dictionaries[locale][`common.language.${locale}`]).toBeTruthy();
     for (const [key, value] of Object.entries(reference)) {
+      expect(dictionaries[locale][key]?.trim(), key).toBeTruthy();
+      if (locale === 'en') expect(dictionaries[locale][key], key).not.toMatch(/\p{Script=Han}/u);
       expect(parameters(dictionaries[locale][key]!), key).toEqual(parameters(value));
     }
   }

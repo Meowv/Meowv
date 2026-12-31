@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { ref } from 'vue';
 const props = defineProps<{ sync?: boolean; single?: boolean }>();
 const root = ref<HTMLElement>(),
@@ -47,7 +48,7 @@ function scroll(e: Event) {
       class="separator"
       role="separator"
       tabindex="0"
-      aria-label="调整左右宽度"
+      :aria-label="defaultT('tools.resizeLeftAndRightPanes')"
       aria-orientation="vertical"
       :aria-valuenow="Math.round(ratio)"
       aria-valuemin="22"

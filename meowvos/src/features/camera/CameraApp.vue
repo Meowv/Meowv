@@ -64,10 +64,18 @@ const notice = ref<Notice>(),
 const devicesVisible = computed(() => (drawer.value ? drawerOpen.value : !collapsed.value));
 const sidebarMounted = useSidebarPresence(devicesVisible, devicePanel);
 const directions: Record<CameraDirection, string> = {
-  left: defaultT('camera.left'),
-  up: defaultT('camera.up'),
-  down: defaultT('camera.down'),
-  right: defaultT('camera.right'),
+  get left() {
+    return defaultT('camera.left');
+  },
+  get up() {
+    return defaultT('camera.up');
+  },
+  get down() {
+    return defaultT('camera.down');
+  },
+  get right() {
+    return defaultT('camera.right');
+  },
 };
 const directionIcons = {
   left: 'chevron-left',

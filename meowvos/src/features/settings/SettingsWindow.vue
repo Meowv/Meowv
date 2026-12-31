@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SUPPORTED_LOCALES } from '@/i18n';
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account';
 import {
@@ -103,8 +104,11 @@ const lockOptions = computed(() =>
   })),
 );
 
-const linkOptions = (['new-tab', 'same-tab'] as const satisfies readonly LinkOpenMode[]).map(
-  (value) => ({ value, label: t('settings.general.linkOpenMode.' + value) }),
+const linkOptions = computed(() =>
+  (['new-tab', 'same-tab'] as const satisfies readonly LinkOpenMode[]).map((value) => ({
+    value,
+    label: t('settings.general.linkOpenMode.' + value),
+  })),
 );
 
 const scrollDirectionOptions = computed(() =>
@@ -302,9 +306,18 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
               <h2 class="settings-group-title">{{ t('common.language') }}</h2>
               <div class="settings-group">
                 <div id="setting-general-language" class="settings-row">
-                  <span>{{ t('settings.general.language') }}</span><span class="desktop-caption">{{
-                    t('common.language.zh')
-                  }}</span>
+                  <span>{{ t('settings.general.language') }}</span>
+                  <SettingsSelect
+                    :label="t('settings.general.language')"
+                    :value="settings.language"
+                    :options="
+                      SUPPORTED_LOCALES.map((value) => ({
+                        value,
+                        label: t('common.language.' + value),
+                      }))
+                    "
+                    @change="(value) => save(() => settings.setLanguage(value))"
+                  />
                 </div>
                 <div id="setting-general-timezone" class="settings-row">
                   <span>{{ t('settings.general.timeZone') }}</span>

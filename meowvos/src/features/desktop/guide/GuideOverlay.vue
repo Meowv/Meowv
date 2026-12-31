@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { Translate } from '@/i18n';
 import { computed, inject, ref, watch } from 'vue';
 import { launcherApps } from '@/app/registry';
-import type { Translate } from '@/i18n';
 import AppIcon from '@/shared/icons/AppIcon.vue';
 import { guideKey, steps } from './useGuide';
 const props = defineProps<{ t: Translate; welcome: boolean; width: number }>();
@@ -145,7 +145,9 @@ watch(
     @keydown.esc.stop.prevent="welcome ? $emit('dismiss') : tour.pause()"
   >
     <div v-if="welcome" class="hero">
-      <div class="hello" aria-hidden="true"><span>你好</span><span lang="en">Hello</span></div>
+      <div class="hello" aria-hidden="true">
+        <span>{{ t('desktop.welcome') }}</span><span lang="en">{{ t('guide.hello') }}</span>
+      </div>
       <h1 id="desktop-starter-guide-title">{{ t('guide.welcome') }}</h1>
       <p>{{ t('guide.subtitle') }}</p>
       <div class="samples" role="group" :aria-label="t('desktop.apps')">

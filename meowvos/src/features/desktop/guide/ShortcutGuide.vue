@@ -5,7 +5,7 @@ import { UiIcon } from '@/shared/icons';
 import type { UiIconName } from '@/shared/icons/types';
 import type { shortcutGroups } from '@/i18n/guideChapters';
 
-type GroupId = (typeof shortcutGroups)[number][0];
+type GroupId = ReturnType<typeof shortcutGroups>[number][0];
 const icons: Record<GroupId, UiIconName> = {
   desktop: 'desktop',
   apps: 'apps',

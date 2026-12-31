@@ -50,11 +50,13 @@ watch(
   },
   { immediate: true },
 );
-const available = chapters.filter(
-  (row) => row[2] === 'apps' || apps.some((a) => a.windowId === row[2]),
+const available = computed(() =>
+  chapters(t).filter((row) => row[2] === 'apps' || apps.some((a) => a.windowId === row[2])),
 );
-const shortcuts = shortcutGroups.filter(
-  ([id]) => id === 'desktop' || id === 'apps' || apps.some((a) => a.windowId === id),
+const shortcuts = computed(() =>
+  shortcutGroups(t).filter(
+    ([id]) => id === 'desktop' || id === 'apps' || apps.some((a) => a.windowId === id),
+  ),
 );
 function normalize(text: string) {
   return text
@@ -64,7 +66,7 @@ function normalize(text: string) {
 }
 const matches = computed(() => {
   const term = normalize(query.value);
-  return shortcuts
+  return shortcuts.value
     .map(([id, label, items]) => ({
       id,
       label,
@@ -73,13 +75,13 @@ const matches = computed(() => {
     .filter((group) => group.items.length);
 });
 const results = computed(() =>
-  available.filter(
+  available.value.filter(
     (row) =>
       normalize(row.join(' ')).includes(normalize(query.value)) ||
       (row[0] === 'tips' && matches.value.length),
   ),
 );
-const detail = computed(() => chapters.find((row) => row[0] === selected.value));
+const detail = computed(() => chapters(t).find((row) => row[0] === selected.value));
 const links: Record<string, string[]> = {
   sound: ['radio'],
   work: ['clock', 'calendar', 'calculator'],
@@ -88,8 +90,8 @@ const links: Record<string, string[]> = {
   files: ['tools'],
 };
 const app = (id: string) => APP_REGISTRY.find((a) => a.windowId === id)!;
-const read = computed(() => available.filter(([id]) => state.value.read.includes(id)).length);
-type ChapterId = (typeof chapters)[number][0];
+const read = computed(() => available.value.filter(([id]) => state.value.read.includes(id)).length);
+type ChapterId = ReturnType<typeof chapters>[number][0];
 const icons: Record<ChapterId, UiIconName> = {
   desktop: 'desktop',
   personal: 'palette',
@@ -104,13 +106,18 @@ const icons: Record<ChapterId, UiIconName> = {
   sync: 'cloud-check',
   tips: 'keyboard',
 };
-const groups = [
-  ['basic', 'desktop', 'personal', 'widgets'],
-  ['services', 'sound', 'work', 'files', 'tools', 'sites', 'chat', 'camera'],
-  ['advanced', 'sync', 'tips'],
-].map(([label, ...ids]) => ({ label, items: available.filter(([id]) => ids.includes(id)) }));
-const index = computed(() => available.findIndex(([id]) => id === selected.value));
-const last = computed(() => available.find(([id]) => id === state.value.chapter));
+const groups = computed(() =>
+  [
+    ['basic', 'desktop', 'personal', 'widgets'],
+    ['services', 'sound', 'work', 'files', 'tools', 'sites', 'chat', 'camera'],
+    ['advanced', 'sync', 'tips'],
+  ].map(([label, ...ids]) => ({
+    label,
+    items: available.value.filter(([id]) => ids.includes(id)),
+  })),
+);
+const index = computed(() => available.value.findIndex(([id]) => id === selected.value));
+const last = computed(() => available.value.find(([id]) => id === state.value.chapter));
 const actions = computed(() =>
   detail.value && selected.value !== 'tips'
     ? [detail.value[2], ...(links[selected.value] ?? [])].filter(

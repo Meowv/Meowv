@@ -1,63 +1,70 @@
+import { defaultT, SUPPORTED_LOCALES, translate } from '@/i18n';
 // 持久化只写稳定标识。读取旧收藏时也接受最初版本的中文名称。
-export const actionLabels: Record<string, Record<string, string>> = {
+const actionKeys: Record<string, Record<string, string>> = {
   image: {
-    crop: '图片裁剪',
-    resize: '图片尺寸调整',
-    corners: '图片添加圆角',
-    pad: '图片补边留白',
-    watermark: '添加水印',
-    merge: '图片合并',
-    colors: '图片取色与主色提取',
-    compress: '图片压缩',
-    convert: '图片格式转换',
-    pdf: '图片转 PDF',
-    gif: '合并为 GIF',
-    'video-gif': '视频转 GIF',
+    crop: 'tools.action.image.crop',
+    resize: 'tools.action.image.resize',
+    corners: 'tools.action.image.corners',
+    pad: 'tools.action.image.pad',
+    watermark: 'tools.action.watermark',
+    merge: 'tools.action.image.merge',
+    colors: 'tools.action.image.colors',
+    compress: 'tools.action.image.compress',
+    convert: 'tools.action.image.convert',
+    pdf: 'tools.action.image.pdf',
+    gif: 'tools.action.image.gif',
+    'video-gif': 'tools.action.image.video-gif',
   },
   pdf: {
-    merge: '合并 PDF',
-    arrange: '整理 PDF 页面',
-    delete: '删除 PDF 页面',
-    rotate: '旋转 PDF',
-    watermark: '添加水印',
-    number: '添加页码',
-    split: '拆分 PDF',
-    extract: '提取 PDF 页面',
-    images: 'PDF 转图片',
-    metadata: 'PDF 元数据',
+    merge: 'tools.action.pdf.merge',
+    arrange: 'tools.action.pdf.arrange',
+    delete: 'tools.action.pdf.delete',
+    rotate: 'tools.action.pdf.rotate',
+    watermark: 'tools.action.watermark',
+    number: 'tools.action.pdf.number',
+    split: 'tools.action.pdf.split',
+    extract: 'tools.action.pdf.extract',
+    images: 'tools.action.pdf.images',
+    metadata: 'tools.action.pdf.metadata',
   },
   json: {
-    format: '格式化',
-    compact: '压缩',
-    sort: '排序',
-    uncomment: '去除注释',
+    format: 'tools.action.json.format',
+    compact: 'tools.action.json.compact',
+    sort: 'tools.action.json.sort',
+    uncomment: 'tools.action.json.uncomment',
   },
   'text-json-diff': {
-    text: '文本模式',
-    json: 'JSON 模式',
+    text: 'tools.action.text-json-diff.text',
+    json: 'tools.action.text-json-diff.json',
   },
   'encoding-converter': {
-    encode: 'Base64 编码',
-    decode: 'Base64 解码',
+    encode: 'tools.action.encoding-converter.encode',
+    decode: 'tools.action.encoding-converter.decode',
   },
   'simplified-traditional-converter': {
-    s2t: '简转繁',
-    t2s: '繁转简',
+    s2t: 'tools.action.simplified-traditional-converter.s2t',
+    t2s: 'tools.action.simplified-traditional-converter.t2s',
   },
   'qr-code': {
-    generate: '生成二维码',
-    scan: '二维码识别',
+    generate: 'tools.action.qr-code.generate',
+    scan: 'tools.action.qr-code.scan',
   },
 };
 export function actionId(tool: string, label: string) {
   if (!label) return '';
-  if (!Object.hasOwn(actionLabels, tool)) return undefined;
-  const entries = actionLabels[tool];
+  if (!Object.hasOwn(actionKeys, tool)) return undefined;
+  const entries = actionKeys[tool];
   if (!entries) return undefined;
   if (Object.hasOwn(entries, label)) return label;
-  return Object.keys(entries).find((key) => entries[key] === label);
+  return Object.keys(entries).find((key) =>
+    SUPPORTED_LOCALES.some((locale) => translate(locale, entries[key]!) === label),
+  );
 }
 export function actionLabel(tool: string, id: string) {
-  const entries = actionLabels[tool];
-  return entries && Object.hasOwn(entries, id) ? entries[id] : '';
+  const entries = actionKeys[tool];
+  return entries && Object.hasOwn(entries, id) ? defaultT(entries[id]!) : '';
+}
+
+export function actionNames(tool: string) {
+  return Object.keys(actionKeys[tool] ?? {}).map((id) => actionLabel(tool, id));
 }

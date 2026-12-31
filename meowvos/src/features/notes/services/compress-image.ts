@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { NOTE_LIMITS } from '@/domain/note';
 
 const START_QUALITY = 0.82;
@@ -26,7 +27,7 @@ function decodeImage(blob: Blob): Promise<HTMLImageElement> {
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error('图片解码失败，无法插入便笺。'));
+      reject(new Error(defaultT('notes.cantInsertImageDecodingFailed')));
     };
     image.src = url;
   });
@@ -37,7 +38,7 @@ function encodeCanvas(canvas: HTMLCanvasElement, mime: string, quality?: number)
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        else reject(new Error('图片编码失败，无法插入便笺。'));
+        else reject(new Error(defaultT('notes.cantInsertImageEncodingFailed')));
       },
       mime,
       quality,
@@ -64,7 +65,7 @@ function drawScaled(image: HTMLImageElement, width: number, height: number): HTM
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('当前浏览器无法处理图片。');
+  if (!context) throw new Error(defaultT('notes.thisBrowserCanTProcessImages'));
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, 0, 0, width, height);
@@ -90,9 +91,9 @@ function pickOutputMime(sourceMime: string, transparent: boolean): string {
 }
 
 export async function compressPastedImage(blob: Blob): Promise<Blob> {
-  if (blob.size > NOTE_LIMITS.originals) throw new Error('图片原始大小不能超过 20 MB');
+  if (blob.size > NOTE_LIMITS.originals) throw new Error(defaultT('notes.originalImageMustBe20Mb'));
   if (!/^image\/(?:png|jpeg|webp|gif|bmp|avif)$/.test(blob.type))
-    throw new Error('不支持此图片格式');
+    throw new Error(defaultT('notes.unsupportedImageFormat'));
   const image = await decodeImage(blob);
   let { width, height } = scaleSize(image.naturalWidth, image.naturalHeight, NOTE_LIMITS.imageSide);
   const transparent = hasTransparency(image);
@@ -119,7 +120,7 @@ export async function compressPastedImage(blob: Blob): Promise<Blob> {
   }
 
   if (output.size > NOTE_LIMITS.image) {
-    throw new Error('图片压缩后仍超过 1 MB');
+    throw new Error(defaultT('notes.compressedImageStillExceeds1Mb'));
   }
   return output;
 }

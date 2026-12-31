@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT, LOCALE_META } from '@/i18n';
 import { inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { meowvOSApi } from '@/core/api';
 import { RouterView, useRoute } from 'vue-router';
@@ -9,16 +10,15 @@ import { routeLoading } from '@/core/shared/route-state';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { THEME_COLORS, usePreferencesStore, applyTypography } from '@/features/preferences';
 import { useAuthStore } from '@/features/account';
-import { LOCALE_META } from '@/i18n';
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync';
 import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { overlaysLocked, dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 const preferenceLater = ref(false);
 function preferenceSummary(key: string, value: unknown) {
-  if (value == null) return '未设置';
-  if (typeof value === 'boolean') return value ? '开启' : '关闭';
-  if (typeof value === 'object' || key === 'displayName') return '已设置';
+  if (value == null) return defaultT('sync.notSet');
+  if (typeof value === 'boolean') return value ? defaultT('sync.on') : defaultT('sync.off');
+  if (typeof value === 'object' || key === 'displayName') return defaultT('sync.set');
   return String(value);
 }
 const APP_TITLE = 'MeowvOS';
@@ -228,8 +228,8 @@ onMounted(() => void checkHealth());
       <p>{{ settings.t('sync.preferenceConflict') }}</p>
       <ul class="max-h-[35vh] overflow-auto">
         <li v-for="row in settings.preferenceDifferences" :key="row.key">
-          {{ settings.t('sync.field.' + row.key) }} · 本机
-          {{ preferenceSummary(row.key, row.local) }} / 云端
+          {{ settings.t('sync.field.' + row.key) }} {{ defaultT('sync.local') }}
+          {{ preferenceSummary(row.key, row.local) }} {{ defaultT('sync.cloud') }}
           {{ preferenceSummary(row.key, row.cloud) }}
         </li>
       </ul>

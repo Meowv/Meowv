@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { canvas } from '../../shared/files';
@@ -6,7 +7,11 @@ import { annotate, type Page } from './pages';
 export class PdfPasswordError extends Error {
   wrong: boolean;
   constructor(wrong = false) {
-    super(wrong ? 'PDF 密码错误，请重新输入' : '该 PDF 受密码保护，请输入密码解锁');
+    super(
+      wrong
+        ? defaultT('tools.pdf.incorrectPdfPasswordTryAgain')
+        : defaultT('tools.pdf.enterThePasswordToUnlockThis'),
+    );
     this.name = 'PdfPasswordError';
     this.wrong = wrong;
   }

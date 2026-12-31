@@ -1,3 +1,4 @@
+import { activeLocale, intlLocale, defaultT } from '@/i18n';
 export const MAX_GIF_FRAMES = 50;
 export const MAX_GIF_SIDE = 1280;
 export const MAX_GIF_TOTAL_PIXELS = 20_000_000;
@@ -105,13 +106,15 @@ class LsbBitWriter {
 
 function assertInteger(value: number, label: string, minimum: number, maximum: number) {
   if (!Number.isInteger(value) || value < minimum || value > maximum) {
-    throw new RangeError(`${label}必须是 ${minimum}–${maximum} 之间的整数`);
+    throw new RangeError(
+      defaultT('tools.image.mustBeAnIntegerFromTo', { label, minimum, maximum }),
+    );
   }
 }
 
 function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) {
-    throw new DOMException('GIF 生成已取消', 'AbortError');
+    throw new DOMException(defaultT('tools.image.gifCreationCanceled'), 'AbortError');
   }
 }
 
@@ -291,24 +294,26 @@ function writeSubBlocks(writer: ByteWriter, bytes: Uint8Array) {
 
 function normalizeDelay(delayMs: number): number {
   if (!Number.isFinite(delayMs)) {
-    throw new RangeError('帧间隔必须是有效数字');
+    throw new RangeError(defaultT('tools.image.frameIntervalMustBeAValid'));
   }
   return Math.max(0, Math.min(65535, Math.round(delayMs / 10)));
 }
 
 export function createGifAnimationEncoder(options: GifAnimationOptions): GifAnimationEncoder {
-  assertInteger(options.width, 'GIF 宽度', 1, MAX_GIF_SIDE);
-  assertInteger(options.height, 'GIF 高度', 1, MAX_GIF_SIDE);
+  assertInteger(options.width, defaultT('tools.image.gifWidth'), 1, MAX_GIF_SIDE);
+  assertInteger(options.height, defaultT('tools.image.gifHeight'), 1, MAX_GIF_SIDE);
   const isVideo = options.profile === 'video';
   const maximumFrames = isVideo ? MAX_VIDEO_GIF_FRAMES : MAX_GIF_FRAMES;
   const maximumTotalPixels = isVideo ? MAX_VIDEO_GIF_TOTAL_PIXELS : MAX_GIF_TOTAL_PIXELS;
   if (isVideo && (options.width > MAX_VIDEO_GIF_SIDE || options.height > MAX_VIDEO_GIF_SIDE)) {
-    throw new RangeError(`视频 GIF 最长边不能超过 ${MAX_VIDEO_GIF_SIDE}`);
+    throw new RangeError(
+      defaultT('tools.image.longestVideoGifSideMustNot', { MAX_VIDEO_GIF_SIDE }),
+    );
   }
 
   const loop = options.loop === undefined ? 0 : options.loop;
   if (loop !== null) {
-    assertInteger(loop, '循环次数', 0, 65535);
+    assertInteger(loop, defaultT('tools.image.loopCount'), 0, 65535);
   }
 
   const writer = new ByteWriter();
@@ -332,21 +337,23 @@ export function createGifAnimationEncoder(options: GifAnimationOptions): GifAnim
   return {
     addFrame(frame) {
       if (finished) {
-        throw new Error('GIF 编码器已经结束');
+        throw new Error(defaultT('tools.image.gifEncoderHasAlreadyFinished'));
       }
       throwIfAborted(options.signal);
       if (frame.width !== options.width || frame.height !== options.height) {
-        throw new RangeError('每一帧的尺寸必须与 GIF 输出尺寸一致');
+        throw new RangeError(defaultT('tools.image.allFramesMustMatchTheGif'));
       }
       if (frame.data.length !== frame.width * frame.height * 4) {
-        throw new RangeError('帧像素数据长度与尺寸不匹配');
+        throw new RangeError(defaultT('tools.image.framePixelDataLengthDoesnT'));
       }
       if (frameCount >= maximumFrames) {
-        throw new RangeError(`GIF 帧数必须是 1–${maximumFrames}`);
+        throw new RangeError(defaultT('tools.image.gifMustContain1Frames', { maximumFrames }));
       }
       if (options.width * options.height * (frameCount + 1) > maximumTotalPixels) {
         throw new RangeError(
-          `GIF 总处理像素不能超过 ${maximumTotalPixels.toLocaleString('zh-CN')}`,
+          defaultT('tools.image.totalGifPixelsMustNotExceed', {
+            limit: maximumTotalPixels.toLocaleString(intlLocale(activeLocale.value)),
+          }),
         );
       }
 
@@ -372,10 +379,10 @@ export function createGifAnimationEncoder(options: GifAnimationOptions): GifAnim
     },
     finish() {
       if (finished) {
-        throw new Error('GIF 编码器已经结束');
+        throw new Error(defaultT('tools.image.gifEncoderHasAlreadyFinished'));
       }
       if (frameCount === 0) {
-        throw new RangeError('GIF 至少需要一帧');
+        throw new RangeError(defaultT('tools.image.gifRequiresAtLeastOneFrame'));
       }
       throwIfAborted(options.signal);
       finished = true;

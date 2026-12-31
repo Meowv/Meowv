@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { computed, onScopeDispose, shallowReactive, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import {
@@ -200,7 +201,7 @@ export const useNotesStore = defineStore('notes', () => {
     const session = active.value;
     await init();
     if (!session?.ready || active.value !== session)
-      throw new Error('Notes storage is unavailable');
+      throw new Error(defaultT('notes.storageUnavailable'));
     return schedule(session, async () => {
       const id = crypto.randomUUID();
       const now = Date.now();
@@ -386,9 +387,9 @@ export const useNotesStore = defineStore('notes', () => {
       content.length > NOTE_LIMITS.content / 3 &&
       new TextEncoder().encode(content).length > NOTE_LIMITS.content
     )
-      throw new Error('便笺正文超出容量限制');
+      throw new Error(defaultT('notes.noteExceedsSizeLimit'));
     if (attachment && noteAttachmentIds(content).size > NOTE_LIMITS.attachments)
-      throw new Error('每张便笺最多可保存 20 张图片');
+      throw new Error(defaultT('notes.imageLimit'));
     change(id, { content }, attachment);
   }
 
@@ -434,7 +435,8 @@ export const useNotesStore = defineStore('notes', () => {
     const session = active.value;
     if (!session?.ready) return;
     await flushSession(session);
-    if (ids.some((id) => session.drafts.has(id))) throw new Error('便笺还有未保存的更改');
+    if (ids.some((id) => session.drafts.has(id)))
+      throw new Error(defaultT('notes.noteHasUnsavedChanges'));
     const through = Date.now();
     await schedule(session, async () => {
       await session.repository.purge(ids, through);
@@ -445,7 +447,7 @@ export const useNotesStore = defineStore('notes', () => {
 
   async function merge(snapshot: NotesSnapshot) {
     const session = active.value;
-    if (!session?.ready) throw new Error('Notes storage is unavailable');
+    if (!session?.ready) throw new Error(defaultT('notes.storageUnavailable'));
     await schedule(session, async () => {
       await session.repository.merge(snapshot);
       await reload(session);

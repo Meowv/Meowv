@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { editor as MonacoEditor, IDisposable as MonacoDisposable } from 'monaco-editor';
-import { defaultT } from '@/i18n';
+import { activeLocale, defaultT } from '@/i18n';
 
 type MonacoRuntime = typeof import('monaco-editor');
 interface MonacoWorkerEnvironment {
@@ -15,7 +15,7 @@ let monacoLoading: Promise<MonacoRuntime> | null = null;
 function loadMonaco(): Promise<MonacoRuntime> {
   monacoLoading ??= (async () => {
     // 中文翻译资源必须在 Monaco 主库求值前写入 globalThis，内置菜单与查找/替换框才会使用中文
-    await import('monaco-editor/nls/lang/zh-cn.js');
+    if (activeLocale.value === 'zh') await import('monaco-editor/nls/lang/zh-cn.js');
     const [runtime, { default: EditorWorker }, { default: JsonWorker }, { jsonDefaults }] =
       await Promise.all([
         import('monaco-editor'),

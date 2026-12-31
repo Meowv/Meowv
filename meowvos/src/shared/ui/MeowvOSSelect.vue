@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T extends string | number | null">
+import { defaultT } from '@/i18n';
 import { overlaysLocked } from '@/shared/composables/useToast';
 import { computed, ref, watch } from 'vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
@@ -54,7 +55,12 @@ function choose(id: string): void {
     type="button"
     v-bind="$attrs"
     class="meowv-os-select meowv-os-select-trigger settings-select meowv-os-control-glow"
-    :aria-label="label + '：' + (entries.find((item) => item.checked)?.label ?? '')"
+    :aria-label="
+      defaultT('common.selection', {
+        label,
+        value: entries.find((item) => item.checked)?.label ?? '',
+      })
+    "
     aria-haspopup="menu"
     :aria-expanded="!!anchor"
     @click="open"

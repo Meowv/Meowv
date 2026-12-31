@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { stamp } from '../../shared/watermark';
 import { canvas } from '../../shared/files';
 import { hex } from '../../shared/colors';
@@ -84,7 +85,7 @@ export function dimensions(a: Asset) {
       r.height,
     ].some((n) => !Number.isInteger(n) || n < 0)
   ) {
-    throw Error('请检查裁剪、尺寸和边距');
+    throw Error(defaultT('tools.image.checkCropDimensionsAndMargins'));
   }
   let w = 0,
     h = 0;
@@ -112,7 +113,7 @@ export function dimensions(a: Asset) {
     w = Math.round(sw * scale);
     h = Math.round(sh * scale);
   }
-  if (w < 1 || h < 1) throw Error('尺寸过小');
+  if (w < 1 || h < 1) throw Error(defaultT('tools.image.dimensionsTooSmall'));
   const [top, right, bottom, left] = r.splitPadding
     ? r.margins
     : (Array(4).fill(r.padding) as number[]);
@@ -123,7 +124,7 @@ export function dimensions(a: Asset) {
     !Number.isSafeInteger(height) ||
     Math.max(width, height) > 100000
   ) {
-    throw Error('请缩小输出尺寸');
+    throw Error(defaultT('tools.image.reduceOutputDimensions'));
   }
   return { sw, sh, w, h, width, height, top, right, bottom, left };
 }
@@ -347,7 +348,7 @@ export async function combine(
   limit = Infinity,
   options: MergeOptions = {},
 ) {
-  if (!items.length) throw Error('请先添加图片');
+  if (!items.length) throw Error(defaultT('tools.image.addImagesFirst'));
   const { w, h, sizes, originX, originY, vertical, free, gap } = mergeMetrics(
     items,
     layout,

@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import {
   noteAttachmentIds,
   type Note,
@@ -63,7 +64,7 @@ export function createNotesRepository(name: string) {
     const tx = db.transaction([...names], mode);
     const finished = new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error ?? new Error('Notes transaction aborted'));
+      tx.onabort = () => reject(tx.error ?? new Error(defaultT('notes.transactionAborted')));
     });
     try {
       const [result] = await Promise.all([run((key) => tx.objectStore(key)), finished]);
@@ -169,9 +170,9 @@ export function createNotesRepository(name: string) {
       await new Promise<void>((resolve, reject) => {
         const request = indexedDB.deleteDatabase(name);
         request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error ?? new Error('无法删除便笺数据库。'));
-        request.onblocked = () =>
-          reject(new Error('便笺数据库仍被其他标签页占用，请关闭其他标签页后重试。'));
+        request.onerror = () =>
+          reject(request.error ?? new Error(defaultT('notes.couldntDeleteTheNotesDatabase')));
+        request.onblocked = () => reject(new Error(defaultT('notes.databaseBusy')));
       });
     },
   };

@@ -20,8 +20,6 @@ withDefaults(
     target?: HTMLElement | string;
   }>(),
   {
-    regionLabel: defaultT('common.toastRegion'),
-    closeLabel: defaultT('common.toastClose'),
     target: 'body',
   },
 );
@@ -100,7 +98,7 @@ onBeforeUnmount(() => {
       class="toast-stack"
       :style="hasMoved ? { ...geometry.style.value, right: 'auto' } : undefined"
       role="region"
-      :aria-label="regionLabel"
+      :aria-label="regionLabel ?? defaultT('common.toastRegion')"
       :inert="toastItems.length === 0"
       data-popup-drag-handle
       @pointerdown="onPointerDown"
@@ -123,7 +121,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="toast__close"
-            :aria-label="closeLabel"
+            :aria-label="closeLabel ?? defaultT('common.toastClose')"
             @click="closeToast($event, item)"
           >
             <UiIcon name="close" :size="12" />

@@ -1,3 +1,5 @@
+import { watchEffect } from 'vue';
+import { defaultT } from '@/i18n';
 import type { PrepareDesktopVisual } from '@/contracts/boot';
 import {
   ANIMATION_TIMEOUT_MS,
@@ -60,6 +62,11 @@ export function createStartupScreen(root: HTMLElement, screen: HTMLElement) {
   }
 
   if (pending()) {
+    const stopLabels = watchEffect(() => {
+      screen.setAttribute('aria-label', defaultT('boot.starting'));
+      progress.setAttribute('aria-label', defaultT('boot.progress'));
+    });
+    lifetime.signal.addEventListener('abort', stopLabels, { once: true });
     const options = { capture: true, signal: lifetime.signal };
     // inert covers the desktop and global overlays. Capture also protects window-level shortcuts.
     window.addEventListener('keydown', blockStartupInput, options);

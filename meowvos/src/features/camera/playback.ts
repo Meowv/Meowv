@@ -4,12 +4,24 @@ import type { CameraDirection } from '@/core/api/types';
 export type Phase = 'idle' | 'preparing' | 'loading' | 'playing' | 'buffering' | 'error';
 export type PlaybackUpdate = (state: Phase, audio: boolean, error?: unknown) => void;
 export const labels: Record<Phase, string> = {
-  idle: defaultT('camera.idle'),
-  preparing: defaultT('camera.preparing'),
-  loading: defaultT('camera.loading'),
-  playing: defaultT('camera.playing'),
-  buffering: defaultT('camera.buffering'),
-  error: defaultT('camera.error'),
+  get idle() {
+    return defaultT('camera.idle');
+  },
+  get preparing() {
+    return defaultT('camera.preparing');
+  },
+  get loading() {
+    return defaultT('camera.loading');
+  },
+  get playing() {
+    return defaultT('camera.playing');
+  },
+  get buffering() {
+    return defaultT('camera.buffering');
+  },
+  get error() {
+    return defaultT('camera.error');
+  },
 };
 export function message(e: unknown) {
   if (e instanceof StreamInterrupted) return defaultT('camera.interrupted');

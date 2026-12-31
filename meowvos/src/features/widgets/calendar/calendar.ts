@@ -1,3 +1,5 @@
+import { eventNames } from '@/i18n/widgets/calendarEvents';
+import { translate } from '@/i18n';
 import { Lunar, Solar } from 'lunar-javascript';
 import { addCalendarDays, cacheCalendarValue, calendarDateKey } from './calendarDates';
 
@@ -10,67 +12,67 @@ export interface CalendarEvent {
 }
 
 const chineseDates: Record<string, Name> = {
-  '1-1': ['元旦', 'New Year’s Day'],
-  '3-8': ['妇女节', 'International Women’s Day'],
-  '3-12': ['植树节', 'China Arbor Day'],
-  '5-1': ['劳动节', 'Labour Day'],
-  '5-4': ['青年节', 'Youth Day'],
-  '6-1': ['儿童节', 'Children’s Day'],
-  '8-1': ['建军节', 'PLA Army Day'],
-  '9-10': ['教师节', 'Teachers’ Day'],
-  '10-1': ['国庆节', 'China National Day'],
+  '1-1': eventNames.newYearsDay,
+  '3-8': eventNames.internationalWomensDay,
+  '3-12': eventNames.chinaArborDay,
+  '5-1': eventNames.labourDay,
+  '5-4': eventNames.youthDay,
+  '6-1': eventNames.childrensDay,
+  '8-1': eventNames.plaArmyDay,
+  '9-10': eventNames.teachersDay,
+  '10-1': eventNames.chinaNationalDay,
 };
 
 const lunarDates: Record<string, Name> = {
-  '1-1': ['春节', 'Spring Festival'],
-  '1-15': ['元宵节', 'Lantern Festival'],
-  '2-2': ['龙抬头', 'Dragon Heads-raising Day'],
-  '5-5': ['端午节', 'Dragon Boat Festival'],
-  '7-7': ['七夕节', 'Qixi Festival'],
-  '7-15': ['中元节', 'Ghost Festival'],
-  '8-15': ['中秋节', 'Mid-Autumn Festival'],
-  '9-9': ['重阳节', 'Double Ninth Festival'],
-  '12-8': ['腊八节', 'Laba Festival'],
-  '12-23': ['北方小年', 'Little New Year'],
-  '12-24': ['南方小年', 'Little New Year'],
+  '1-1': eventNames.springFestival,
+  '1-15': eventNames.lanternFestival,
+  '2-2': eventNames.dragonHeadsRaisingDay,
+  '5-5': eventNames.dragonBoatFestival,
+  '7-7': eventNames.qixiFestival,
+  '7-15': eventNames.ghostFestival,
+  '8-15': eventNames.midAutumnFestival,
+  '9-9': eventNames.doubleNinthFestival,
+  '12-8': eventNames.labaFestival,
+  '12-23': eventNames.northLittleNewYear,
+  '12-24': eventNames.southLittleNewYear,
 };
 
 const internationalDates: Record<string, Name> = {
-  '2-14': ['情人节', 'Valentine’s Day'],
-  '3-17': ['圣帕特里克节', 'St. Patrick’s Day'],
-  '4-1': ['愚人节', 'April Fools’ Day'],
-  '4-22': ['世界地球日', 'Earth Day'],
-  '10-31': ['万圣夜', 'Halloween'],
-  '12-24': ['平安夜', 'Christmas Eve'],
-  '12-25': ['圣诞节', 'Christmas Day'],
-  '12-31': ['跨年夜', 'New Year’s Eve'],
+  '2-14': eventNames.valentineSDay,
+  '3-17': eventNames.stPatricksDay,
+  '4-1': eventNames.aprilFoolsDay,
+  '4-22': eventNames.earthDay,
+  '10-31': eventNames.halloween,
+  '12-24': eventNames.christmasEve,
+  '12-25': eventNames.christmasDay,
+  '12-31': eventNames.newYearsEve,
 };
 
 const solarTerms: ReadonlyArray<Name> = [
-  ['小寒', 'Minor Cold'],
-  ['大寒', 'Major Cold'],
-  ['立春', 'Start of Spring'],
-  ['雨水', 'Rain Water'],
-  ['惊蛰', 'Awakening of Insects'],
-  ['春分', 'Spring Equinox'],
-  ['清明', 'Qingming'],
-  ['谷雨', 'Grain Rain'],
-  ['立夏', 'Start of Summer'],
-  ['小满', 'Grain Buds'],
-  ['芒种', 'Grain in Ear'],
-  ['夏至', 'Summer Solstice'],
-  ['小暑', 'Minor Heat'],
-  ['大暑', 'Major Heat'],
-  ['立秋', 'Start of Autumn'],
-  ['处暑', 'End of Heat'],
-  ['白露', 'White Dew'],
-  ['秋分', 'Autumn Equinox'],
-  ['寒露', 'Cold Dew'],
-  ['霜降', 'Frost Descent'],
-  ['立冬', 'Start of Winter'],
-  ['小雪', 'Minor Snow'],
-  ['大雪', 'Major Snow'],
-  ['冬至', 'Winter Solstice'],
+  eventNames.minorCold,
+  eventNames.majorCold,
+  eventNames.startOfSpring,
+  eventNames.rainWater,
+  eventNames.awakeningOfInsects,
+  eventNames.springEquinox,
+  eventNames.qingming,
+  eventNames.grainRain,
+  eventNames.startOfSummer,
+  eventNames.grainBuds,
+  eventNames.grainInEar,
+  eventNames.summerSolstice,
+  eventNames.minorHeat,
+  eventNames.majorHeat,
+  eventNames.startOfAutumn,
+  eventNames.endOfHeat,
+  eventNames.whiteDew,
+  eventNames.autumnEquinox,
+  eventNames.coldDew,
+  eventNames.frostDescent,
+  eventNames.startOfWinter,
+  eventNames.minorSnow,
+  eventNames.majorSnow,
+  eventNames.winterSolstice,
 ];
 
 function nthWeekday(year: number, monthIndex: number, weekday: number, occurrence: number): Date {
@@ -124,12 +126,12 @@ function eventsByDate(year: number): Map<string, CalendarEvent[]> {
     }
     const newYear = Lunar.fromYmd(lunarYear + 1, 1, 1).getSolar();
     const eve = new Date(newYear.getYear(), newYear.getMonth() - 1, newYear.getDay() - 1);
-    add(calendarDateKey(eve), 'chinese', ['除夕', 'Lunar New Year’s Eve']);
+    add(calendarDateKey(eve), 'chinese', eventNames.lunarNewYearsEve);
   }
 
   const terms = Solar.fromYmd(year, 7, 1).getLunar().getJieQiTable();
   for (const name of solarTerms) {
-    const date = terms[name[0] === '冬至' ? 'DONG_ZHI' : name[0]];
+    const date = terms[name === eventNames.winterSolstice ? 'DONG_ZHI' : name[0]];
     if (date) add(date.toYmd(), 'solarTerm', name);
   }
 
@@ -137,20 +139,17 @@ function eventsByDate(year: number): Map<string, CalendarEvent[]> {
   const thanksgiving = nthWeekday(year, 10, 4, 4);
   const lastMay = new Date(year, 4, 31);
   const movingEvents: ReadonlyArray<readonly [Date, Name]> = [
-    [addCalendarDays(easter, -2), ['耶稣受难日', 'Good Friday']],
-    [easter, ['复活节', 'Easter']],
-    [nthWeekday(year, 0, 1, 3), ['马丁路德金纪念日', 'Martin Luther King Jr. Day']],
-    [nthWeekday(year, 1, 1, 3), ['美国总统日', 'Presidents’ Day']],
-    [nthWeekday(year, 4, 0, 2), ['母亲节', 'Mother’s Day']],
-    [
-      addCalendarDays(lastMay, -((lastMay.getDay() + 6) % 7)),
-      ['美国阵亡将士纪念日', 'Memorial Day'],
-    ],
-    [nthWeekday(year, 5, 0, 3), ['父亲节', 'Father’s Day']],
-    [nthWeekday(year, 8, 1, 1), ['美国劳动节', 'Labor Day']],
-    [thanksgiving, ['感恩节', 'Thanksgiving']],
-    [addCalendarDays(thanksgiving, 1), ['黑色星期五', 'Black Friday']],
-    [addCalendarDays(thanksgiving, 4), ['网络星期一', 'Cyber Monday']],
+    [addCalendarDays(easter, -2), eventNames.goodFriday],
+    [easter, eventNames.easter],
+    [nthWeekday(year, 0, 1, 3), eventNames.martinLutherKingJrDay],
+    [nthWeekday(year, 1, 1, 3), eventNames.presidentsDay],
+    [nthWeekday(year, 4, 0, 2), eventNames.motherSDay],
+    [addCalendarDays(lastMay, -((lastMay.getDay() + 6) % 7)), eventNames.memorialDay],
+    [nthWeekday(year, 5, 0, 3), eventNames.fatherSDay],
+    [nthWeekday(year, 8, 1, 1), eventNames.laborDay],
+    [thanksgiving, eventNames.thanksgiving],
+    [addCalendarDays(thanksgiving, 1), eventNames.blackFriday],
+    [addCalendarDays(thanksgiving, 4), eventNames.cyberMonday],
   ];
   for (const [date, name] of movingEvents) add(calendarDateKey(date), 'international', name);
   cacheCalendarValue(annualEvents, year, events, 16);
@@ -165,7 +164,7 @@ const lunarCache = new Map<string, ReturnType<typeof readLunarDate>>();
 
 function readLunarDate(date: Date) {
   const lunar = Solar.fromYmd(date.getFullYear(), date.getMonth() + 1, date.getDate()).getLunar();
-  const month = `${lunar.getMonthInChinese()}月`;
+  const month = translate('zh', 'widget.calendar.month', { month: lunar.getMonthInChinese() });
   const day = lunar.getDayInChinese();
   return {
     year: lunar.getYearInGanZhi(),
@@ -191,5 +190,8 @@ export function lunarLabel(date: Date, chinese: boolean): string {
   const lunar = lunarDate(date);
   return chinese
     ? lunar.fullText
-    : `Lunar ${lunar.numericMonth}/${lunar.numericDay}${lunar.isLeapMonth ? ' (leap month)' : ''}`;
+    : translate('en', 'widget.calendar.numeric', {
+        month: lunar.numericMonth,
+        day: lunar.numericDay,
+      }) + (lunar.isLeapMonth ? translate('en', 'widget.calendar.leap') : '');
 }

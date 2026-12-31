@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { computed, watch } from 'vue';
 import { noteSummary, type Note, type NoteColor } from '@/domain/note';
 import { readStickyNoteConfig } from '@/domain/widget';
@@ -22,8 +23,9 @@ const sample: Note = {
   updatedAt: 0,
   lastEditedAt: previewEditedAt,
   revision: 1,
-  content:
-    '周末计划\n\n- [x] 预约展览\n- [ ] 买一束花\n- [ ] 带上相机\n- [ ] 去公园野餐\n\n记得带上水杯和充电宝。',
+  get content() {
+    return defaultT('widget.stickyNote.sampleText');
+  },
 };
 
 const config = computed(() => readStickyNoteConfig(props.item.widgetConfig, props.size));

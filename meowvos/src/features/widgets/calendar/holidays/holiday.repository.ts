@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import {
   MAX_HOLIDAY_BYTES,
   SOURCE_URLS,
@@ -34,15 +35,18 @@ function localStorageOrNull(): Pick<Storage, 'getItem' | 'setItem'> | null {
 async function readBoundedResponse(response: Response, signal: AbortSignal): Promise<string> {
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`日历请求失败（HTTP ${response.status}）`);
+    throw new Error(
+      defaultT('widget.calendar.calendarRequestFailedHttp', { status: response.status }),
+    );
   }
   if (Number(response.headers.get('content-length')) > MAX_HOLIDAY_BYTES) {
     await response.body?.cancel();
-    throw new Error('日历响应超过大小限制');
+    throw new Error(defaultT('widget.calendar.calendarResponseExceedsSizeLimit'));
   }
   if (!response.body) {
     const text = await response.text();
-    if (new TextEncoder().encode(text).length > MAX_HOLIDAY_BYTES) throw new Error('日历响应过大');
+    if (new TextEncoder().encode(text).length > MAX_HOLIDAY_BYTES)
+      throw new Error(defaultT('widget.calendar.calendarResponseTooLarge'));
     return text;
   }
   const reader = response.body.getReader();
@@ -60,11 +64,11 @@ async function readBoundedResponse(response: Response, signal: AbortSignal): Pro
       size += value.byteLength;
       if (size > MAX_HOLIDAY_BYTES) {
         await reader.cancel();
-        throw new Error('日历响应超过大小限制');
+        throw new Error(defaultT('widget.calendar.calendarResponseExceedsSizeLimit'));
       }
       text += decoder.decode(value, { stream: true });
     }
-    if (signal.aborted) throw new Error('日历请求已取消');
+    if (signal.aborted) throw new Error(defaultT('widget.calendar.calendarRequestCanceled'));
     return text + decoder.decode();
   } catch (error) {
     await reader.cancel().catch(() => undefined);
@@ -128,7 +132,13 @@ export function createHolidayRepository(options: HolidayRepositoryOptions = {}) 
     let rejectAbort: () => void = () => undefined;
     const aborted = new Promise<never>((_resolve, reject) => {
       rejectAbort = () =>
-        reject(new Error(timedOut ? '日历请求超时，请稍后重试' : '日历请求已取消'));
+        reject(
+          new Error(
+            timedOut
+              ? defaultT('widget.calendar.calendarRequestTimedOutTryAgain')
+              : defaultT('widget.calendar.calendarRequestCanceled'),
+          ),
+        );
       controller.signal.addEventListener('abort', rejectAbort, { once: true });
     });
     const timeout = setTimeout(() => {
@@ -137,7 +147,8 @@ export function createHolidayRepository(options: HolidayRepositoryOptions = {}) 
     }, REQUEST_TIMEOUT_MS);
     try {
       const response = Promise.resolve().then(async () => {
-        if (controller.signal.aborted) throw new Error('日历请求已取消');
+        if (controller.signal.aborted)
+          throw new Error(defaultT('widget.calendar.calendarRequestCanceled'));
         const result = await fetcher(url, {
           method: 'GET',
           credentials: 'omit',
@@ -147,7 +158,7 @@ export function createHolidayRepository(options: HolidayRepositoryOptions = {}) 
         });
         if (controller.signal.aborted) {
           await result.body?.cancel();
-          throw new Error('日历请求已取消');
+          throw new Error(defaultT('widget.calendar.calendarRequestCanceled'));
         }
         return readBoundedResponse(result, controller.signal);
       });
@@ -209,7 +220,7 @@ export function createHolidayRepository(options: HolidayRepositoryOptions = {}) 
       errors[source] =
         error instanceof Error && !/fetch|network|load failed/i.test(error.message)
           ? error.message
-          : '无法读取远程日历，请检查网络或稍后重试';
+          : defaultT('widget.calendar.cantReadRemoteCalendarCheck');
     }
     notify();
   }

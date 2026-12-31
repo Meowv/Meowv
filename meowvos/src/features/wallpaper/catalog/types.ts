@@ -71,4 +71,6 @@ export interface WallpaperWorkerResponse {
   ok: boolean;
   data?: unknown;
   error?: string;
+  errorKey?: string;
+  params?: Record<string, string | number>;
 }

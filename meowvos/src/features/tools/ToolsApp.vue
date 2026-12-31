@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT, type Translate } from '@/i18n';
 import {
   computed,
   provide,
@@ -29,7 +30,6 @@ import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vu
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { windowSidebarState, useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
 import { useWindowCommands } from '@/shared/windows/commands';
-import type { Translate } from '@/i18n';
 import { catalog, search, type Tool } from './catalog';
 import { recordRecent, toggleFavorite, useToolUsage, useToolViewMode } from './session/usage';
 import './styles/tools.css';
@@ -108,10 +108,10 @@ function removeRecent(key?: string) {
         ? prev.recent.filter((row) => entryKey(row.toolId, row.actionId) !== key)
         : [];
       const original = prev.recent;
-      showToast(key ? '已移除记录' : '已清空最近使用', {
+      showToast(key ? defaultT('tools.entryRemoved') : defaultT('tools.recentToolsCleared'), {
         key: 'tools-recent',
         action: {
-          label: '撤销',
+          label: defaultT('common.undo'),
           run() {
             if (usage.value !== scope) return;
             void scope
@@ -131,7 +131,7 @@ function removeRecent(key?: string) {
     .catch(reportStorageError);
 }
 function reportStorageError() {
-  showToast('最近使用记录保存失败', { kind: 'error' });
+  showToast(defaultT('tools.couldntSaveRecentTools'), { kind: 'error' });
 }
 function track(id: string, action = '') {
   action = actionId(id, action) ?? '';
@@ -162,13 +162,15 @@ function recentMenu(e: MouseEvent, row: { key: string; tool: Tool; action: strin
     portal: pos?.portal,
     layer: pos?.layer,
     items: [
-      ['打开', () => open(row.tool, row.action)],
+      [defaultT('common.open'), () => open(row.tool, row.action)],
       [
-        (isFavorite(row.key) ? '取消收藏' : '收藏') + row.tool.title + row.action,
+        (isFavorite(row.key) ? defaultT('tools.removeFavorite') : defaultT('tools.favorite')) +
+          row.tool.title +
+          row.action,
         () => toggleFav(row.key),
       ],
-      ['从最近使用中移除', () => removeRecent(row.key)],
-      ['清空最近使用', () => removeRecent()],
+      [defaultT('tools.removeFromRecentTools'), () => removeRecent(row.key)],
+      [defaultT('tools.clearRecent'), () => removeRecent()],
     ],
   };
 }
@@ -244,7 +246,7 @@ const pageHeading = computed(() =>
       : props.t('tools.heading'),
 );
 const question = shallowRef<{ message: string; options: string[]; resolve: (i: number) => void }>();
-function ask(message: string, options = ['继续']) {
+function ask(message: string, options = [defaultT('tools.continue')]) {
   if (question.value || overlaysLocked.value) return Promise.resolve(-1);
   return new Promise<number>((resolve) => {
     question.value = { message, options, resolve };
@@ -290,8 +292,8 @@ function close() {
   const titles = catalog.filter((tool) => dirty.has(tool.id)).map((tool) => tool.title);
   return (
     !dirty.size ||
-    ask('关闭将丢弃这些工具中未保存的内容，确定关闭？' + titles.join('、'), [
-      '放弃修改并关闭',
+    ask(defaultT('tools.confirmDiscard', { titles: titles.join(' · ') }), [
+      defaultT('tools.discardAndClose'),
     ]).then((i) => i === 0)
   );
 }
@@ -414,7 +416,7 @@ function received(success: boolean) {
   } else {
     dirty.delete('pdf');
     pending.value = undefined;
-    reportDeliveryError('PDF 接收失败，已保留图片。');
+    reportDeliveryError(defaultT('tools.couldntReceivePdfImagesKept'));
     return;
   }
   pending.value = undefined;
@@ -436,7 +438,7 @@ function reportDeliveryError(message: string) {
     kind: 'error',
     key: DELIVERY_ERROR_KEY,
     priority: true,
-    action: { label: '重试', run: retryDelivery },
+    action: { label: defaultT('common.retry'), run: retryDelivery },
     onDismiss: (reason) => {
       // 超时、手动关闭或被清空都视为放弃本次失败投递，避免后续投递一直卡在队列里。
       if (disposed || reason === 'action' || reason === 'replaced') return;
@@ -475,10 +477,11 @@ watch(
     delivering.value = true;
     try {
       if (textTargets.has(tool.id)) {
-        if (delivery.file.size > 4 * 1024 ** 2) throw new Error('文本文件超过 4 MiB 上限');
+        if (delivery.file.size > 4 * 1024 ** 2)
+          throw new Error(defaultT('tools.textFileExceeds4Mib'));
         const text = await delivery.file.text();
         if (!(await open(tool))) {
-          reportDeliveryError(tool.title + '加载失败。');
+          reportDeliveryError(defaultT('tools.loadFailed', { name: tool.title }));
           return;
         }
         const draft = drafts[tool.id];
@@ -488,29 +491,37 @@ watch(
         }
         let key = 'text';
         if (tool.id === 'text-json-diff') {
-          const side = await ask('将文件放在哪一侧？', ['作为左侧', '作为右侧']);
+          const side = await ask(defaultT('tools.whichSideShouldReceiveTheFile'), [
+            defaultT('tools.leftSide'),
+            defaultT('tools.rightSide'),
+          ]);
           if (side < 0) {
             acknowledge();
             return;
           }
           key = draft.mode === 'json' ? (side ? 'jsonRight' : 'jsonLeft') : side ? 'right' : 'text';
         }
-        if (!draft[key] || (await confirmTool('当前草稿非空，替换为文件内容？'))) {
+        if (!draft[key] || (await confirmTool(defaultT('tools.replaceTheCurrentDraftWithThe')))) {
           draft[key] = text;
           await nextTick();
           track(tool.id);
         }
         acknowledge();
       } else {
-        if (heavy.value?.tool === tool && !(await confirmTool('追加到现有工作区？'))) {
+        if (
+          heavy.value?.tool === tool &&
+          !(await confirmTool(defaultT('tools.appendToTheCurrentWorkspace')))
+        ) {
           acknowledge();
           return;
         }
-        if (!(await open(tool, tool.id === 'qr-code' ? '二维码识别' : '', delivery.file)))
-          reportDeliveryError(tool.title + '加载失败。');
+        if (!(await open(tool, tool.id === 'qr-code' ? 'scan' : '', delivery.file)))
+          reportDeliveryError(defaultT('tools.loadFailed', { name: tool.title }));
       }
     } catch (e) {
-      reportDeliveryError(e instanceof Error ? e.message : '读取投递文件失败');
+      reportDeliveryError(
+        e instanceof Error ? e.message : defaultT('tools.couldntReadTheIncomingFile'),
+      );
     } finally {
       delivering.value = false;
     }
@@ -518,7 +529,7 @@ watch(
   { immediate: true },
 );
 async function handoff(file: File) {
-  if (!(await confirmTool('将生成的 PDF 交给 PDF 工具后会释放图片工作区，继续吗？'))) return;
+  if (!(await confirmTool(defaultT('tools.sendingTheGeneratedPdfToPdf')))) return;
   if (loading.value || pending.value) return;
   const version = ++requestVersion;
   loading.value = true;
@@ -533,7 +544,7 @@ async function handoff(file: File) {
     pending.value = { tool, view, action: '' };
   } catch {
     if (version === requestVersion)
-      showToast('PDF 工具加载失败，已保留图片。', {
+      showToast(defaultT('tools.pdfToolsFailedToLoadImages'), {
         kind: 'error',
         key: 'tools-pdf-handoff-error',
       });
@@ -585,11 +596,11 @@ async function open(tool: Tool, action = '', file?: File, discard = false): Prom
     return true;
   } catch {
     if (version === requestVersion && !file)
-      showToast(tool.title + '加载失败。', {
+      showToast(defaultT('tools.loadFailed', { name: tool.title }), {
         kind: 'error',
         key: 'tools-load-error:' + tool.id,
         action: {
-          label: '重试',
+          label: defaultT('common.retry'),
           run: () => {
             void open(tool, action);
           },
@@ -622,18 +633,23 @@ function editCommands(): WindowCommand[] {
     el.focus();
     if (command === 'selectAll') el.select();
     else if (!document.execCommand(command)) {
-      showToast(command === 'paste' ? '请在编辑区按 ⌘/Ctrl + V 粘贴' : '请使用系统剪贴板快捷键', {
-        kind: 'warning',
-        key: 'tools-edit-command',
-      });
+      showToast(
+        command === 'paste'
+          ? defaultT('tools.pressCtrlVInTheEditor')
+          : defaultT('tools.useTheSystemClipboardShortcuts'),
+        {
+          kind: 'warning',
+          key: 'tools-edit-command',
+        },
+      );
     }
   }
   return (
     [
-      ['cut', '剪切', !el.readOnly && selection.value],
-      ['copy', '复制', selection.value],
-      ['paste', '粘贴', !el.readOnly],
-      ['selectAll', '全选', !!el.value],
+      ['cut', defaultT('tools.cut'), !el.readOnly && selection.value],
+      ['copy', defaultT('common.copy'), selection.value],
+      ['paste', defaultT('tools.paste'), !el.readOnly],
+      ['selectAll', defaultT('tools.selectAll'), !!el.value],
     ] as const
   ).map(([id, label, enabled]) => ({
     id: 'edit.tools-' + id,
@@ -661,10 +677,11 @@ useWindowCommands(
         placement: 'trailing',
         icon: starred ? 'star-filled' : 'star',
         label: target.name
-          ? (starred ? '取消收藏 · ' : '收藏 · ') + target.name
+          ? (starred ? defaultT('tools.unfavorite') : defaultT('tools.favoritePrefix')) +
+            target.name
           : starred
-            ? '取消收藏'
-            : '收藏工具',
+            ? defaultT('tools.removeFavorite')
+            : defaultT('tools.addFavorite'),
         invoke: () => toggleFav(target.key),
       });
     }
@@ -775,8 +792,8 @@ useWindowCommands(
             <span
               v-if="dirty.has(tool.id)"
               class="tools-dirty-dot"
-              aria-label="未保存"
-              title="有未保存的内容"
+              :aria-label="defaultT('tools.unsaved')"
+              :title="defaultT('tools.unsavedChanges')"
             />
           </DesktopSidebarItem>
           <p v-if="isSearching && !sidebarTools.length" class="desktop-caption tools-nav-empty">
@@ -866,16 +883,14 @@ useWindowCommands(
           </div>
 
           <p v-if="loadingHint" role="status" class="tools-load-status">
-            正在打开{{ loadingTool }}…
+            {{ defaultT('tools.opening', { name: loadingTool }) }}
           </p>
           <ToolPrompt
             v-if="switching && heavy"
             :message="
-              heavy.tool.title +
-              ' 还有未保存的内容，继续将放弃当前任务并打开 ' +
-              switching.tool.title
+              defaultT('tools.switchUnsaved', { from: heavy.tool.title, to: switching.tool.title })
             "
-            :options="['返回原任务', '放弃并继续']"
+            :options="[defaultT('tools.returnToTask'), defaultT('tools.discardAndContinue')]"
             @choose="(value) => choose(value === 1 ? 'discard' : value === 0 ? 'return' : 'cancel')"
           />
         </div>

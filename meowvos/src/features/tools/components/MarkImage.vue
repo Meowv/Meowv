@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
 import ImportFiles from './ImportFiles.vue';
 import { canvas } from '../shared/files';
@@ -17,7 +18,7 @@ async function read([file]: File[]) {
       b.close();
     }
   } catch {
-    showToast('请选择 8 MiB 以内的 PNG、JPEG 或 WebP', {
+    showToast(defaultT('tools.chooseAPngJpegOrWebp'), {
       kind: 'error',
       key: 'tools-mark-image-error',
     });
@@ -25,10 +26,11 @@ async function read([file]: File[]) {
 }
 </script>
 <template>
-  <ImportFiles accept="image/png,image/webp,image/jpeg" label="图片水印" @files="read" /><button
-    v-if="image"
-    @click="image = undefined"
-  >
-    移除图片水印
+  <ImportFiles
+    accept="image/png,image/webp,image/jpeg"
+    :label="defaultT('tools.imageWatermark')"
+    @files="read"
+  /><button v-if="image" @click="image = undefined">
+    {{ defaultT('tools.removeImageWatermark') }}
   </button>
 </template>

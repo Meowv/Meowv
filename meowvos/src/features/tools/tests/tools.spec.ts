@@ -1,6 +1,7 @@
 import { it, expect, vi, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import { defaultT } from '@/i18n';
+import { actionId, actionLabel } from '../session/actionIds';
+import { activeLocale, defaultT } from '@/i18n';
 import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
 import { clearToasts, dismissToast, toastItems } from '@/shared/composables/useToast';
 import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
@@ -618,4 +619,25 @@ it('stores only catalog actions and deduplicates recent actions without losing o
   expect(saved.recent.map((r) => r.actionId)).toEqual(['compress', 'crop']);
   expect(recordRecent(saved, 'image', 'arbitrary text')).toBe(saved);
   expect(toggleFavorite(saved, 'image:图片裁剪').favorites).toEqual(['image:crop']);
+});
+
+it('changes tool and action labels without changing favorite IDs', () => {
+  const pdf = catalog.find((tool) => tool.id === 'pdf')!;
+  const previous = activeLocale.value;
+  try {
+    activeLocale.value = 'zh';
+    const saved = actionLabel('pdf', 'merge');
+    expect(saved).toBe('合并 PDF');
+    activeLocale.value = 'en';
+    expect(pdf.title).toBe('PDF Tools');
+    expect(pdf.actions).toContain('Merge PDFs');
+    expect(actionId('pdf', saved)).toBe('merge');
+    expect(actionId('pdf', 'Merge PDFs')).toBe('merge');
+    expect(search('Merge PDFs')[0]?.tool.id).toBe('pdf');
+    expect(() => range('bad', [])).toThrow(/page/i);
+    activeLocale.value = 'zh';
+    expect(pdf.actions).toContain(saved);
+  } finally {
+    activeLocale.value = previous;
+  }
 });

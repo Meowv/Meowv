@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
 import ToolSplitView from '../../components/ToolSplitView.vue';
 import { useToolCommands, useSelectedAction } from '../../session/commands';
@@ -74,10 +75,10 @@ async function run() {
     dismissToastKey(ERROR_KEY);
   } catch {
     if (id === seq)
-      showToast('本地词库加载失败，请稍后重试', {
+      showToast(defaultT('tools.simplified-traditional-converter.localDictionaryFailedToLoadTry'), {
         kind: 'error',
         key: ERROR_KEY,
-        action: { label: '重试', run: () => void run() },
+        action: { label: defaultT('common.retry'), run: () => void run() },
       });
   } finally {
     if (id === seq) busy.value = false;
@@ -124,19 +125,40 @@ async function copyResult() {
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copied.value = false), 1500);
   } catch {
-    showToast('复制失败，请手动选择复制', { kind: 'error', key: 'tools-s2t-copy-error' });
+    showToast(defaultT('tools.simplified-traditional-converter.copyFailedSelectAndCopyManually'), {
+      kind: 'error',
+      key: 'tools-s2t-copy-error',
+    });
   }
 }
 
 const sourceChars = computed(() => Array.from(d.text).length),
   resultChars = computed(() => Array.from(output.value).length);
 const track = useToolCommands(props, () => [
-  ['s2t', '简转繁', () => (d.dir = 's2t')],
-  ['t2s', '繁转简', () => (d.dir = 't2s')],
-  ['highlight', '标注差异', () => (highlight.value = !highlight.value)],
-  ['swap', '交换', swap, !!output.value],
-  ['copy-result', '复制结果', copyResult, !!output.value, 'edit'],
-  ['clear', '清空内容', clear, !!d.text, 'edit'],
+  [
+    's2t',
+    defaultT('tools.simplified-traditional-converter.simplifiedToTraditional'),
+    () => (d.dir = 's2t'),
+  ],
+  [
+    't2s',
+    defaultT('tools.simplified-traditional-converter.traditionalToSimplified'),
+    () => (d.dir = 't2s'),
+  ],
+  [
+    'highlight',
+    defaultT('tools.simplified-traditional-converter.highlightDifferences'),
+    () => (highlight.value = !highlight.value),
+  ],
+  ['swap', defaultT('common.swap'), swap, !!output.value],
+  ['copy-result', defaultT('common.copyResult'), copyResult, !!output.value, 'edit'],
+  [
+    'clear',
+    defaultT('tools.simplified-traditional-converter.clearContent'),
+    clear,
+    !!d.text,
+    'edit',
+  ],
 ]);
 watch(
   () => props.action,
@@ -155,46 +177,75 @@ watch(
 
 <template>
   <div class="bar">
-    <div class="seg" role="group" aria-label="转换方向">
-      <button :aria-pressed="d.dir === 's2t'" @click="d.dir = 's2t'">简体中文</button>
-      <button aria-label="交换简繁方向" title="交换输入与结果" @click="swap">
+    <div
+      class="seg"
+      role="group"
+      :aria-label="defaultT('tools.simplified-traditional-converter.conversionDirection')"
+    >
+      <button :aria-pressed="d.dir === 's2t'" @click="d.dir = 's2t'">
+        {{ defaultT('tools.simplified-traditional-converter.simplifiedChinese') }}
+      </button>
+      <button
+        :aria-label="defaultT('tools.simplified-traditional-converter.reverseConversion')"
+        :title="defaultT('tools.simplified-traditional-converter.swapInputAndOutput')"
+        @click="swap"
+      >
         <UiIcon name="swap" :size="18" />
       </button>
-      <button :aria-pressed="d.dir === 't2s'" @click="d.dir = 't2s'">繁体中文</button>
+      <button :aria-pressed="d.dir === 't2s'" @click="d.dir = 't2s'">
+        {{ defaultT('tools.simplified-traditional-converter.traditionalChinese') }}
+      </button>
     </div>
-    <small>{{ d.dir === 's2t' ? '简转繁' : '繁转简' }}</small>
+    <small>{{
+      d.dir === 's2t'
+        ? defaultT('tools.simplified-traditional-converter.simplifiedToTraditional')
+        : defaultT('tools.simplified-traditional-converter.traditionalToSimplified')
+    }}</small>
   </div>
   <ToolSplitView sync>
     <section class="tool-card text-area-card">
       <div class="tool-card-head">
-        <span>原文</span>
+        <span>{{ defaultT('tools.simplified-traditional-converter.source') }}</span>
         <div class="bar">
-          <button type="button" :disabled="!d.text" aria-label="清空" title="清空" @click="clear">
+          <button
+            type="button"
+            :disabled="!d.text"
+            :aria-label="defaultT('common.clearAll')"
+            :title="defaultT('common.clearAll')"
+            @click="clear"
+          >
             <UiIcon name="delete" :size="18" />
           </button>
         </div>
       </div>
       <textarea
-        aria-label="简繁转换原文"
+        :aria-label="defaultT('tools.simplified-traditional-converter.sourceChineseText')"
         v-model="d.text"
-        placeholder="输入中文，结果实时转换…"
+        :placeholder="
+          defaultT('tools.simplified-traditional-converter.enterChineseTextToConvertInstantly')
+        "
         spellcheck="false"
       />
-      <small class="hint">{{ sourceChars }} 字</small>
+      <small class="hint"
+        >{{ sourceChars }}
+        {{ defaultT('tools.simplified-traditional-converter.characters') }}</small
+      >
     </section>
     <template #right
       ><section class="tool-card text-area-card">
         <div class="tool-card-head">
-          <span>转换结果</span>
+          <span>{{ defaultT('tools.simplified-traditional-converter.conversionResult') }}</span>
           <div class="bar">
             <label style="font-weight: normal; font-size: var(--text-caption-size)">
-              <input v-model="highlight" type="checkbox" />标出差异字
+              <input v-model="highlight" type="checkbox" />{{
+                defaultT('tools.simplified-traditional-converter.highlightChangedCharacters')
+              }}
             </label>
             <button
               type="button"
               :disabled="!output"
-              aria-label="复制结果"
-              title="复制结果"
+              :aria-label="defaultT('common.copyResult')"
+              :title="defaultT('common.copyResult')"
               @click="copyResult"
             >
               <UiIcon :name="copied ? 'confirm' : 'copy'" :size="18" />
@@ -205,7 +256,7 @@ watch(
           class="result-box"
           :class="{ placeholder: !output }"
           tabindex="0"
-          aria-label="转换结果"
+          :aria-label="defaultT('tools.simplified-traditional-converter.conversionResult')"
         >
           <template v-if="output">
             <span
@@ -215,15 +266,20 @@ watch(
               >{{ seg.text }}</span
             >
           </template>
-          <span v-else>结果实时显示</span>
+          <span v-else>{{ defaultT('tools.simplified-traditional-converter.liveResult') }}</span>
         </div>
-        <small class="hint">{{ resultChars }} 字{{ busy ? ' · 转换中…' : '' }}</small>
+        <small class="hint"
+          >{{ resultChars }} {{ defaultT('tools.simplified-traditional-converter.characters')
+          }}{{ busy ? defaultT('tools.simplified-traditional-converter.converting') : '' }}</small
+        >
       </section></template
     ></ToolSplitView
   >
 
   <footer v-if="sourceChars > 50000" class="tool-statusbar">
-    <span class="hint">长文本已实时转换，可分段校对</span>
+    <span class="hint">{{
+      defaultT('tools.simplified-traditional-converter.longTextConvertedReviewItIn')
+    }}</span>
   </footer>
 </template>
 

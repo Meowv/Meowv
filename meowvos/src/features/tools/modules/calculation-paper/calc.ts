@@ -1,4 +1,4 @@
-import { defaultT } from '@/i18n';
+import { activeLocale, intlLocale, defaultT } from '@/i18n';
 export type Operator = '+' | '-' | '*' | '/' | '(' | ')';
 type Token = { type: 'number'; value: number } | { type: Operator; value: Operator };
 export type CalculationResult =
@@ -165,5 +165,8 @@ export function calculateLine(text: string): CalculationResult {
 export function formatNumber(value: number): string {
   let rounded = Math.round((value + Number.EPSILON) * 1_000_000_000_000) / 1_000_000_000_000;
   if (Math.abs(rounded) < 0.000_000_000_001) rounded = 0;
-  return rounded.toLocaleString('zh-CN', { useGrouping: false, maximumFractionDigits: 12 });
+  return rounded.toLocaleString(intlLocale(activeLocale.value), {
+    useGrouping: false,
+    maximumFractionDigits: 12,
+  });
 }

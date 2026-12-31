@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { defaultT, type Translate } from '@/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { isWindowCommandMenuTarget } from '@/shared/windows/commands';
 import { NOTE_LIMITS } from '@/domain/note';
-import type { Translate } from '@/i18n';
 import { useNotesStore } from '../store';
 import { NOTE_TEXT_ACTIONS, type NoteTextStyleAction } from '../services/text-style';
 
@@ -83,7 +83,7 @@ async function paste(event: ClipboardEvent) {
     queue.length -
     Number(processing.value);
   queue.push(...files.slice(0, Math.max(0, capacity)));
-  if (files.length > capacity) failure.value = '每张便笺最多可保存 20 张图片';
+  if (files.length > capacity) failure.value = defaultT('notes.imageLimit');
   if (processing.value || !queue.length) return;
   processing.value = true;
   try {

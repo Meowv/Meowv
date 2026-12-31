@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { actionLabel, actionId } from '../../session/actionIds';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { dismissToastKey, showToast, type ToastKind } from '@/shared/composables/useToast';
@@ -33,9 +34,10 @@ import {
   type Action,
 } from '../../session/commands';
 import MarkImage from '../../components/MarkImage.vue';
-import { pdfActions } from './actions';
+import { pdfActions as getPdfActions } from './actions';
 
 defineOptions({ inheritAttrs: false });
+const pdfActions = computed(getPdfActions);
 const props = defineProps<{
   id?: string;
   action: string;
@@ -69,7 +71,13 @@ const selected = ref<number[]>([]),
   busy = ref(false),
   selection = ref(''),
   delRange = ref(''),
-  mode = ref<string>(pdfActions[1]),
+  modeId = ref('arrange'),
+  mode = computed({
+    get: () => actionLabel('pdf', modeId.value),
+    set: (value: string) => {
+      modeId.value = actionId('pdf', value) ?? 'arrange';
+    },
+  }),
   sourceFilter = ref(-1),
   insert = ref(false),
   fileViewOverride = ref<'auto' | 'files' | 'pages'>('auto');
@@ -132,7 +140,7 @@ let next = 0,
 const chosen = computed(() => pages.value.filter((p) => selected.value.includes(p.id)));
 const showFiles = computed(() =>
   fileViewOverride.value === 'auto'
-    ? mode.value === pdfActions[0]
+    ? mode.value === pdfActions.value[0]
     : fileViewOverride.value === 'files',
 );
 const presentSources = computed(() => {
@@ -147,8 +155,8 @@ const presentSources = computed(() => {
   return list;
 });
 const largeFileWarning = computed(() => {
-  if (totalBytes > 80 * 1024 ** 2) return '合并后的 PDF 体积较大，导出和处理可能需要较长时间';
-  if (sizes.some((s) => s > 50 * 1024 ** 2)) return '包含超过 50 MiB 的大型 PDF，建议分批处理';
+  if (totalBytes > 80 * 1024 ** 2) return defaultT('tools.pdf.largeMergedPdfProcessingAndExport');
+  if (sizes.some((s) => s > 50 * 1024 ** 2)) return defaultT('tools.pdf.includesAPdfOver50Mib');
   return '';
 });
 useKeyedErrorToast(() => largeFileWarning.value, 'tools-pdf-large-warning', 'warning');
@@ -167,8 +175,8 @@ watch(
   () => {
     if (props.shown && props.action && actionLabel('pdf', props.action)) {
       mode.value = actionLabel('pdf', props.action);
-      inspector.value = pdfActions.findIndex((a) => a === mode.value) > 1;
-      if (mode.value === pdfActions[0]) fileViewOverride.value = 'auto';
+      inspector.value = pdfActions.value.findIndex((a) => a === mode.value) > 1;
+      if (mode.value === pdfActions.value[0]) fileViewOverride.value = 'auto';
     }
   },
   { immediate: true },
@@ -207,7 +215,7 @@ function applyToScope(fn: (p: Page, i: number) => Page, rangeText = '', label: s
   try {
     const ids = new Set(scopeIds(rangeText));
     commit(pages.value.map((p, i) => (ids.has(p.id) ? fn(p, i) : p)));
-    notifyStatus(`已应用到 ${ids.size} 页（${label}）`, 'success');
+    notifyStatus(defaultT('tools.pdf.appliedToPages', { count: ids.size, label }), 'success');
   } catch (e) {
     notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
@@ -231,7 +239,10 @@ function deleteIds(ids: number[]) {
   }
   commit(remaining);
   selected.value = selected.value.filter((id) => !set.has(id));
-  notifyStatus(`已删除 ${ids.length} 页，可通过「撤销」恢复`, 'success');
+  notifyStatus(
+    defaultT('tools.pdf.deletedPagesUseUndoToRestore', { count: ids.length }),
+    'success',
+  );
 }
 function deleteRangeInput() {
   try {
@@ -245,7 +256,7 @@ function deleteRangeInput() {
 const hasWatermark = (p: Page) => !!(p.mark || p.logo);
 function decorate(p: Page): Page {
   let nextPage = p;
-  if (hasWatermark(p) && mode.value === pdfActions[4]) {
+  if (hasWatermark(p) && mode.value === pdfActions.value[4]) {
     nextPage = {
       ...nextPage,
       markSize: markSize.value,
@@ -256,7 +267,7 @@ function decorate(p: Page): Page {
       logoScale: logoScale.value,
     };
   }
-  if (nextPage.numbered && mode.value === pdfActions[5]) {
+  if (nextPage.numbered && mode.value === pdfActions.value[5]) {
     nextPage = {
       ...nextPage,
       pattern: formatPattern(pattern.value),
@@ -285,7 +296,7 @@ function numFor(p: Page, list = pages.value): number {
 }
 function previewPage(p: Page) {
   let d = decorate(p);
-  if (mode.value === pdfActions[5] && skip.value && pages.value[0]?.id === p.id) {
+  if (mode.value === pdfActions.value[5] && skip.value && pages.value[0]?.id === p.id) {
     d = { ...d, numbered: false };
   }
   return d;
@@ -295,33 +306,30 @@ const patternMissingN = computed(
   () => pattern.value.trim().length > 0 && !/\{(?:n|02|03)\}/.test(pattern.value),
 );
 useKeyedErrorToast(
-  () =>
-    patternMissingN.value
-      ? '未包含 {n}，应用和导出时会自动在末尾追加页码，输入框内容不被改写。'
-      : '',
+  () => (patternMissingN.value ? defaultT('tools.pdf.missingPageNumbersWillBeAppended') : ''),
   'tools-pdf-pattern-hint',
   'info',
 );
 
-const numPresets = [
+const numPresets = computed(() => [
   { label: '1', value: '{n}' },
   { label: '01', value: '{02}' },
   { label: '001', value: '{03}' },
-  { label: '第 1 页', value: '第 {n} 页' },
+  { label: defaultT('tools.pdf.page1'), value: defaultT('tools.pdf.page') },
   { label: '1 / 10', value: '{n} / {total}' },
-  { label: '第 1 页，共 10 页', value: '第 {n} 页，共 {total} 页' },
-];
-const wmPositions = [
-  { label: '左上', value: 'tl' },
-  { label: '上中', value: 'tc' },
-  { label: '右上', value: 'tr' },
-  { label: '左中', value: 'ml' },
-  { label: '居中', value: 'center' },
-  { label: '右中', value: 'mr' },
-  { label: '左下', value: 'bl' },
-  { label: '下中', value: 'bc' },
-  { label: '右下', value: 'br' },
-];
+  { label: defaultT('tools.pdf.page1Of10'), value: defaultT('tools.pdf.pageOf') },
+]);
+const wmPositions = computed(() => [
+  { label: defaultT('tools.pdf.topLeft'), value: 'tl' },
+  { label: defaultT('tools.pdf.topCenter'), value: 'tc' },
+  { label: defaultT('tools.pdf.topRight'), value: 'tr' },
+  { label: defaultT('tools.pdf.centerLeft'), value: 'ml' },
+  { label: defaultT('tools.pdf.center'), value: 'center' },
+  { label: defaultT('tools.pdf.centerRight'), value: 'mr' },
+  { label: defaultT('tools.pdf.bottomLeft'), value: 'bl' },
+  { label: defaultT('tools.pdf.bottomCenter'), value: 'bc' },
+  { label: defaultT('tools.pdf.bottomRight'), value: 'br' },
+]);
 
 function applyWatermark() {
   const empty = !mark.value.trim() && !logo.value;
@@ -338,7 +346,7 @@ function applyWatermark() {
       logoScale: logoScale.value,
     }),
     wmRange.value,
-    empty ? '清除水印' : '添加/更新水印',
+    empty ? defaultT('tools.pdf.clearWatermark') : defaultT('tools.pdf.addUpdateWatermark'),
   );
 }
 function removeWatermark() {
@@ -347,7 +355,7 @@ function removeWatermark() {
     commit(
       pages.value.map((p) => (ids.has(p.id) ? { ...p, mark: undefined, logo: undefined } : p)),
     );
-    notifyStatus(`已移除 ${ids.size} 页的水印`, 'success');
+    notifyStatus(defaultT('tools.pdf.removedWatermarksFromPages', { count: ids.size }), 'success');
   } catch (e) {
     notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
@@ -368,7 +376,7 @@ function applyPageNumbers() {
           : p,
       ),
     );
-    notifyStatus(`已为 ${ids.size} 页添加/更新页码`, 'success');
+    notifyStatus(defaultT('tools.pdf.updatedNumbers', { count: ids.size }), 'success');
   } catch (e) {
     notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
@@ -377,7 +385,7 @@ function removePageNumbers() {
   try {
     const ids = new Set(scopeIds(numRange.value));
     commit(pages.value.map((p) => (ids.has(p.id) ? { ...p, numbered: false } : p)));
-    notifyStatus(`已移除 ${ids.size} 页页码`, 'success');
+    notifyStatus(defaultT('tools.pdf.removedPageNumbersFromPages', { count: ids.size }), 'success');
   } catch (e) {
     notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
@@ -391,7 +399,11 @@ async function run(work: (signal: AbortSignal) => Promise<void>) {
     await work(task.signal);
   } catch (e) {
     notifyStatus(
-      task.signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e),
+      task.signal.aborted
+        ? defaultT('common.canceled')
+        : e instanceof Error
+          ? e.message
+          : String(e),
       task.signal.aborted ? 'info' : 'error',
     );
   } finally {
@@ -412,9 +424,10 @@ async function loadOne(file: File, bytes: ArrayBuffer, password?: string): Promi
       pdfDoc = undefined;
     }
     proxy = await reader(bytes.slice(0), password);
-    if (!proxy.doc.numPages || proxy.doc.numPages > 500) throw Error('请限制在 1–500 页');
+    if (!proxy.doc.numPages || proxy.doc.numPages > 500)
+      throw Error(defaultT('tools.pdf.pageLimit'));
     const count = pdfDoc ? pdfDoc.getPageCount() : proxy.doc.numPages;
-    if (count + pages.value.length > 500) throw Error('总页数超过 500 页上限');
+    if (count + pages.value.length > 500) throw Error(defaultT('tools.pdf.totalExceeds500Pages'));
     const source = docs.length;
     docs.push(pdfDoc);
     readers.push(proxy.doc);
@@ -422,7 +435,8 @@ async function loadOne(file: File, bytes: ArrayBuffer, password?: string): Promi
     names.push(file.name);
     sizes.push(file.size);
     versions.push(
-      new TextDecoder('latin1').decode(bytes.slice(0, 16)).match(/%PDF-([\d.]+)/)?.[1] ?? '未知',
+      new TextDecoder('latin1').decode(bytes.slice(0, 16)).match(/%PDF-([\d.]+)/)?.[1] ??
+        defaultT('tools.pdf.unknown'),
     );
     totalBytes += file.size;
     const newPages: Page[] = Array.from({ length: count }, (_, index) => ({
@@ -439,13 +453,17 @@ async function loadOne(file: File, bytes: ArrayBuffer, password?: string): Promi
     const list = [...pages.value];
     list.splice(offset, 0, ...newPages);
     commit(list);
-    if (!pdfDoc) return `（${file.name} 已用密码解锁预览，导出 PDF 时将按高清页面重绘）`;
+    if (!pdfDoc) return defaultT('tools.pdf.unlockedForPreview', { name: file.name });
     return null;
   } catch (e) {
     if (proxy) await proxy.destroy();
     if (e instanceof PdfPasswordError) throw e;
     if (looksEncrypted(bytes)) throw new PdfPasswordError(false);
-    return file.name + ' · ' + (e instanceof Error ? e.message : '损坏或超出页数限制');
+    return (
+      file.name +
+      ' · ' +
+      (e instanceof Error ? e.message : defaultT('tools.pdf.damagedOrOverThePageLimit'))
+    );
   }
 }
 
@@ -456,7 +474,7 @@ function add(files: File[]) {
     for (const file of files) {
       signal.throwIfAborted();
       if (file.size > 128 * 1024 ** 2 || totalBytes + file.size > 256 * 1024 ** 2) {
-        failed.push(file.name + '（大小超过限制）');
+        failed.push(file.name + defaultT('tools.pdf.sizeLimitExceeded'));
         continue;
       }
       const bytes = await file.arrayBuffer();
@@ -486,7 +504,8 @@ async function unlockCurrent() {
     const note = await loadOne(item.file, item.bytes, pw);
     lockedQueue.value.shift();
     if (note) notifyStatus(note);
-    else if (!lockedQueue.value.length) notifyStatus('密码正确，文件已解锁添加', 'success');
+    else if (!lockedQueue.value.length)
+      notifyStatus(defaultT('tools.pdf.passwordAcceptedFileUnlockedAndAdded'), 'success');
   });
 }
 function skipLocked() {
@@ -519,7 +538,7 @@ const splitGroupsPreview = computed(() => {
       const size = Math.floor(Number(group.value));
       return {
         count: size >= 1 ? Math.ceil(n / size) : 0,
-        error: size >= 1 ? '' : '每份页数需 ≥ 1',
+        error: size >= 1 ? '' : defaultT('tools.pdf.minPagesPerFile'),
       };
     }
     if (splitKind.value === 'groups') {
@@ -569,7 +588,7 @@ function metaFor(src: number): MetaForm {
 watch(
   [mode, metaSource, presentSources],
   () => {
-    if (mode.value === pdfActions[9]) {
+    if (mode.value === pdfActions.value[9]) {
       if (!presentSources.value.includes(metaSource.value))
         metaSource.value = presentSources.value[0] ?? 0;
       metaFor(metaSource.value);
@@ -588,15 +607,17 @@ const metaReadonly = computed(() => {
     const { width, height } = page.getSize();
     pageSizeText = `${Math.round((width * 25.4) / 72)} × ${Math.round((height * 25.4) / 72)} mm`;
   } else if (filePages.length) {
-    pageSizeText = `共 ${filePages.length} 页（加密重绘源）`;
+    pageSizeText = defaultT('tools.pdf.pagesRedrawnFromEncryptedSource', {
+      count: filePages.length,
+    });
   }
   return {
     name: names[src] ?? '—',
     size: sizes[src] ? (sizes[src]! / 1024).toFixed(1) + ' KB' : '—',
     pages: String(doc?.getPageCount() ?? filePages.length),
-    version: versions[src] ?? '未知',
+    version: versions[src] ?? defaultT('tools.pdf.unknown'),
     pageSize: pageSizeText,
-    producer: doc?.getProducer() || '未记录',
+    producer: doc?.getProducer() || defaultT('tools.pdf.notRecorded'),
   };
 });
 
@@ -612,7 +633,7 @@ const metaFormCurrent = computed(() => metaFor(metaSource.value));
 function renderLockedPage(p: Page, list: Page[]) {
   return async () => {
     const proxy = readers[p.source];
-    if (!proxy) throw Error('缺少加密文件的预览渲染器');
+    if (!proxy) throw Error(defaultT('tools.pdf.missingRendererForEncryptedFilePreview'));
     const clean: Page = { ...p, mark: undefined, logo: undefined, numbered: false };
     const { ctx, ptScale } = await renderBase(proxy, clean, 1800, 0);
     const total = Math.max(1, list.filter((x) => decorate(x).numbered).length);
@@ -622,21 +643,23 @@ function renderLockedPage(p: Page, list: Page[]) {
 }
 
 async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
-  if (kind !== 'images' && !(await confirmTool(warning))) return;
+  if (kind !== 'images' && !(await confirmTool(defaultT('tools.pdf.confirmReorder')))) return;
   track(mode.value);
   void run(async (signal) => {
     const files: { blob: Blob; name: string }[] = [];
     const displayList = pages.value.map(previewPage);
     if (kind === 'images') {
       const targets = imageTargets.value;
-      if (!targets.length) throw Error('没有符合筛选条件的页面');
+      if (!targets.length) throw Error(defaultT('tools.pdf.noPagesMatchTheFilter'));
       const used = new Set<string>();
       for (const [i, p] of targets.entries()) {
         signal.throwIfAborted();
-        notifyStatus(`渲染图片 ${i + 1} / ${targets.length}`);
+        notifyStatus(
+          defaultT('tools.pdf.renderingImageOf', { current: i + 1, total: targets.length }),
+        );
         const decorated = previewPage(p);
         const proxy = readers[p.source];
-        if (!proxy) throw Error('缺少页面渲染器');
+        if (!proxy) throw Error(defaultT('tools.pdf.missingPageRenderer'));
         const canvasOut = await render(
           proxy,
           decorated,
@@ -665,7 +688,7 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
           positionGroups = Array.from({ length: n }, (_, i) => [i + 1]);
         else if (splitKind.value === 'count') {
           const size = Math.floor(Number(group.value));
-          if (!(size >= 1)) throw Error('请输入有效的每份页数');
+          if (!(size >= 1)) throw Error(defaultT('tools.pdf.enterAValidNumberOfPages'));
           positionGroups = [];
           for (let startPos = 1; startPos <= n; startPos += size) {
             positionGroups.push(
@@ -680,7 +703,7 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
         const subset = chosen.value.length
           ? displayList.filter((p) => selected.value.includes(p.id))
           : [];
-        if (!subset.length) throw Error('请先选择要提取的页面');
+        if (!subset.length) throw Error(defaultT('tools.pdf.selectPagesToExtractFirst'));
         if (each.value) chunks = subset.map((p) => [p]);
         else chunks = [subset];
       } else {
@@ -695,7 +718,9 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
       };
       for (const [i, chunk] of chunks.entries()) {
         signal.throwIfAborted();
-        notifyStatus(`正在处理第 ${i + 1} / ${chunks.length} 份`);
+        notifyStatus(
+          defaultT('tools.pdf.processingFileOf', { current: i + 1, total: chunks.length }),
+        );
         const meta =
           kind === 'metadata'
             ? (metaForms[metaSource.value] as PdfMetaInput | undefined)
@@ -725,7 +750,10 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
     results.value = files;
     downloaded.clear();
     notifyStatus(
-      `已生成 ${files.length} 个文件（合计 ${(files.reduce((s, f) => s + f.blob.size, 0) / 1024).toFixed(0)} KB），在下方确认后下载`,
+      defaultT('tools.pdf.filesReady', {
+        count: files.length,
+        size: (files.reduce((s, f) => s + f.blob.size, 0) / 1024).toFixed(0),
+      }),
       'success',
     );
   });
@@ -758,10 +786,9 @@ function restoreOriginalOrder() {
       a.source !== b.source ? a.source - b.source : a.index - b.index,
     ),
   );
-  notifyStatus('已恢复为文件原始页序', 'success');
+  notifyStatus(defaultT('tools.pdf.originalPageOrderRestored'), 'success');
 }
 
-const warning = '重组页面可能丢失旧式签名、表单和书签。仅导出副本，继续吗？';
 // 原先固定的主按钮保持在前，其余操作按序接上；宽度不足时从尾部收入“更多”。
 const toolbarOrder = [1, 0, 6, 4, 5, 8, 2, 3, 7, 9];
 const modeIcons: UiIconName[] = [
@@ -776,38 +803,38 @@ const modeIcons: UiIconName[] = [
   'image',
   'info',
 ];
-const labels = [
-  '合并',
-  '页面管理',
-  '删除',
-  '旋转',
-  '水印',
-  '页码',
-  '拆分',
-  '提取',
-  '转换',
-  '文档信息',
-];
-const hints = [
-  '选择多个 PDF 文件进行合并',
-  '拖入 PDF 文件以管理页面',
-  '选择需要删除页面的 PDF',
-  '选择需要旋转页面的 PDF',
-  '选择需要添加水印的 PDF',
-  '选择需要添加页码的 PDF',
-  '选择需要拆分的 PDF 文件',
-  '选择需要提取页面的 PDF',
-  '将 PDF 页面导出为图片',
-  '查看与编辑 PDF 文档信息',
-];
+const labels = computed(() => [
+  defaultT('tools.pdf.merge'),
+  defaultT('tools.pdf.managePages'),
+  defaultT('common.delete'),
+  defaultT('tools.pdf.rotate'),
+  defaultT('tools.pdf.watermark'),
+  defaultT('tools.pdf.pageNumber'),
+  defaultT('tools.pdf.split'),
+  defaultT('tools.pdf.extract'),
+  defaultT('tools.pdf.convert'),
+  defaultT('tools.pdf.documentInfo'),
+]);
+const hints = computed(() => [
+  defaultT('tools.pdf.selectMultiplePdfsToMerge'),
+  defaultT('tools.pdf.dropAPdfToOrganizePages'),
+  defaultT('tools.pdf.selectAPdfToDeletePages'),
+  defaultT('tools.pdf.selectAPdfToRotatePages'),
+  defaultT('tools.pdf.selectAPdfToWatermark'),
+  defaultT('tools.pdf.selectAPdfToNumberPages'),
+  defaultT('tools.pdf.selectAPdfToSplit'),
+  defaultT('tools.pdf.selectAPdfToExtractPages'),
+  defaultT('tools.pdf.exportPdfPagesAsImages'),
+  defaultT('tools.pdf.viewAndEditPdfInformation'),
+]);
 function selectMode(i: number) {
   inspector.value = i > 1;
-  mode.value = pdfActions[i]!;
+  mode.value = pdfActions.value[i]!;
   fileViewOverride.value = 'auto';
   track(mode.value);
 }
 const commands = () =>
-  pdfActions.map((label, i): Action => [
+  pdfActions.value.map((label, i): Action => [
     actionId('pdf', label)!,
     label,
     () => selectMode(i),
@@ -815,15 +842,15 @@ const commands = () =>
   ]);
 const track = useToolCommands(props, () => [
   ...commands(),
-  ['add', '添加 PDF', () => picker.value?.open(), !busy.value, 'file'],
+  ['add', defaultT('tools.pdf.addPdf'), () => picker.value?.open(), !busy.value, 'file'],
 ]);
 const toolbarItems = computed<ToolBarOption[]>(() =>
   toolbarOrder.map((i) => {
-    const label = pdfActions[i]!;
+    const label = pdfActions.value[i]!;
     const id = actionId('pdf', label)!;
     return {
       id,
-      label: labels[i]!,
+      label: labels.value[i]!,
       menuLabel: label,
       icon: modeIcons[i]!,
       action: [id, label, () => selectMode(i), !busy.value],
@@ -836,13 +863,13 @@ const activeActionId = computed(() => actionId('pdf', mode.value));
 useSelectedAction(props, () => mode.value);
 function saveCurrent() {
   save(
-    mode.value === pdfActions[6]
+    mode.value === pdfActions.value[6]
       ? 'split'
-      : mode.value === pdfActions[7]
+      : mode.value === pdfActions.value[7]
         ? 'partial'
-        : mode.value === pdfActions[8]
+        : mode.value === pdfActions.value[8]
           ? 'images'
-          : mode.value === pdfActions[9]
+          : mode.value === pdfActions.value[9]
             ? 'metadata'
             : 'all',
   );
@@ -850,9 +877,9 @@ function saveCurrent() {
 const canExport = computed(
   () =>
     !!pages.value.length &&
-    (mode.value !== pdfActions[7] || !!chosen.value.length) &&
-    (mode.value !== pdfActions[8] || !!imageTargets.value.length) &&
-    (mode.value !== pdfActions[6] || !splitGroupsPreview.value.error),
+    (mode.value !== pdfActions.value[7] || !!chosen.value.length) &&
+    (mode.value !== pdfActions.value[8] || !!imageTargets.value.length) &&
+    (mode.value !== pdfActions.value[6] || !splitGroupsPreview.value.error),
 );
 useFileCommands(props, busy, () => canExport.value, saveCurrent, { past, future, undo, redo });
 onBeforeUnmount(() => {
@@ -863,7 +890,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <nav class="bar tool-toolbar" aria-label="操作">
+  <nav class="bar tool-toolbar" :aria-label="defaultT('common.actions')">
     <ToolOverflowBar :items="toolbarItems" :active-id="activeActionId" />
     <span style="flex: 1" data-toolbar-spacer />
     <button
@@ -872,18 +899,18 @@ onBeforeUnmount(() => {
       :aria-expanded="inspector"
       @click="inspector = !inspector"
     >
-      参数与导出
+      {{ defaultT('tools.pdf.optionsAndExport') }}
     </button>
     <ImportFiles
       ref="picker"
-      label="添加 PDF"
+      :label="defaultT('tools.pdf.addPdf')"
       accept=".pdf,application/pdf"
       multiple
       :disabled="busy"
       :primary="false"
       @files="add"
     />
-    <button v-if="busy" @click="task.abort()">取消</button>
+    <button v-if="busy" @click="task.abort()">{{ defaultT('common.cancel') }}</button>
   </nav>
   <div v-if="lockedQueue.length" class="tool-card password-card">
     <form class="bar" @submit.prevent="unlockCurrent">
@@ -892,17 +919,19 @@ onBeforeUnmount(() => {
         v-model="passwordInput"
         type="password"
         autocomplete="off"
-        placeholder="输入 PDF 密码"
-        aria-label="PDF 密码"
+        :placeholder="defaultT('tools.pdf.enterPdfPassword')"
+        :aria-label="defaultT('tools.pdf.pdfPassword')"
       />
-      <button type="submit" class="primary" :disabled="!passwordInput || busy">解锁</button>
-      <button type="button" @click="skipLocked">跳过此文件</button>
+      <button type="submit" class="primary" :disabled="!passwordInput || busy">
+        {{ defaultT('tools.pdf.unlock') }}
+      </button>
+      <button type="button" @click="skipLocked">{{ defaultT('tools.pdf.skipThisFile') }}</button>
     </form>
-    <small class="hint">密码仅保存在当前会话内存中用于本次解锁，不写入草稿或存储。</small>
+    <small class="hint">{{ defaultT('tools.pdf.thePasswordStaysInMemoryFor') }}</small>
   </div>
-  <small v-if="pages.length && mode !== pdfActions[8]" class="hint"
-    >重组页面可能丢失旧式签名、表单和书签。原文件保持不变。</small
-  >
+  <small v-if="pages.length && mode !== pdfActions[8]" class="hint">{{
+    defaultT('tools.pdf.reorderWarning')
+  }}</small>
   <div v-if="pages.length" class="pdf-workspace">
     <div class="pdf-main-col">
       <!-- 上下文工具栏：未选页与已选页清晰分离 -->
@@ -918,52 +947,61 @@ onBeforeUnmount(() => {
                     .map((p) => p.id)
             "
           >
-            {{ selected.length ? '取消选择' : '全选' }}
+            {{ selected.length ? defaultT('tools.pdf.deselect') : defaultT('tools.pdf.selectAll') }}
           </button>
           <input
             v-model="selection"
             class="range-input mono"
-            placeholder="页码如 1,3-5 或 odd"
-            aria-label="选择页码范围"
+            :placeholder="defaultT('tools.pdf.pagesEG135')"
+            :aria-label="defaultT('tools.pdf.choosePageRange')"
             @keydown.enter="selectRange"
           />
-          <button type="button" @click="selectRange">选页</button>
-          <button type="button" @click="selectParity('odd')">奇数页</button>
-          <button type="button" @click="selectParity('even')">偶数页</button>
-          <select v-model="sourceFilter" aria-label="来源">
-            <option :value="-1">所有来源</option>
+          <button type="button" @click="selectRange">
+            {{ defaultT('tools.pdf.selectPages') }}
+          </button>
+          <button type="button" @click="selectParity('odd')">
+            {{ defaultT('tools.pdf.oddPages') }}
+          </button>
+          <button type="button" @click="selectParity('even')">
+            {{ defaultT('tools.pdf.evenPages') }}
+          </button>
+          <select v-model="sourceFilter" :aria-label="defaultT('tools.pdf.source')">
+            <option :value="-1">{{ defaultT('tools.pdf.allSources') }}</option>
             <option v-for="(name, i) in names" :key="i" :value="i">{{ name }}</option>
           </select>
           <span style="flex: 1" />
-          <div class="seg" role="group" aria-label="视图切换">
+          <div class="seg" role="group" :aria-label="defaultT('tools.pdf.switchView')">
             <button type="button" :aria-pressed="!showFiles" @click="fileViewOverride = 'pages'">
-              页面
+              {{ defaultT('tools.pdf.pages') }}
             </button>
             <button type="button" :aria-pressed="showFiles" @click="fileViewOverride = 'files'">
-              文件
+              {{ defaultT('tools.pdf.file') }}
             </button>
           </div>
         </div>
 
         <div v-if="chosen.length" class="bar selected-bar">
-          <strong>已选 {{ chosen.length }} 页</strong
-          ><button @click="selectMode(7)">提取所选</button>
+          <strong>{{
+            defaultT('tools.pdf.selectedCount', { count: chosen.length })
+          }}</strong><button @click="selectMode(7)">
+            {{ defaultT('tools.pdf.extractSelected') }}
+          </button>
           <button
             type="button"
-            title="逆时针 90°"
+            :title="defaultT('tools.pdf.90Counterclockwise')"
             @click="changeSelection((p) => ({ ...p, angle: (p.angle + 270) % 360 }))"
           >
-            ↺ 左转
+            {{ defaultT('tools.pdf.left') }}
           </button>
           <button
             type="button"
-            title="顺时针 90°"
+            :title="defaultT('tools.pdf.90Clockwise')"
             @click="changeSelection((p) => ({ ...p, angle: (p.angle + 90) % 360 }))"
           >
-            ↻ 右转
+            {{ defaultT('tools.pdf.right') }}
           </button>
           <button type="button" :disabled="pages.length + chosen.length > 500" @click="duplicate">
-            复制页
+            {{ defaultT('tools.pdf.duplicatePage') }}
           </button>
           <button
             type="button"
@@ -972,14 +1010,22 @@ onBeforeUnmount(() => {
               selected = [];
             "
           >
-            删除所选
+            {{ defaultT('tools.pdf.deleteSelected') }}
           </button>
-          <label><input v-model="insert" type="checkbox" />新文件插入选区后</label>
-          <button type="button" @click="selected = []">取消选择</button>
+          <label
+            ><input v-model="insert" type="checkbox" />{{
+              defaultT('tools.pdf.insertFilesAfterSelection')
+            }}</label
+          >
+          <button type="button" @click="selected = []">{{ defaultT('tools.pdf.deselect') }}</button>
         </div>
         <div v-else class="hint muted-bar">
-          未选中页面（点击缩略图可选页；未选页时水印、页码默认作用于全部页面）
-          <label v-if="pages.length"><input v-model="insert" type="checkbox" />插入选区后</label>
+          {{ defaultT('tools.pdf.emptySelectionHint') }}
+          <label v-if="pages.length"
+            ><input v-model="insert" type="checkbox" />{{
+              defaultT('tools.pdf.insertAfterSelection')
+            }}</label
+          >
         </div>
       </div>
 
@@ -989,7 +1035,8 @@ onBeforeUnmount(() => {
           <div class="file-card-head">
             <strong :title="names[src]">{{ names[src] }}</strong>
             <span class="hint"
-              >{{ pages.filter((p) => p.source === src).length }} 页 ·
+              >{{ pages.filter((p) => p.source === src).length }}
+              {{ defaultT('tools.pdf.pageCountSeparator') }}
               {{ (sizes[src]! / 1024).toFixed(0) }} KB</span
             >
           </div>
@@ -999,14 +1046,14 @@ onBeforeUnmount(() => {
               :disabled="busy || presentSources.indexOf(src) === 0"
               @click="moveSourceOrder(src, -1)"
             >
-              前移
+              {{ defaultT('tools.pdf.moveForward') }}
             </button>
             <button
               type="button"
               :disabled="busy || presentSources.indexOf(src) === presentSources.length - 1"
               @click="moveSourceOrder(src, 1)"
             >
-              后移
+              {{ defaultT('tools.pdf.moveBack') }}
             </button>
             <button
               type="button"
@@ -1015,7 +1062,7 @@ onBeforeUnmount(() => {
                 fileViewOverride = 'pages';
               "
             >
-              查看页面
+              {{ defaultT('tools.pdf.viewPage') }}
             </button>
             <button
               type="button"
@@ -1024,7 +1071,7 @@ onBeforeUnmount(() => {
                 selected = [];
               "
             >
-              移除整份
+              {{ defaultT('tools.pdf.removeEntireFile') }}
             </button>
           </div>
         </div>
@@ -1073,26 +1120,31 @@ onBeforeUnmount(() => {
               :total="fullNumberedCount"
               :large="expanded === p.id"
             />
-            <small>{{ i + 1 }} · {{ names[p.source] }} (原页 {{ p.index + 1 }})</small>
+            <small
+              >{{ i + 1 }} · {{ names[p.source] }}
+              {{ defaultT('tools.pdf.sourcePage', { page: p.index + 1 }) }}</small
+            >
           </button>
           <div class="bar page-item-bar">
             <button
               type="button"
               :disabled="busy || !i"
-              title="前移一页"
+              :title="defaultT('tools.pdf.moveBackOnePage')"
               @click="commit(move(pages, i, i - 1))"
             >
-              前移
+              {{ defaultT('tools.pdf.moveForward') }}
             </button>
             <button
               type="button"
               :disabled="busy || i === pages.length - 1"
-              title="后移一页"
+              :title="defaultT('tools.pdf.moveForwardOnePage')"
               @click="commit(move(pages, i, i + 1))"
             >
-              后移
+              {{ defaultT('tools.pdf.moveBack') }}
             </button>
-            <button v-if="expanded" type="button" @click="expanded = 0">总览</button>
+            <button v-if="expanded" type="button" @click="expanded = 0">
+              {{ defaultT('tools.pdf.overview') }}
+            </button>
           </div>
         </div>
       </div>
@@ -1100,17 +1152,21 @@ onBeforeUnmount(() => {
       <!-- 结果确认列表 -->
       <section v-if="results.length" class="tool-card results-card">
         <div class="tool-card-head">
-          <span>✓ 待下载产物（{{ results.length }} 个文件）</span>
+          <span>{{ defaultT('tools.pdf.downloadCount', { count: results.length }) }}</span>
           <div class="bar">
-            <button type="button" class="primary" @click="downloadZip">打包 ZIP 下载</button>
-            <button type="button" @click="results = []">关闭</button>
+            <button type="button" class="primary" @click="downloadZip">
+              {{ defaultT('tools.pdf.downloadZip') }}
+            </button>
+            <button type="button" @click="results = []">{{ defaultT('common.close') }}</button>
           </div>
         </div>
         <div class="result-list">
           <div v-for="item in results" :key="item.name" class="result-item">
             <span class="mono result-name" :title="item.name">{{ item.name }}</span>
             <small class="hint">{{ Math.max(1, Math.round(item.blob.size / 1024)) }} KB</small>
-            <button type="button" @click="downloadOne(item)">下载</button>
+            <button type="button" @click="downloadOne(item)">
+              {{ defaultT('tools.pdf.download') }}
+            </button>
           </div>
         </div>
       </section>
@@ -1129,12 +1185,12 @@ onBeforeUnmount(() => {
           >
             {{
               mode === pdfActions[6]
-                ? `导出 ${splitGroupsPreview.count} 份`
+                ? defaultT('tools.pdf.exportFiles', { count: splitGroupsPreview.count })
                 : mode === pdfActions[7]
-                  ? '导出选区 PDF'
+                  ? defaultT('tools.pdf.exportSelectedPdf')
                   : mode === pdfActions[8]
-                    ? `导出 ${imageTargets.length} 张图`
-                    : '导出 PDF'
+                    ? defaultT('tools.pdf.exportImages', { count: imageTargets.length })
+                    : defaultT('tools.pdf.exportPdf')
             }}
           </button>
         </div>
@@ -1142,33 +1198,46 @@ onBeforeUnmount(() => {
         <!-- 合并 -->
         <template v-if="mode === pdfActions[0]">
           <p class="hint">
-            已载入 {{ presentSources.length }} 个文件，共
-            {{ pages.length }}
-            页。在「文件」视图整体前移/后移文件，或切到「页面」视图拖动单页调整顺序。
+            {{
+              defaultT('tools.pdf.reorderHint', {
+                files: presentSources.length,
+                pages: pages.length,
+              })
+            }}
           </p>
           <div class="bar">
-            <button type="button" @click="fileViewOverride = 'files'">文件顺序视图</button>
-            <button type="button" @click="fileViewOverride = 'pages'">单页排序视图</button>
+            <button type="button" @click="fileViewOverride = 'files'">
+              {{ defaultT('tools.pdf.fileOrder') }}
+            </button>
+            <button type="button" @click="fileViewOverride = 'pages'">
+              {{ defaultT('tools.pdf.pageOrder') }}
+            </button>
           </div>
         </template>
 
         <!-- 整理 -->
         <template v-if="mode === pdfActions[1]">
           <p class="hint">
-            拖动缩略图或用「前移 / 后移」调整页面顺序；双击页面放大预览，也可复制或删除选中页。
+            {{ defaultT('tools.pdf.dragThumbnailsOrUseTheMove') }}
           </p>
-          <button type="button" @click="restoreOriginalOrder">恢复原始文件页序</button>
+          <button type="button" @click="restoreOriginalOrder">
+            {{ defaultT('tools.pdf.restoreOriginalPageOrder') }}
+          </button>
         </template>
 
         <!-- 删除 -->
         <template v-if="mode === pdfActions[2]">
           <label class="field-label"
-            >按页码删除
-            <input v-model="delRange" placeholder="如 1-3,5 或 odd" aria-label="删除页码范围" />
+            >{{ defaultT('tools.pdf.deleteByPageNumber') }}
+            <input
+              v-model="delRange"
+              :placeholder="defaultT('tools.pdf.eG135Or')"
+              :aria-label="defaultT('tools.pdf.pageRangeToDelete')"
+            />
           </label>
           <div class="bar">
             <button type="button" :disabled="!delRange.trim()" @click="deleteRangeInput">
-              删除范围页
+              {{ defaultT('tools.pdf.deleteRange') }}
             </button>
             <button
               type="button"
@@ -1178,82 +1247,99 @@ onBeforeUnmount(() => {
                 selected = [];
               "
             >
-              删除已选 {{ chosen.length }} 页
+              {{ defaultT('tools.pdf.deleteCount', { count: chosen.length }) }}
             </button>
           </div>
-          <small class="hint"
-            >删除后预览会立即减少对应页面，可点击顶部「撤销」恢复；确认无误后点击「导出
-            PDF」。</small
-          >
+          <small class="hint">{{
+            defaultT('tools.pdf.deletedPagesDisappearImmediatelyClickUndo')
+          }}</small>
         </template>
 
         <!-- 旋转 -->
         <template v-if="mode === pdfActions[3]">
-          <p class="hint">旋转角度叠加到所选页面（不改变原 PDF 对象方向属性的其他页）。</p>
+          <p class="hint">{{ defaultT('tools.pdf.rotationIsAddedToSelectedPages') }}</p>
           <div class="bar">
             <button
               type="button"
               class="primary"
               @click="
-                applyToScope((p) => ({ ...p, angle: (p.angle + 90) % 360 }), '', '顺时针 90°')
+                applyToScope(
+                  (p) => ({ ...p, angle: (p.angle + 90) % 360 }),
+                  '',
+                  defaultT('tools.pdf.90Clockwise'),
+                )
               "
             >
-              顺时针 90°
+              {{ defaultT('tools.pdf.90Clockwise') }}
             </button>
             <button
               type="button"
               class="primary"
               @click="
-                applyToScope((p) => ({ ...p, angle: (p.angle + 180) % 360 }), '', '旋转 180°')
+                applyToScope(
+                  (p) => ({ ...p, angle: (p.angle + 180) % 360 }),
+                  '',
+                  defaultT('tools.pdf.rotate180'),
+                )
               "
             >
-              旋转 180°
+              {{ defaultT('tools.pdf.rotate180') }}
             </button>
             <button
               type="button"
               class="primary"
               @click="
-                applyToScope((p) => ({ ...p, angle: (p.angle + 270) % 360 }), '', '逆时针 90°')
+                applyToScope(
+                  (p) => ({ ...p, angle: (p.angle + 270) % 360 }),
+                  '',
+                  defaultT('tools.pdf.90Counterclockwise'),
+                )
               "
             >
-              逆时针 90°
+              {{ defaultT('tools.pdf.90Counterclockwise') }}
             </button>
           </div>
           <div class="bar">
             <button
               type="button"
-              @click="applyToScope((p) => ({ ...p, angle: 0 }), '', '重置为 0°')"
+              @click="applyToScope((p) => ({ ...p, angle: 0 }), '', defaultT('tools.pdf.resetTo0'))"
             >
-              重置为原始方向
+              {{ defaultT('tools.pdf.restoreOriginalOrientation') }}
             </button>
           </div>
-          <small class="hint"
-            >未选择页面时上方按钮作用于全部 {{ pages.length }} 页；已选择时只作用于选中的
-            {{ chosen.length }} 页。</small
-          >
+          <small class="hint">{{
+            defaultT('tools.pdf.rotationScope', { total: pages.length, count: chosen.length })
+          }}</small>
         </template>
 
         <!-- 水印 -->
         <template v-if="mode === pdfActions[4]">
           <MarkImage v-model="logo" />
           <label class="field-label"
-            >文字水印
+            >{{ defaultT('tools.pdf.textWatermark') }}
             <input
-              aria-label="PDF 水印文字"
+              :aria-label="defaultT('tools.pdf.pdfWatermarkText')"
               v-model="mark"
               class="full-w"
-              placeholder="输入文字水印（可与 Logo 同时使用）"
+              :placeholder="defaultT('tools.pdf.enterWatermarkTextCanIncludeA')"
             />
           </label>
           <div class="field-row">
             <label
-              >字号 pt<input v-model.number="markSize" type="number" min="8" max="180"
+              >{{ defaultT('tools.pdf.fontSizePt')
+              }}<input v-model.number="markSize" type="number" min="8" max="180"
             /></label>
-            <label>颜色<input v-model="markColor" type="color" aria-label="水印颜色" /></label>
+            <label
+              >{{ defaultT('tools.pdf.color')
+              }}<input
+                v-model="markColor"
+                type="color"
+                :aria-label="defaultT('tools.pdf.watermarkColor')"
+            /></label>
           </div>
           <div class="field-row">
             <label class="grow-label"
-              >透明度 {{ Math.round(markOpacity * 100) }}%
+              >{{ defaultT('tools.pdf.opacity') }} {{ Math.round(markOpacity * 100) }}%
               <input v-model.number="markOpacity" type="range" min="0.05" max="1" step="0.01" />
             </label>
             <label
@@ -1262,7 +1348,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="field-row">
             <label class="field-label grow-label"
-              >旋转角度 {{ wmAngle }}°<input
+              >{{ defaultT('tools.pdf.rotation') }} {{ wmAngle }}°<input
                 v-model.number="wmAngle"
                 type="range"
                 min="-180"
@@ -1270,8 +1356,12 @@ onBeforeUnmount(() => {
             /></label>
           </div>
           <div class="wm-pos-row">
-            <small class="hint">位置</small>
-            <div class="grid-9-named" role="group" aria-label="水印位置九宫格">
+            <small class="hint">{{ defaultT('common.location') }}</small>
+            <div
+              class="grid-9-named"
+              role="group"
+              :aria-label="defaultT('tools.pdf.watermarkPositionGrid')"
+            >
               <button
                 v-for="pos in wmPositions"
                 :key="pos.value"
@@ -1284,25 +1374,31 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <label class="field-label"
-            >页码范围（可选）
+            >{{ defaultT('tools.pdf.pageRangeOptional') }}
             <input
               v-model="wmRange"
-              placeholder="如 1-3,5；留空按当前选区或全部"
-              aria-label="水印页码范围"
+              :placeholder="defaultT('tools.pdf.eG135Leave')"
+              :aria-label="defaultT('tools.pdf.watermarkPageRange')"
             />
           </label>
           <div class="bar">
             <button type="button" class="primary" @click="applyWatermark">
-              应用到{{
-                wmRange.trim() ? '范围' : chosen.length ? `选区(${chosen.length})` : '全部页'
+              {{ defaultT('tools.pdf.applyTo')
+              }}{{
+                wmRange.trim()
+                  ? defaultT('tools.pdf.range')
+                  : chosen.length
+                    ? defaultT('tools.pdf.selection', { count: chosen.length })
+                    : defaultT('tools.pdf.allPages')
               }}
             </button>
-            <button type="button" @click="removeWatermark">移除范围内水印</button>
+            <button type="button" @click="removeWatermark">
+              {{ defaultT('tools.pdf.removeWatermarksInRange') }}
+            </button>
           </div>
-          <small class="hint"
-            >样式修改会实时同步到已加水印的页面预览与导出；ASCII
-            文字为矢量可检索，中文以高清文字层嵌入。</small
-          >
+          <small class="hint">{{
+            defaultT('tools.pdf.styleChangesUpdateWatermarkedPagesIn')
+          }}</small>
         </template>
 
         <!-- 页码 -->
@@ -1319,90 +1415,106 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <label class="field-label"
-            >格式（支持 {n}、{02}、{03}、{total}）
-            <input v-model="pattern" class="full-w mono" maxlength="60" aria-label="页码格式" />
+            >{{ defaultT('tools.pdf.formatSupports') }}
+            <input
+              v-model="pattern"
+              class="full-w mono"
+              maxlength="60"
+              :aria-label="defaultT('tools.pdf.pageNumberFormat')"
+            />
           </label>
           <div class="field-row">
-            <label>起始页码<input v-model.number="start" type="number" /></label>
-            <label>字号 pt<input v-model.number="numSize" type="number" min="6" max="48" /></label>
+            <label
+              >{{ defaultT('tools.pdf.startNumber') }}<input v-model.number="start" type="number"
+            /></label>
+            <label
+              >{{ defaultT('tools.pdf.fontSizePt')
+              }}<input v-model.number="numSize" type="number" min="6" max="48"
+            /></label>
           </div>
-          <label><input v-model="skip" type="checkbox" />跳过封面首页</label>
+          <label
+            ><input v-model="skip" type="checkbox" />{{ defaultT('tools.pdf.skipCover') }}</label
+          >
           <label class="field-label"
-            >位置（6 种）
-            <select v-model="position" aria-label="页码位置">
-              <option value="tl">左上</option>
-              <option value="tc">顶部居中</option>
-              <option value="tr">右上</option>
-              <option value="bl">左下</option>
-              <option value="bc">底部居中</option>
-              <option value="br">右下</option>
+            >{{ defaultT('tools.pdf.position6Options') }}
+            <select v-model="position" :aria-label="defaultT('tools.pdf.pageNumberPosition')">
+              <option value="tl">{{ defaultT('tools.pdf.topLeft') }}</option>
+              <option value="tc">{{ defaultT('tools.pdf.topCenter2') }}</option>
+              <option value="tr">{{ defaultT('tools.pdf.topRight') }}</option>
+              <option value="bl">{{ defaultT('tools.pdf.bottomLeft') }}</option>
+              <option value="bc">{{ defaultT('tools.pdf.bottomCenter2') }}</option>
+              <option value="br">{{ defaultT('tools.pdf.bottomRight') }}</option>
             </select>
           </label>
           <label class="field-label"
-            >页码范围（可选）
+            >{{ defaultT('tools.pdf.pageRangeOptional') }}
             <input
               v-model="numRange"
-              placeholder="如 2-8,10；留空按当前选区或全部"
-              aria-label="页码应用范围"
+              :placeholder="defaultT('tools.pdf.eG2810Leave')"
+              :aria-label="defaultT('tools.pdf.numberingRange')"
             />
           </label>
           <div class="bar">
-            <button type="button" class="primary" @click="applyPageNumbers">添加/更新页码</button>
-            <button type="button" @click="removePageNumbers">移除页码</button>
+            <button type="button" class="primary" @click="applyPageNumbers">
+              {{ defaultT('tools.pdf.addUpdateNumbers') }}
+            </button>
+            <button type="button" @click="removePageNumbers">
+              {{ defaultT('tools.pdf.removeNumbers') }}
+            </button>
           </div>
-          <small class="hint"
-            >格式、位置与字号实时反映到预览；已设置页码的页面点击「导出 PDF」即可带上。</small
-          >
+          <small class="hint">{{ defaultT('tools.pdf.formatPositionAndSizeUpdateLive') }}</small>
         </template>
 
         <!-- 拆分 -->
         <template v-if="mode === pdfActions[6]">
-          <div class="seg" role="group" aria-label="拆分方式">
+          <div class="seg" role="group" :aria-label="defaultT('tools.pdf.splitMode')">
             <button
               type="button"
               :aria-pressed="splitKind === 'count'"
               @click="splitKind = 'count'"
             >
-              每 N 页
+              {{ defaultT('tools.pdf.everyNPages') }}
             </button>
             <button type="button" :aria-pressed="splitKind === 'page'" @click="splitKind = 'page'">
-              每页一份
+              {{ defaultT('tools.pdf.oneFilePerPage') }}
             </button>
             <button
               type="button"
               :aria-pressed="splitKind === 'groups'"
               @click="splitKind = 'groups'"
             >
-              分组
+              {{ defaultT('tools.pdf.groups') }}
             </button>
             <button
               type="button"
               :aria-pressed="splitKind === 'ranges'"
               @click="splitKind = 'ranges'"
             >
-              指定范围
+              {{ defaultT('tools.pdf.customRanges') }}
             </button>
           </div>
           <label v-if="splitKind === 'count'" class="field-label"
-            >每份页数
+            >{{ defaultT('tools.pdf.pagesPerFile') }}
             <input v-model.number="group" type="number" min="1" />
           </label>
           <label v-if="splitKind === 'groups'" class="field-label"
-            >分组（用 ; 分隔每一组）
+            >{{ defaultT('tools.pdf.groupsSeparateWithSemicolons') }}
             <input v-model="groupsText" class="full-w mono" placeholder="1-3;4-8;9-12" />
           </label>
           <label v-if="splitKind === 'ranges'" class="field-label"
-            >指定范围（逗号分隔，每段导出一份 PDF）
+            >{{ defaultT('tools.pdf.commaSeparatedRangesOnePdfPer') }}
             <input v-model="rangesText" class="full-w mono" placeholder="1-3,5,8-10" />
           </label>
-          <small v-else class="hint">将拆分为 {{ splitGroupsPreview.count }} 个 PDF 文件</small>
+          <small v-else class="hint">{{
+            defaultT('tools.pdf.splitCount', { count: splitGroupsPreview.count })
+          }}</small>
           <button
             type="button"
             class="primary"
             :disabled="!!splitGroupsPreview.error || !splitGroupsPreview.count"
             @click="save('split')"
           >
-            生成拆分文件
+            {{ defaultT('tools.pdf.createSplitFiles') }}
           </button>
         </template>
 
@@ -1411,67 +1523,77 @@ onBeforeUnmount(() => {
           <p class="hint">
             {{
               chosen.length
-                ? `当前已选 ${chosen.length} 页，非选页已在网格中淡化。`
-                : '请先在左侧点击缩略图或使用上方「选页」选择要提取的页面。'
+                ? defaultT('tools.pdf.selectedHint', { count: chosen.length })
+                : defaultT('tools.pdf.clickThumbnailsOnTheLeftOr')
             }}
           </p>
           <div class="bar">
             <input
               v-model="selection"
-              placeholder="输入页码范围如 1-3,5 后回车"
+              :placeholder="defaultT('tools.pdf.enterAPageRangeSuchAs')"
               class="grow-input"
               @keydown.enter="selectRange"
             />
-            <button type="button" @click="selectRange">选页</button>
+            <button type="button" @click="selectRange">
+              {{ defaultT('tools.pdf.selectPages') }}
+            </button>
           </div>
-          <label><input v-model="each" type="checkbox" />每页单独导出为一个 PDF</label>
-          <label><input v-model="renumber" type="checkbox" />页码从起始页重新编号</label>
+          <label
+            ><input v-model="each" type="checkbox" />{{
+              defaultT('tools.pdf.exportEachPageToASeparate')
+            }}</label
+          >
+          <label
+            ><input v-model="renumber" type="checkbox" />{{
+              defaultT('tools.pdf.renumberPagesFromStartingNumber')
+            }}</label
+          >
           <label v-if="renumber" class="field-label"
-            >起始编号<input v-model.number="start" type="number"
+            >{{ defaultT('tools.pdf.startingNumber') }}<input v-model.number="start" type="number"
           /></label>
           <button type="button" class="primary" :disabled="!chosen.length" @click="save('partial')">
-            提取并生成 PDF
+            {{ defaultT('tools.pdf.extractToPdf') }}
           </button>
         </template>
 
         <!-- 转图片 -->
         <template v-if="mode === pdfActions[8]">
           <label class="field-label"
-            >导出页面范围
-            <select v-model="imgScope" aria-label="转图片范围">
-              <option value="all">全部页面</option>
-              <option value="selected">当前选区</option>
-              <option value="odd">奇数页</option>
-              <option value="even">偶数页</option>
-              <option value="range">指定范围</option>
+            >{{ defaultT('tools.pdf.pageRangeToExport') }}
+            <select v-model="imgScope" :aria-label="defaultT('tools.pdf.pagesToConvert')">
+              <option value="all">{{ defaultT('tools.pdf.allPages2') }}</option>
+              <option value="selected">{{ defaultT('tools.pdf.selection2') }}</option>
+              <option value="odd">{{ defaultT('tools.pdf.oddPages') }}</option>
+              <option value="even">{{ defaultT('tools.pdf.evenPages') }}</option>
+              <option value="range">{{ defaultT('tools.pdf.customRanges') }}</option>
             </select>
           </label>
           <input
             v-if="imgScope === 'range'"
             v-model="imgRange"
             class="full-w mono"
-            placeholder="如 1-4,8-10"
-            aria-label="转图片指定页码"
+            :placeholder="defaultT('tools.pdf.eG14810')"
+            :aria-label="defaultT('tools.pdf.customPagesToConvert')"
           />
           <div class="field-row">
             <label
-              >格式
+              >{{ defaultT('tools.pdf.format') }}
               <select v-model="format">
-                <option value="png">PNG 无损</option>
+                <option value="png">{{ defaultT('tools.pdf.losslessPng') }}</option>
                 <option value="jpeg">JPEG</option>
                 <option value="webp">WebP</option>
               </select>
             </label>
             <label
-              >分辨率
+              >{{ defaultT('tools.pdf.resolution') }}
               <select v-model="scaleMode">
-                <option value="zoom">按倍率</option>
-                <option value="side">按长边 px</option>
+                <option value="zoom">{{ defaultT('tools.pdf.byScale') }}</option>
+                <option value="side">{{ defaultT('tools.pdf.byLongestEdgePx') }}</option>
               </select>
             </label>
           </div>
           <label v-if="scaleMode === 'zoom'" class="field-label"
-            >缩放倍率
+            >{{ defaultT('tools.pdf.scaleFactor') }}
             <select v-model.number="zoom">
               <option :value="1">1×（72 DPI）</option>
               <option :value="1.5">1.5×（108 DPI）</option>
@@ -1480,48 +1602,64 @@ onBeforeUnmount(() => {
             </select>
           </label>
           <label v-else class="field-label"
-            >长边像素（1–4096）<input v-model.number="side" type="number" min="1" max="4096"
+            >{{ defaultT('tools.pdf.longestEdge14096Px')
+            }}<input v-model.number="side" type="number" min="1" max="4096"
           /></label>
           <label v-if="format !== 'png'" class="field-label"
-            >质量 {{ quality }}
+            >{{ defaultT('tools.pdf.quality') }} {{ quality }}
             <input v-model.number="quality" type="range" min="0.3" max="1" step="0.01" />
           </label>
-          <small class="hint"
-            >文件名保留原 PDF 页码（如 page-12.png），重复页自动加序号避免覆盖。</small
-          >
+          <small class="hint">{{ defaultT('tools.pdf.fileNamesKeepOriginalPageNumbers') }}</small>
         </template>
 
         <!-- 元数据 -->
         <template v-if="mode === pdfActions[9]">
           <label class="field-label"
-            >目标源文件
-            <select v-model="metaSource" aria-label="元数据源文件">
+            >{{ defaultT('tools.pdf.sourceFile') }}
+            <select v-model="metaSource" :aria-label="defaultT('tools.pdf.metadataSourceFile')">
               <option v-for="src in presentSources" :key="src" :value="src">
                 {{ names[src] }}
               </option>
             </select>
           </label>
           <div class="meta-info hint">
-            <div>文件：{{ metaReadonly.name }}</div>
-            <div>大小：{{ metaReadonly.size }} · 页数：{{ metaReadonly.pages }}</div>
-            <div>PDF 版本：{{ metaReadonly.version }} · 页面尺寸：{{ metaReadonly.pageSize }}</div>
-            <div>生成程序：{{ metaReadonly.producer }}</div>
+            <div>{{ defaultT('tools.pdf.fileNameLabel') }}{{ metaReadonly.name }}</div>
+            <div>
+              {{ defaultT('tools.pdf.size') }}{{ metaReadonly.size }}
+              {{ defaultT('tools.pdf.pageCountLabel') }}{{ metaReadonly.pages }}
+            </div>
+            <div>
+              {{ defaultT('tools.pdf.pdfVersion') }}{{ metaReadonly.version }}
+              {{ defaultT('tools.pdf.pageSize') }}{{ metaReadonly.pageSize }}
+            </div>
+            <div>{{ defaultT('tools.pdf.producer') }}{{ metaReadonly.producer }}</div>
           </div>
-          <label class="field-label">标题<input v-model="metaFormCurrent.title" /></label>
-          <label class="field-label">作者<input v-model="metaFormCurrent.author" /></label>
-          <label class="field-label">主题<input v-model="metaFormCurrent.subject" /></label>
           <label class="field-label"
-            >关键词（逗号分隔）<input v-model="metaFormCurrent.keywords"
+            >{{ defaultT('tools.pdf.title') }}<input v-model="metaFormCurrent.title"
           /></label>
           <label class="field-label"
-            >创建者 / 程序<input v-model="metaFormCurrent.creator"
+            >{{ defaultT('tools.pdf.author') }}<input v-model="metaFormCurrent.author"
+          /></label>
+          <label class="field-label"
+            >{{ defaultT('tools.pdf.subject') }}<input v-model="metaFormCurrent.subject"
+          /></label>
+          <label class="field-label"
+            >{{ defaultT('tools.pdf.keywordsCommaSeparated')
+            }}<input v-model="metaFormCurrent.keywords"
+          /></label>
+          <label class="field-label"
+            >{{ defaultT('tools.pdf.creatorApplication') }}<input v-model="metaFormCurrent.creator"
           /></label>
           <div class="bar">
-            <button type="button" @click="resetMetaFields(metaSource)">还原原值</button>
-            <button type="button" @click="clearMetaFields(metaSource)">清空元数据</button>
+            <button type="button" @click="resetMetaFields(metaSource)">
+              {{ defaultT('tools.pdf.restoreOriginals') }}
+            </button>
+            <button type="button" @click="clearMetaFields(metaSource)">
+              {{ defaultT('tools.pdf.clearMetadata') }}
+            </button>
           </div>
           <button type="button" class="primary" @click="save('metadata')">
-            导出带元数据的副本
+            {{ defaultT('tools.pdf.exportCopyWithMetadata') }}
           </button>
         </template>
       </section>

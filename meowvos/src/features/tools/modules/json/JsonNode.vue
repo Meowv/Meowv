@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { computed, ref, watch } from 'vue';
 import { isLosslessNumber, stringify } from 'lossless-json';
 
@@ -53,10 +54,10 @@ const filtered = computed(() => {
 const expanded = computed(() => open.value || !!(props.filter ?? '').trim());
 
 const typeLabel = computed(() => {
-  if (Array.isArray(props.value)) return '数组';
+  if (Array.isArray(props.value)) return defaultT('tools.json.array');
   if (props.value === null) return 'null';
   if (isLosslessNumber(props.value)) return 'number';
-  if (typeof props.value === 'object') return '对象';
+  if (typeof props.value === 'object') return defaultT('tools.json.object');
   return typeof props.value === 'string'
     ? 'string'
     : typeof props.value === 'number'
@@ -75,15 +76,15 @@ function childPath(key: string, parentIsArray: boolean) {
 async function copyText(text: string, label: string) {
   try {
     await navigator.clipboard.writeText(text);
-    emit('notice', `已复制${label}`);
+    emit('notice', defaultT('tools.json.copiedLabel', { label }));
   } catch {
-    emit('notice', '复制失败，请检查剪贴板权限');
+    emit('notice', defaultT('tools.json.copyFailedCheckClipboardPermissions'));
   }
 }
 function copyValue() {
   return copyText(
     typeof props.value === 'string' ? props.value : (stringify(props.value) ?? ''),
-    '值',
+    defaultT('tools.json.value'),
   );
 }
 </script>
@@ -99,14 +100,16 @@ function copyValue() {
       <span class="twisty">{{ expanded ? '▾' : '▸' }}</span>
       <span class="node-key">{{ label }}</span>
       <span class="type-badge">{{ typeLabel }}</span>
-      <small class="hint">{{ entries.length }} 项</small>
+      <small class="hint">{{ entries.length }} {{ defaultT('tools.json.items') }}</small>
       <span class="node-actions">
         <button
           type="button"
           class="mini-btn"
-          @click.stop.prevent="copyText(childPath(label, Array.isArray(value)), '路径')"
+          @click.stop.prevent="
+            copyText(childPath(label, Array.isArray(value)), defaultT('tools.json.path'))
+          "
         >
-          复制路径
+          {{ defaultT('tools.json.copyPath') }}
         </button>
       </span>
     </summary>
@@ -128,7 +131,7 @@ function copyValue() {
         class="hint"
         style="display: block; padding-left: 16px"
       >
-        仅显示前 1000 项，可使用筛选缩小范围
+        {{ defaultT('tools.json.showingTheFirst1000Items') }}
       </small>
     </div>
   </details>
@@ -139,8 +142,12 @@ function copyValue() {
       isLosslessNumber(value) ? value.toString() : stringify(value)
     }}</span>
     <span class="node-actions">
-      <button type="button" class="mini-btn" @click="copyValue">复制值</button>
-      <button type="button" class="mini-btn" @click="copyText(path, '路径')">复制路径</button>
+      <button type="button" class="mini-btn" @click="copyValue">
+        {{ defaultT('tools.json.copyValue') }}
+      </button>
+      <button type="button" class="mini-btn" @click="copyText(path, defaultT('tools.json.path'))">
+        {{ defaultT('tools.json.copyPath') }}
+      </button>
     </span>
   </div>
 </template>

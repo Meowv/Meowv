@@ -1,2 +1,2 @@
-import { actionLabels } from '../../session/actionIds';
-export const imageActions = Object.values(actionLabels.image);
+import { actionNames } from '../../session/actionIds';
+export const imageActions = () => actionNames('image');

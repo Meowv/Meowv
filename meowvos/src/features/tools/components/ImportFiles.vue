@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { ref } from 'vue';
 withDefaults(
   defineProps<{
@@ -30,7 +31,7 @@ defineExpose({ open: () => picker.value?.click() });
   <button
     :class="{ primary }"
     :disabled="disabled"
-    title="点击选择，或拖放、粘贴文件到这里"
+    :title="defaultT('tools.clickToSelectDropOrPaste')"
     @click="picker?.click()"
     @dragover.prevent.stop
     @drop.prevent.stop="select($event.dataTransfer?.files)"

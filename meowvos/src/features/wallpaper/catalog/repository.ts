@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import type { WallpaperDevice, WallpaperContent } from '@/domain/wallpaper';
 import type {
   WallpaperCategory,
@@ -31,12 +32,22 @@ function request<T>(query: WallpaperRequest, signal?: AbortSignal): Promise<T> {
     signal?.throwIfAborted();
     const instance = openWorker();
     const id = String(++sequence);
-    const cancel = () => finish({ id, ok: false, error: '壁纸查询已取消。' });
+    const cancel = () =>
+      finish({ id, ok: false, error: defaultT('wallpaper.wallpaperQueryCanceled') });
     function finish(response: WallpaperWorkerResponse) {
       pending.delete(id);
       signal?.removeEventListener('abort', cancel);
       if (response.ok) resolve(response.data as T);
-      else reject(new Error(response.error ?? '壁纸目录查询失败。'));
+      else
+        reject(
+          new Error(
+            response.error ??
+              defaultT(
+                response.errorKey ?? 'wallpaper.wallpaperCatalogQueryFailed',
+                response.params,
+              ),
+          ),
+        );
     }
     pending.set(id, finish);
     signal?.addEventListener('abort', cancel, { once: true });
@@ -51,7 +62,8 @@ function request<T>(query: WallpaperRequest, signal?: AbortSignal): Promise<T> {
 export function resetWallpaperRepository(): void {
   worker?.terminate();
   worker = undefined;
-  for (const [id, finish] of pending) finish({ id, ok: false, error: '壁纸目录已关闭。' });
+  for (const [id, finish] of pending)
+    finish({ id, ok: false, error: defaultT('wallpaper.wallpaperCatalogClosed') });
 }
 
 export const wallpaperRepository = {
