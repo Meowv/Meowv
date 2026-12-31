@@ -23,6 +23,8 @@ it('uses the PDF tool logo icon and opens file picker from logo instead of a sel
   const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
   await logo.trigger('click');
   expect(inputClick).toHaveBeenCalledTimes(1);
+  await wrapper.get('.drop-copy').trigger('click');
+  expect(inputClick).toHaveBeenCalledTimes(2);
 
   const input = wrapper.get('input[type="file"]');
   expect((input.element as HTMLInputElement).accept).toBe('.pdf,application/pdf');

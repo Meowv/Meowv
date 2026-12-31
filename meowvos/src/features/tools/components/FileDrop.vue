@@ -31,16 +31,18 @@ function select(files?: FileList | null) {
   if (files?.length) emit('files', [...files]);
   if (picker.value) picker.value.value = '';
 }
+function openPicker() {
+  if (!props.disabled) picker.value?.click();
+}
 </script>
 <template>
-  <div class="drop-hint">
+  <div class="drop-hint" @click="openPicker">
     <button
       type="button"
       class="drop-logo"
       :aria-label="pickLabel"
       :title="pickLabel + defaultT('tools.orDropOrPaste')"
       :disabled="disabled"
-      @click="picker?.click()"
     >
       <UiIcon :name="icon" :size="32" />
     </button>
@@ -90,6 +92,7 @@ function select(files?: FileList | null) {
   border: 1px dashed color-mix(in srgb, var(--text-secondary) 45%, transparent);
   border-radius: var(--radius-card);
   background: transparent;
+  cursor: pointer;
   transition: border-color 0.15s ease;
 }
 .drop-hint:hover {
@@ -121,16 +124,10 @@ function select(files?: FileList | null) {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
   cursor: pointer;
-  transition:
-    background 0.15s ease,
-    transform 0.15s ease;
+  transition: background 0.15s ease;
 }
-.drop-logo:hover:not(:disabled),
 .drop-logo:focus-visible {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-.drop-logo:hover:not(:disabled) {
-  transform: scale(1.05);
 }
 .drop-logo:disabled {
   opacity: 0.45;
