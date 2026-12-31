@@ -1,11 +1,15 @@
-import { onScopeDispose, watch, type Ref } from 'vue';
-import { confirmToast, dismissToastKey, overlaysLocked } from '@/shared/composables/useToast';
+import { onScopeDispose, watch } from 'vue';
+import {
+  confirmToast,
+  dismissToastKey,
+  overlaysLocked,
+  showToast,
+} from '@/shared/composables/useToast';
 
 let serial = 0;
 export function useTextImport(
   text: () => string,
   shown: () => boolean | undefined,
-  error: Ref<string>,
   apply: (raw: string, file: File) => void,
 ) {
   const key = 'tool-import:' + ++serial;
@@ -20,9 +24,8 @@ export function useTextImport(
     if (!file || overlaysLocked.value) return false;
     invalidate();
     const current = generation;
-    error.value = '';
     if (file.size > 4 * 1024 ** 2) {
-      error.value = '文本文件超过 4 MiB 上限';
+      showToast('文本文件超过 4 MiB 上限', { kind: 'error', key: key + ':error' });
       return false;
     }
     try {
@@ -41,7 +44,7 @@ export function useTextImport(
       return true;
     } catch {
       if (current !== generation) return true;
-      error.value = '读取文件失败，已保留原文。';
+      showToast('读取文件失败，已保留原文。', { kind: 'error', key: key + ':error' });
       return false;
     }
   };

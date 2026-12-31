@@ -2,6 +2,7 @@ import { it, expect, vi, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { defaultT } from '@/i18n';
 import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
+import { clearToasts, dismissToast, toastItems } from '@/shared/composables/useToast';
 import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
 import { catalog, categories, search } from '../catalog';
 import { colors, formatColorFormats, parseColor } from '../shared/colors';
@@ -46,6 +47,7 @@ const removedIds = [
 ];
 
 afterEach(() => {
+  clearToasts();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   const state = windowSidebarState('tools');
@@ -566,9 +568,16 @@ it('keeps failed deliveries for retry and places JSON on the requested side with
     target: 'text-json-diff',
   });
   const wrapper = mountApp({ inbox });
-  await vi.waitFor(() => expect(wrapper.get('.tools-load-error').text()).toContain('测试读取失败'));
+  await vi.waitFor(() =>
+    expect(toastItems.value.some((item) => item.message.includes('测试读取失败'))).toBe(true),
+  );
+  expect(wrapper.find('.tools-load-error').exists()).toBe(false);
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   expect(inbox.value?.file).toBe(file);
-  await wrapper.get('.tools-load-error button').trigger('click');
+  const toast = toastItems.value.find((item) => item.message.includes('测试读取失败'))!;
+  expect(toast.action?.label).toBe('重试');
+  dismissToast(toast.id, 'action');
+  toast.action!.run();
   await vi.waitFor(() => expect(wrapper.find('dialog').exists()).toBe(true));
   await wrapper.findAll('dialog button').at(-1)!.trigger('click');
   await vi.waitFor(() => expect(inbox.value).toBeUndefined());

@@ -10,6 +10,7 @@ import ImportFiles from '../components/ImportFiles.vue';
 import FileDrop from '../components/FileDrop.vue';
 import { buildPdf } from '../modules/pdf/pages';
 import { PDFDocument } from 'pdf-lib';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 
 vi.mock('jsqr', () => ({
   default: vi.fn(() => ({ data: 'decoded-qr-content' })),
@@ -65,6 +66,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearToasts();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -79,6 +81,24 @@ describe('lightweight tool interaction regressions', () => {
     expect(draft.dir).toBe('decode');
     expect(draft.text).toBe('5L2g5aW9');
     expect((wrapper.findAll('textarea')[1]!.element as HTMLTextAreaElement).value).toBe('你好');
+    wrapper.unmount();
+  });
+
+  it('reports decode errors with global toast instead of inline alerts', async () => {
+    const draft = reactive<Record<string, string>>({});
+    const wrapper = mount(EncodingConverter, { props: { draft } });
+    await wrapper.get('textarea').setValue('!!!');
+    // 切到 Base64 解码产生非法字符错误
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text() === '解码')[0]!
+      .trigger('click');
+    await vi.waitFor(() => expect(toastItems.value.some((t) => t.kind === 'error')).toBe(true));
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.find('.tool-statusbar').exists()).toBe(false);
+    // 输入恢复有效后自动撤掉对应提示
+    await wrapper.get('textarea').setValue('5L2g5aW9');
+    expect(toastItems.value.some((t) => t.key === 'tools-encoding-error')).toBe(false);
     wrapper.unmount();
   });
 
@@ -154,7 +174,10 @@ describe('lightweight tool interaction regressions', () => {
     const exportButton = wrapper.findAll('button').find((b) => b.text().startsWith('导出'));
     expect(exportButton).toBeTruthy();
     await exportButton!.trigger('click');
-    await vi.waitFor(() => expect(wrapper.text()).toContain('已开始下载'));
+    await vi.waitFor(() =>
+      expect(toastItems.value.some((t) => t.message.includes('已开始下载'))).toBe(true),
+    );
+    expect(wrapper.text()).not.toContain('已开始下载');
     expect(wrapper.text()).not.toContain('请先应用参数');
     wrapper.unmount();
   });

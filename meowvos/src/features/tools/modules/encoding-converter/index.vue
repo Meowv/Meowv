@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { convert, type HexFormat, type UrlScope } from './convert';
 import { useTextImport } from '../../shared/useTextImport';
 import { useCopy } from '../../shared/useCopy';
+import { useKeyedErrorToast } from '../../shared/notifications';
 import { download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
 import { UiIcon } from '@/shared/icons';
@@ -50,6 +51,7 @@ const transformation = computed(() => {
     return { value: '', error: error instanceof Error ? error.message : String(error) };
   }
 });
+useKeyedErrorToast(() => transformation.value.error, 'tools-encoding-error');
 
 watch(
   () => [d.text, d.mode, d.dir, d.urlSafe, d.urlScope, d.hexFormat, transformation.value.value],
@@ -84,7 +86,6 @@ function saveTxt() {
     `meowv-${d.mode.toLowerCase()}.txt`,
   );
 }
-const actionError = ref('');
 const { copy, status, fallback, manual, reset } = useCopy();
 const previous = ref<string>();
 watch(
@@ -92,14 +93,12 @@ watch(
   () => {
     previous.value = undefined;
     reset();
-    actionError.value = '';
   },
   { flush: 'sync' },
 );
 const readFile = useTextImport(
   () => d.text,
   () => props.shown,
-  actionError,
   (raw) => {
     const before = d.text;
     d.text = raw;
@@ -269,7 +268,7 @@ watch(
               title="复制结果"
               @click="copy(transformation.value)"
             >
-              <UiIcon name="copy" :size="18" />
+              <UiIcon :name="status === '已复制' ? 'confirm' : 'copy'" :size="18" />
             </button>
             <button
               type="button"
@@ -299,12 +298,6 @@ watch(
     aria-label="手动复制内容"
     @focus="($event.target as HTMLInputElement).select()"
   />
-
-  <footer v-if="transformation.error || status || actionError" class="tool-statusbar">
-    <span v-if="transformation.error" role="alert">{{ transformation.error }}</span>
-    <span v-else-if="status" role="status">{{ status }}</span>
-    <span v-if="actionError" role="alert">{{ actionError }}</span>
-  </footer>
 </template>
 
 <style scoped>

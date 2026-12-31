@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { actionLabel, actionId } from '../../session/actionIds';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { dismissToastKey, showToast, type ToastKind } from '@/shared/composables/useToast';
+import { useKeyedErrorToast } from '../../shared/notifications';
 import { PDFDocument } from 'pdf-lib';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { move } from '../../shared/move';
@@ -64,7 +66,6 @@ const docs: (PDFDocument | undefined)[] = [],
 const inspector = ref(false);
 const selected = ref<number[]>([]),
   expanded = ref(0),
-  status = ref(''),
   busy = ref(false),
   selection = ref(''),
   delRange = ref(''),
@@ -108,7 +109,7 @@ const group = ref(1),
   imgRange = ref('');
 
 // 密码解锁队列与结果确认列表
-const lockedQueue = ref<{ file: File; bytes: ArrayBuffer; wrong: boolean }[]>([]),
+const lockedQueue = ref<{ file: File; bytes: ArrayBuffer }[]>([]),
   passwordInput = ref(''),
   results = ref<{ name: string; blob: Blob }[]>([]),
   downloaded = new Set<string>();
@@ -150,6 +151,7 @@ const largeFileWarning = computed(() => {
   if (sizes.some((s) => s > 50 * 1024 ** 2)) return '包含超过 50 MiB 的大型 PDF，建议分批处理';
   return '';
 });
+useKeyedErrorToast(() => largeFileWarning.value, 'tools-pdf-large-warning', 'warning');
 
 watch(sourceFilter, () => {
   expanded.value = 0;
@@ -172,12 +174,16 @@ watch(
   { immediate: true },
 );
 
+function notifyStatus(message: string, kind: ToastKind = 'info') {
+  if (!message) return;
+  showToast(message, { kind, key: 'tools-pdf-status' });
+}
+
 function selectRange() {
   try {
     selected.value = range(selection.value, pages.value);
-    status.value = '';
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 function selectParity(parity: 'odd' | 'even') {
@@ -201,9 +207,9 @@ function applyToScope(fn: (p: Page, i: number) => Page, rangeText = '', label: s
   try {
     const ids = new Set(scopeIds(rangeText));
     commit(pages.value.map((p, i) => (ids.has(p.id) ? fn(p, i) : p)));
-    status.value = `已应用到 ${ids.size} 页（${label}）`;
+    notifyStatus(`已应用到 ${ids.size} 页（${label}）`, 'success');
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 function changeSelection(fn: (p: Page, i: number) => Page) {
@@ -225,13 +231,13 @@ function deleteIds(ids: number[]) {
   }
   commit(remaining);
   selected.value = selected.value.filter((id) => !set.has(id));
-  status.value = `已删除 ${ids.length} 页，可通过「撤销」恢复`;
+  notifyStatus(`已删除 ${ids.length} 页，可通过「撤销」恢复`, 'success');
 }
 function deleteRangeInput() {
   try {
     deleteIds(range(delRange.value, pages.value));
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 
@@ -288,6 +294,14 @@ function previewPage(p: Page) {
 const patternMissingN = computed(
   () => pattern.value.trim().length > 0 && !/\{(?:n|02|03)\}/.test(pattern.value),
 );
+useKeyedErrorToast(
+  () =>
+    patternMissingN.value
+      ? '未包含 {n}，应用和导出时会自动在末尾追加页码，输入框内容不被改写。'
+      : '',
+  'tools-pdf-pattern-hint',
+  'info',
+);
 
 const numPresets = [
   { label: '1', value: '{n}' },
@@ -333,9 +347,9 @@ function removeWatermark() {
     commit(
       pages.value.map((p) => (ids.has(p.id) ? { ...p, mark: undefined, logo: undefined } : p)),
     );
-    status.value = `已移除 ${ids.size} 页的水印`;
+    notifyStatus(`已移除 ${ids.size} 页的水印`, 'success');
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 function applyPageNumbers() {
@@ -354,18 +368,18 @@ function applyPageNumbers() {
           : p,
       ),
     );
-    status.value = `已为 ${ids.size} 页添加/更新页码`;
+    notifyStatus(`已为 ${ids.size} 页添加/更新页码`, 'success');
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 function removePageNumbers() {
   try {
     const ids = new Set(scopeIds(numRange.value));
     commit(pages.value.map((p) => (ids.has(p.id) ? { ...p, numbered: false } : p)));
-    status.value = `已移除 ${ids.size} 页页码`;
+    notifyStatus(`已移除 ${ids.size} 页页码`, 'success');
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 
@@ -376,7 +390,10 @@ async function run(work: (signal: AbortSignal) => Promise<void>) {
   try {
     await work(task.signal);
   } catch (e) {
-    status.value = task.signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e);
+    notifyStatus(
+      task.signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e),
+      task.signal.aborted ? 'info' : 'error',
+    );
   } finally {
     busy.value = false;
   }
@@ -448,14 +465,14 @@ function add(files: File[]) {
         if (note) failed.push(note);
       } catch (e) {
         if (e instanceof PdfPasswordError) {
-          lockedQueue.value.push({ file, bytes, wrong: false });
+          lockedQueue.value.push({ file, bytes });
         } else {
           failed.push(file.name + ' · ' + (e instanceof Error ? e.message : String(e)));
         }
       }
     }
     if (pages.value.length) track(mode.value);
-    if (failed.length) status.value = failed.join('；');
+    if (failed.length) notifyStatus(failed.join('；'), 'error');
   });
 }
 
@@ -466,17 +483,10 @@ async function unlockCurrent() {
   const pw = passwordInput.value;
   passwordInput.value = '';
   await run(async () => {
-    try {
-      const note = await loadOne(item.file, item.bytes, pw);
-      lockedQueue.value.shift();
-      if (note) status.value = note;
-      else if (!lockedQueue.value.length) status.value = '密码正确，文件已解锁添加';
-    } catch (e) {
-      if (e instanceof PdfPasswordError) {
-        lockedQueue.value = [{ ...item, wrong: true }, ...lockedQueue.value.slice(1)];
-      }
-      throw e;
-    }
+    const note = await loadOne(item.file, item.bytes, pw);
+    lockedQueue.value.shift();
+    if (note) notifyStatus(note);
+    else if (!lockedQueue.value.length) notifyStatus('密码正确，文件已解锁添加', 'success');
   });
 }
 function skipLocked() {
@@ -520,6 +530,7 @@ const splitGroupsPreview = computed(() => {
     return { count: 0, error: e instanceof Error ? e.message : String(e) };
   }
 });
+useKeyedErrorToast(() => splitGroupsPreview.value.error, 'tools-pdf-split-error');
 
 const imageTargets = computed(() => {
   if (!pages.value.length) return [];
@@ -622,7 +633,7 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
       const used = new Set<string>();
       for (const [i, p] of targets.entries()) {
         signal.throwIfAborted();
-        status.value = `渲染图片 ${i + 1} / ${targets.length}`;
+        notifyStatus(`渲染图片 ${i + 1} / ${targets.length}`);
         const decorated = previewPage(p);
         const proxy = readers[p.source];
         if (!proxy) throw Error('缺少页面渲染器');
@@ -684,7 +695,7 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
       };
       for (const [i, chunk] of chunks.entries()) {
         signal.throwIfAborted();
-        status.value = `正在处理第 ${i + 1} / ${chunks.length} 份`;
+        notifyStatus(`正在处理第 ${i + 1} / ${chunks.length} 份`);
         const meta =
           kind === 'metadata'
             ? (metaForms[metaSource.value] as PdfMetaInput | undefined)
@@ -713,7 +724,10 @@ async function save(kind: 'all' | 'partial' | 'split' | 'images' | 'metadata') {
     signal.throwIfAborted();
     results.value = files;
     downloaded.clear();
-    status.value = `已生成 ${files.length} 个文件（合计 ${(files.reduce((s, f) => s + f.blob.size, 0) / 1024).toFixed(0)} KB），在下方确认后下载`;
+    notifyStatus(
+      `已生成 ${files.length} 个文件（合计 ${(files.reduce((s, f) => s + f.blob.size, 0) / 1024).toFixed(0)} KB），在下方确认后下载`,
+      'success',
+    );
   });
 }
 
@@ -744,7 +758,7 @@ function restoreOriginalOrder() {
       a.source !== b.source ? a.source - b.source : a.index - b.index,
     ),
   );
-  status.value = '已恢复为文件原始页序';
+  notifyStatus('已恢复为文件原始页序', 'success');
 }
 
 const warning = '重组页面可能丢失旧式签名、表单和书签。仅导出副本，继续吗？';
@@ -842,6 +856,7 @@ const canExport = computed(
 );
 useFileCommands(props, busy, () => canExport.value, saveCurrent, { past, future, undo, redo });
 onBeforeUnmount(() => {
+  dismissToastKey('tools-pdf-status');
   task.abort();
   release.forEach((dispose) => void dispose());
 });
@@ -882,14 +897,9 @@ onBeforeUnmount(() => {
       />
       <button type="submit" class="primary" :disabled="!passwordInput || busy">解锁</button>
       <button type="button" @click="skipLocked">跳过此文件</button>
-      <small v-if="activeLocked?.wrong" role="alert">{{
-        activeLocked.wrong ? '密码错误，请重试' : ''
-      }}</small>
     </form>
     <small class="hint">密码仅保存在当前会话内存中用于本次解锁，不写入草稿或存储。</small>
   </div>
-
-  <small v-if="!pages.length && status" role="status">{{ status }}</small>
   <small v-if="pages.length && mode !== pdfActions[8]" class="hint"
     >重组页面可能丢失旧式签名、表单和书签。原文件保持不变。</small
   >
@@ -972,8 +982,6 @@ onBeforeUnmount(() => {
           <label v-if="pages.length"><input v-model="insert" type="checkbox" />插入选区后</label>
         </div>
       </div>
-
-      <small v-if="largeFileWarning" class="warn-banner">⚠ {{ largeFileWarning }}</small>
 
       <!-- 文件视图 -->
       <div v-if="showFiles" class="files-grid">
@@ -1314,9 +1322,6 @@ onBeforeUnmount(() => {
             >格式（支持 {n}、{02}、{03}、{total}）
             <input v-model="pattern" class="full-w mono" maxlength="60" aria-label="页码格式" />
           </label>
-          <small v-if="patternMissingN" class="warn-text" role="status">
-            提示：未包含 {n}，应用和导出时会自动在末尾追加页码，输入框内容不被改写。
-          </small>
           <div class="field-row">
             <label>起始页码<input v-model.number="start" type="number" /></label>
             <label>字号 pt<input v-model.number="numSize" type="number" min="6" max="48" /></label>
@@ -1390,7 +1395,6 @@ onBeforeUnmount(() => {
             >指定范围（逗号分隔，每段导出一份 PDF）
             <input v-model="rangesText" class="full-w mono" placeholder="1-3,5,8-10" />
           </label>
-          <small v-if="splitGroupsPreview.error" role="alert">{{ splitGroupsPreview.error }}</small>
           <small v-else class="hint">将拆分为 {{ splitGroupsPreview.count }} 个 PDF 文件</small>
           <button
             type="button"
@@ -1520,8 +1524,6 @@ onBeforeUnmount(() => {
             导出带元数据的副本
           </button>
         </template>
-
-        <small v-if="status" class="status-line" role="status">{{ status }}</small>
       </section>
     </aside>
   </div>
@@ -1564,10 +1566,6 @@ onBeforeUnmount(() => {
 .selected-bar {
   padding-top: 6px;
   border-top: 1px solid var(--meowv-os-divider);
-}
-.warn-banner {
-  color: light-dark(#92400e, #fcd34d);
-  font-size: var(--text-caption-size);
 }
 .pdf-workspace {
   display: grid;
@@ -1740,10 +1738,6 @@ onBeforeUnmount(() => {
   padding: 5px !important;
   font-size: var(--text-caption-size);
 }
-.warn-text {
-  color: light-dark(#92400e, #fcd34d);
-  font-size: 11.5px;
-}
 .meta-info {
   display: flex;
   flex-direction: column;
@@ -1755,10 +1749,6 @@ onBeforeUnmount(() => {
 }
 .grow-input {
   flex: 1;
-}
-.status-line {
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
 }
 .empty-drop {
   flex: 1;

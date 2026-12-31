@@ -4,6 +4,7 @@ import { computed, inject, onBeforeUnmount, reactive, ref, shallowRef, watch } f
 import { imageActions as ops } from './actions';
 import { OPEN_PREVIEW } from '@/contracts/files';
 import { UiIcon, type UiIconName } from '@/shared/icons';
+import { dismissToastKey, showToast, type ToastKind } from '@/shared/composables/useToast';
 import ToolOverflowBar, { type ToolBarOption } from '../../components/ToolOverflowBar.vue';
 import {
   useFileCommands,
@@ -70,7 +71,6 @@ const stage = ref<HTMLElement>(),
   video = ref<HTMLVideoElement>(),
   videoDuration = ref(0),
   url = ref(''),
-  status = ref(''),
   busy = ref(false),
   swatches = ref<{ color: string; percentage: number }[]>([]),
   pickedColor = ref(''),
@@ -245,11 +245,15 @@ async function rasterizeSvg(file: File): Promise<File> {
   }
 }
 
+function notifyStatus(message: string, kind: ToastKind = 'info') {
+  showToast(message, { kind, key: 'tools-image-status' });
+}
+
 async function add(files: File[]) {
   if (busy.value || !files.length) return;
   task = new AbortController();
   busy.value = true;
-  status.value = '';
+  const notes: string[] = [];
   const list = [...items.value];
   try {
     for (const rawFile of files) {
@@ -276,7 +280,7 @@ async function add(files: File[]) {
         /^image\/(png|jpeg|webp|gif|avif|bmp|heic|heif|tiff?)$/i.test(rawFile.type) ||
         /\.(png|jpe?g|webp|gif|avif|bmp|heic|heif|tiff?)$/i.test(rawFile.name);
       if (!isSvg && !accepted) {
-        status.value += ' 不支持 ' + rawFile.name;
+        notes.push('不支持 ' + rawFile.name);
         continue;
       }
       try {
@@ -293,12 +297,13 @@ async function add(files: File[]) {
         list.push({ file, w, h, recipe });
         cloneBlobUrl(file);
       } catch {
-        status.value += ' 无法解码或超过 3200 万像素 · ' + rawFile.name;
+        notes.push('无法解码或超过 3200 万像素 · ' + rawFile.name);
       }
     }
   } catch (e) {
-    status.value = String(e);
+    notes.push(e instanceof Error ? e.message : String(e));
   } finally {
+    if (notes.length && !task.signal.aborted) notifyStatus(notes.join('；'), 'warning');
     if (!task.signal.aborted && list.length > items.value.length) {
       if (mode.value === 11 && !url.value) mode.value = 0;
       commit(list);
@@ -325,7 +330,7 @@ function position(key: 'x' | 'y' | 'zoom', e: Event) {
   const value = Number((e.target as HTMLInputElement).value);
   const min = key === 'zoom' ? 1 : -16000;
   if (!Number.isInteger(value) || value < min || value > 16000) {
-    status.value = '图层坐标范围为 -16000 到 16000（可为负数）';
+    notifyStatus('图层坐标范围为 -16000 到 16000（可为负数）', 'warning');
     return;
   }
   commit(items.value.map((a) => (a === current.value ? { ...a, [key]: value } : a)));
@@ -345,7 +350,7 @@ function moveLayer(delta: number) {
 }
 function removeAt(i: number) {
   commit(items.value.filter((_, k) => k !== i));
-  status.value = '已移除该素材';
+  notifyStatus('已移除该素材');
 }
 
 function edited() {
@@ -365,9 +370,9 @@ function applyToBatch() {
     const next = edited();
     next.forEach(dimensions);
     commit(next);
-    status.value = `已应用到 ${batch.value.length} 张素材（可用撤销还原）`;
+    notifyStatus(`已应用到 ${batch.value.length} 张素材（可用撤销还原）`, 'success');
   } catch (e) {
-    status.value = e instanceof Error ? e.message : String(e);
+    notifyStatus(e instanceof Error ? e.message : String(e), 'error');
   }
 }
 
@@ -472,7 +477,7 @@ watch(
       }
     } catch (e) {
       if (id === generation) {
-        status.value = e instanceof Error ? e.message : String(e);
+        notifyStatus(e instanceof Error ? e.message : String(e), 'error');
       }
     }
   },
@@ -619,15 +624,15 @@ function sample(e: MouseEvent) {
     );
   const [a, b, d] = c.getContext('2d')!.getImageData(x, y, 1, 1).data;
   pickedColor.value = hex(a, b, d);
-  status.value = `已吸取坐标 (${x}, ${y}) 的颜色`;
+  notifyStatus(`已吸取坐标 (${x}, ${y}) 的颜色`);
 }
 
 async function copyText(text: string, label = text) {
   try {
     await navigator.clipboard.writeText(text);
-    status.value = '已复制 ' + label;
+    notifyStatus('已复制 ' + label, 'success');
   } catch {
-    status.value = '复制失败，色值为 ' + text;
+    notifyStatus('复制失败，色值为 ' + text, 'error');
   }
 }
 
@@ -692,7 +697,7 @@ async function buildGif(selected: Asset[], signal: AbortSignal) {
     mode.value === 11 ? video.value : undefined,
     gif,
     signal,
-    (s) => (status.value = s),
+    (s) => notifyStatus(s),
   );
   signal.throwIfAborted();
   clearGifPreview();
@@ -707,9 +712,15 @@ async function previewGif() {
   task = new AbortController();
   try {
     const blob = await buildGif(batch.value, task.signal);
-    status.value = `已生成 GIF 预览（${Math.ceil(blob.size / 1024)} KB），点击「导出 GIF」即可下载`;
+    notifyStatus(
+      `已生成 GIF 预览（${Math.ceil(blob.size / 1024)} KB），点击「导出 GIF」即可下载`,
+      'success',
+    );
   } catch (e) {
-    status.value = task.signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e);
+    notifyStatus(
+      task.signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e),
+      task.signal.aborted ? 'info' : 'error',
+    );
   } finally {
     busy.value = false;
   }
@@ -752,7 +763,7 @@ async function save(handoff = false, preview = false) {
       } else {
         for (const [i, item] of selected.entries()) {
           signal.throwIfAborted();
-          status.value = '处理 ' + (i + 1) + ' / ' + selected.length;
+          notifyStatus('处理 ' + (i + 1) + ' / ' + selected.length);
           const fmt =
             mode.value === 7 && keepFormat.value ? mimeFor(item.file.type).format : format.value;
           const c = await paint(item, fmt === 'jpeg');
@@ -772,10 +783,13 @@ async function save(handoff = false, preview = false) {
       await saveFiles(files, 'images', signal);
     }
     track(ops[mode.value]);
-    status.value = '已开始下载';
+    notifyStatus('已开始下载', 'success');
     if (selected.length === items.value.length && !url.value) emit('dirty', false);
   } catch (e) {
-    status.value = signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e);
+    notifyStatus(
+      signal.aborted ? '已取消' : e instanceof Error ? e.message : String(e),
+      signal.aborted ? 'info' : 'error',
+    );
   } finally {
     busy.value = false;
   }
@@ -804,6 +818,7 @@ function setRatio(value: number) {
 
 onBeforeUnmount(() => {
   generation++;
+  dismissToastKey('tools-image-status');
   task.abort();
   clearGifPreview();
   if (url.value) URL.revokeObjectURL(url.value);
@@ -1043,7 +1058,7 @@ useFileCommands(
                 gif.end = Math.min(video!.duration, 3);
                 if (gif.end <= gif.start) gif.start = 0;
               "
-              @error="status = '无法解码，请换用浏览器支持的视频格式'"
+              @error="notifyStatus('无法解码，请换用浏览器支持的视频格式', 'error')"
             />
             <div v-if="gifPreviewUrl" class="gif-preview-overlay">
               <img :src="gifPreviewUrl" alt="GIF 动图预览" />
@@ -1114,8 +1129,7 @@ useFileCommands(
           ><button :aria-pressed="original" @click="original = !original">原图</button>
           <button v-if="canPreview" @click="save(false, true)">在预览中打开</button>
         </div>
-        <footer v-if="ready || status" class="tool-statusbar">
-          <span class="status-text" role="status">{{ status }}</span>
+        <footer v-if="ready" class="tool-statusbar">
           <span v-if="ready && mode !== 11" class="hint">{{ size }}</span>
           <span v-if="items.length && mode !== 11" class="hint"
             >已选择 {{ batch.length }} / {{ items.length }} 张</span
@@ -1933,11 +1947,6 @@ video {
 .swatch-row small {
   margin-left: auto;
 }
-.status-text {
-  max-width: 60%;
-  overflow-wrap: anywhere;
-}
-
 .img-params {
   display: flex;
   min-height: 0;

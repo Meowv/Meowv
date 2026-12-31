@@ -3,6 +3,7 @@ import { useToolCommands } from '../../session/commands';
 import { computed, reactive, ref, watch } from 'vue';
 import { formatColorFormats, hex, hexWithAlpha, rgbToHsv, parseColor } from '../../shared/colors';
 import { useCopy } from '../../shared/useCopy';
+import { useKeyedErrorToast } from '../../shared/notifications';
 import { UiIcon } from '@/shared/icons';
 
 defineOptions({ inheritAttrs: false });
@@ -211,7 +212,14 @@ async function pickScreen() {
   }
 }
 
-const { copy, status, fallback } = useCopy();
+const { copy, fallback } = useCopy();
+useKeyedErrorToast(
+  () =>
+    Object.values(invalid).some(Boolean)
+      ? '当前输入格式暂未识别（支持 #RGB、#RRGGBB、rgb()、hsl() 或纯数值），修正后自动同步其余格式'
+      : '',
+  'tools-color-invalid',
+);
 const recentList = computed(() => (d.recent || '').split(',').filter(Boolean));
 const track = useToolCommands(props, () => [
   ['pick', '屏幕取色', pickScreen, hasEyeDropper],
@@ -354,9 +362,6 @@ const track = useToolCommands(props, () => [
           <UiIcon name="copy" :size="18" />
         </button>
       </div>
-      <small v-if="Object.values(invalid).some(Boolean)" role="alert">
-        当前输入格式暂未识别（支持 #RGB、#RRGGBB、rgb()、hsl() 或纯数值），修正后自动同步其余格式
-      </small>
     </section>
   </div>
 
@@ -387,9 +392,7 @@ const track = useToolCommands(props, () => [
   />
 
   <footer class="tool-statusbar">
-    <span role="status">{{
-      status || '修改任意格式输入框即可同步调色 · HSV 值域为角度与百分比'
-    }}</span>
+    <span role="status">修改任意格式输入框即可同步调色 · HSV 值域为角度与百分比</span>
   </footer>
 </template>
 

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { showToast } from '@/shared/composables/useToast';
 import ImportFiles from './ImportFiles.vue';
 import { canvas } from '../shared/files';
 const image = defineModel<HTMLCanvasElement>();
-const error = ref('');
 async function read([file]: File[]) {
   if (!file) return;
   try {
@@ -14,12 +13,14 @@ async function read([file]: File[]) {
       const ctx = canvas(b.width * scale, b.height * scale);
       ctx.drawImage(b, 0, 0, ctx.canvas.width, ctx.canvas.height);
       image.value = ctx.canvas;
-      error.value = '';
     } finally {
       b.close();
     }
   } catch {
-    error.value = '请选择 8 MiB 以内的 PNG、JPEG 或 WebP';
+    showToast('请选择 8 MiB 以内的 PNG、JPEG 或 WebP', {
+      kind: 'error',
+      key: 'tools-mark-image-error',
+    });
   }
 }
 </script>
@@ -28,6 +29,6 @@ async function read([file]: File[]) {
     v-if="image"
     @click="image = undefined"
   >
-    移除图片水印</button
-  ><small v-if="error" role="alert">{{ error }}</small>
+    移除图片水印
+  </button>
 </template>

@@ -27,6 +27,7 @@ import { download } from '../../shared/files';
 import { useFileCommands, useToolCommands, type Action } from '../../session/commands';
 import { useTextImport } from '../../shared/useTextImport';
 import { defaultT } from '@/i18n';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 const t = defaultT;
 
@@ -68,15 +69,12 @@ const STACKED_LAYOUT_WIDTH = 760;
 const editorRef = ref<EditorHandle | null>(null);
 const visualizationRef = ref<GraphHandle | null>(null);
 const workspaceLayoutRef = ref<HTMLDivElement | null>(null);
-const statusMessage = ref('');
-const statusTone = ref<'success' | 'error'>('success');
 const copiedAction = ref<'minify' | 'escape' | null>(null);
 const visualizationOpen = ref(false);
 const resizing = ref(false);
 const editorWidthPercent = ref(clampInitialWidth(Number(jsonDraft.editorWidth) || 35));
 const workspaceWidth = ref(0);
 
-let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
 let workspaceResizeObserver: ResizeObserver | null = null;
 let resizePointerId: number | null = null;
@@ -131,16 +129,14 @@ const errorMarker = computed(() =>
 );
 onBeforeUnmount(() => {
   clearTimeout(diagTimer);
-  clearTimeout(statusTimer);
+  dismissToastKey('tools-json-status');
   clearTimeout(copyTimer);
 });
 
 const busy = ref(false);
-const importError = ref('');
 const openFiles = useTextImport(
   () => jsonDraft.text,
   () => props.shown,
-  importError,
   (raw, file) => {
     jsonDraft.text = raw;
     runDiagnostics();
@@ -156,9 +152,6 @@ watch(
   },
   { immediate: true },
 );
-watch(importError, (message) => {
-  if (message) showStatus(message, 'error');
-});
 
 const past = shallowRef<unknown[]>([]),
   future = shallowRef<unknown[]>([]);
@@ -283,15 +276,11 @@ function toggleVisualization(): void {
 }
 
 function showStatus(message: string, tone: 'success' | 'error' = 'success'): void {
-  statusMessage.value = message;
-  statusTone.value = tone;
-  clearTimeout(statusTimer);
-  statusTimer = setTimeout(
-    () => {
-      statusMessage.value = '';
-    },
-    tone === 'error' ? 3600 : 1800,
-  );
+  showToast(message, {
+    kind: tone === 'error' ? 'error' : 'success',
+    key: 'tools-json-status',
+    duration: tone === 'error' ? 5000 : 2200,
+  });
 }
 
 function errorText(error: unknown): string {
@@ -500,17 +489,6 @@ onBeforeUnmount(() => {
             />
           </div>
         </div>
-
-        <Transition name="json-status">
-          <p
-            v-if="statusMessage"
-            class="json-editor__status"
-            :class="`json-editor__status--${statusTone}`"
-            :role="statusTone === 'error' ? 'alert' : 'status'"
-          >
-            {{ statusMessage }}
-          </p>
-        </Transition>
 
         <footer class="json-editor__footer">
           <div class="json-editor__filter" :aria-label="t('tools.json.filterGroupAria')">
@@ -856,42 +834,6 @@ onBeforeUnmount(() => {
 .json-editor__action:focus-visible::after {
   opacity: 1;
   transform: translateY(0);
-}
-
-.json-editor__status {
-  position: absolute;
-  z-index: 50;
-  top: 12px;
-  right: 12px;
-  bottom: auto;
-  max-width: min(480px, calc(100% - 24px));
-  margin: 0;
-  padding: 7px 11px;
-  border: 1px solid
-    color-mix(in srgb, var(--meowv-os-success, #4ea43c) 32%, var(--meowv-os-divider));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--meowv-os-success, #4ea43c) 12%, var(--surface));
-  color: var(--meowv-os-success, #3d8431);
-  box-shadow: 0 6px 20px rgb(15 23 42 / 16%);
-  font-size: 12px;
-  line-height: 1.5;
-  cursor: default;
-}
-.json-editor__status--error {
-  border-color: color-mix(in srgb, var(--meowv-os-danger) 36%, var(--meowv-os-divider));
-  background: color-mix(in srgb, var(--meowv-os-danger) 12%, var(--surface));
-  color: var(--meowv-os-danger);
-}
-.json-status-enter-active,
-.json-status-leave-active {
-  transition:
-    opacity 160ms ease,
-    transform 160ms ease;
-}
-.json-status-enter-from,
-.json-status-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
 }
 
 @container (max-width: 760px) {

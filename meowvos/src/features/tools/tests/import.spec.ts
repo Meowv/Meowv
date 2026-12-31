@@ -11,13 +11,11 @@ afterEach(() => {
 function setup() {
   const scope = effectScope(),
     text = ref(''),
-    error = ref(''),
     shown = ref(true);
   const read = scope.run(() =>
     useTextImport(
       () => text.value,
       () => shown.value,
-      error,
       (raw) => {
         text.value = raw;
       },
@@ -31,7 +29,7 @@ function setup() {
         done = resolve;
       }),
   );
-  return { scope, text, error, shown, read, slow, finish: () => done('旧内容') };
+  return { scope, text, shown, read, slow, finish: () => done('旧内容') };
 }
 it('only accepts the latest file and preserves edits during reads', async () => {
   const { scope, text, read, slow, finish } = setup();

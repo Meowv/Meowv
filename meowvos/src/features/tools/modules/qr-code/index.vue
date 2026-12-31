@@ -5,6 +5,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { canvas, download } from '../../shared/files';
 import ImportFiles from '../../components/ImportFiles.vue';
 import { useCopy } from '../../shared/useCopy';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -27,8 +28,6 @@ d.format ??= 'png';
 d.scanResult ??= '';
 
 const svgText = ref(''),
-  status = ref(''),
-  genError = ref(''),
   scanning = ref(false),
   previewUrl = ref(''),
   dragging = ref(false),
@@ -62,7 +61,7 @@ async function regenerate() {
   if (!text) {
     d.src = '';
     svgText.value = '';
-    genError.value = '';
+    dismissToastKey('tools-qr-gen-error');
     return;
   }
   try {
@@ -80,12 +79,15 @@ async function regenerate() {
     d.src = png;
     if (d.tab === 'generate') track('生成二维码');
     svgText.value = svg;
-    genError.value = '';
+    dismissToastKey('tools-qr-gen-error');
   } catch {
     if (id !== requestId) return;
     d.src = '';
     svgText.value = '';
-    genError.value = '内容超出当前纠错级别容量，请缩短文本或降低纠错级别';
+    showToast('内容超出当前纠错级别容量，请缩短文本或降低纠错级别', {
+      kind: 'error',
+      key: 'tools-qr-gen-error',
+    });
   }
 }
 
@@ -95,7 +97,7 @@ watch(
     requestId++;
     d.src = '';
     svgText.value = '';
-    genError.value = '';
+    dismissToastKey('tools-qr-gen-error');
     copyStatus.value = '';
     clearTimeout(timer);
     timer = setTimeout(() => void regenerate(), 150);
@@ -163,17 +165,19 @@ async function read(files: File[]) {
   if (!file || scanning.value) return;
   scanning.value = true;
   busy.value = true;
-  status.value = '正在识别…';
   try {
     const data = await decodeFile(file);
     d.scanResult = data;
     setPreview(file);
-    status.value = '识别成功';
+    dismissToastKey('tools-qr-scan-error');
     emit('dirty', true);
     track('二维码识别');
     return true;
   } catch (error) {
-    status.value = error instanceof Error ? error.message : String(error);
+    showToast(error instanceof Error ? error.message : String(error), {
+      kind: 'error',
+      key: 'tools-qr-scan-error',
+    });
   } finally {
     scanning.value = false;
     busy.value = false;
@@ -212,6 +216,8 @@ onMounted(() => window.addEventListener('paste', globalPaste));
 onBeforeUnmount(() => {
   clearTimeout(timer);
   requestId++;
+  dismissToastKey('tools-qr-gen-error');
+  dismissToastKey('tools-qr-scan-error');
   window.removeEventListener('paste', globalPaste);
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
 });
@@ -233,9 +239,9 @@ async function copyImage() {
     const blob = await (await fetch(d.src)).blob();
     if (id !== requestId) return;
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    if (id === requestId) copyStatus.value = '已复制图片';
+    if (id === requestId) showToast('已复制图片', { kind: 'success', key: 'tools-qr-copy' });
   } catch {
-    copyStatus.value = '无法复制图片，请导出后使用';
+    showToast('无法复制图片，请导出后使用', { kind: 'error', key: 'tools-qr-copy' });
   }
 }
 </script>
@@ -250,7 +256,6 @@ async function copyImage() {
         识别二维码
       </button>
     </div>
-    <span v-if="copyStatus" role="status" class="hint">{{ copyStatus }}</span>
   </div>
 
   <template v-if="d.tab === 'generate'">
@@ -311,7 +316,7 @@ async function copyImage() {
           <img v-if="d.src" :src="d.src" :alt="'二维码预览'" class="qr-image" />
           <span v-else class="qr-empty hint"
             ><UiIcon name="qrcode" :size="42" />{{
-              genError || (d.text ? '正在生成…' : '输入内容后自动生成二维码')
+              d.text ? '正在生成…' : '输入内容后自动生成二维码'
             }}</span
           >
         </div>
@@ -372,9 +377,6 @@ async function copyImage() {
           :value="d.scanResult"
           placeholder="识别到的内容显示在这里，不会覆盖其他草稿"
         />
-        <small v-if="status" :role="status === '识别成功' ? 'status' : 'status'" class="hint">{{
-          status
-        }}</small>
       </section>
     </div>
   </template>

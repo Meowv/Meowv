@@ -238,17 +238,6 @@
   min-height: 0;
   overflow: hidden;
 }
-.toolbox .tools-load-error {
-  position: absolute;
-  inset: auto 20px 16px;
-  z-index: 6;
-  padding: 8px 12px;
-  border-radius: var(--radius-control-compact);
-  background: var(--surface);
-  color: light-dark(#a32b18, #ffab99);
-  box-shadow: var(--panel-shadow);
-}
-
 .toolbox .tools-load-status {
   position: absolute;
   inset: auto auto 16px 20px;

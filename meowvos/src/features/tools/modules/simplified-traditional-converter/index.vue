@@ -3,7 +3,10 @@ import { UiIcon } from '@/shared/icons';
 import ToolSplitView from '../../components/ToolSplitView.vue';
 import { useToolCommands, useSelectedAction } from '../../session/commands';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import { inlineSpans } from '../text-json-diff/diff';
+
+const ERROR_KEY = 'tools-s2t-error';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -38,7 +41,6 @@ function getConverters() {
 const output = ref(d.result || ''),
   snapshot = ref(d.text),
   busy = ref(false),
-  error = ref(''),
   copied = ref(false),
   highlight = ref(d.highlight !== '0');
 let timer: ReturnType<typeof setTimeout> | undefined,
@@ -57,7 +59,7 @@ async function run() {
   if (!text) {
     output.value = '';
     d.result = '';
-    error.value = '';
+    dismissToastKey(ERROR_KEY);
     return;
   }
   const id = ++seq;
@@ -69,9 +71,14 @@ async function run() {
     output.value = next;
     snapshot.value = text;
     d.result = next;
-    error.value = '';
+    dismissToastKey(ERROR_KEY);
   } catch {
-    if (id === seq) error.value = '本地词库加载失败，请稍后重试';
+    if (id === seq)
+      showToast('本地词库加载失败，请稍后重试', {
+        kind: 'error',
+        key: ERROR_KEY,
+        action: { label: '重试', run: () => void run() },
+      });
   } finally {
     if (id === seq) busy.value = false;
   }
@@ -95,6 +102,7 @@ void run();
 onBeforeUnmount(() => {
   clearTimeout(timer);
   clearTimeout(copyTimer);
+  dismissToastKey(ERROR_KEY);
   seq++;
 });
 
@@ -116,7 +124,7 @@ async function copyResult() {
     clearTimeout(copyTimer);
     copyTimer = setTimeout(() => (copied.value = false), 1500);
   } catch {
-    error.value = '复制失败，请手动选择复制';
+    showToast('复制失败，请手动选择复制', { kind: 'error', key: 'tools-s2t-copy-error' });
   }
 }
 
@@ -214,10 +222,8 @@ watch(
     ></ToolSplitView
   >
 
-  <footer v-if="error || sourceChars > 50000" class="tool-statusbar">
-    <span v-if="error" role="alert">{{ error }}</span>
-
-    <span v-if="sourceChars > 50000" class="hint">长文本已实时转换，可分段校对</span>
+  <footer v-if="sourceChars > 50000" class="tool-statusbar">
+    <span class="hint">长文本已实时转换，可分段校对</span>
   </footer>
 </template>
 

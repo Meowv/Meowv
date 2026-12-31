@@ -6,6 +6,7 @@ import ToolActionMenu from '../../components/ToolActionMenu.vue';
 import { useToolCommands, useSelectedAction, type Action } from '../../session/commands';
 import { compareJson, compareText, type DiffRow, type StructuralDifference } from './diff';
 import { useCopy } from '../../shared/useCopy';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -72,7 +73,6 @@ const rows = shallowRef<DiffRow[]>([]),
     summary: { added: number; removed: number; modified: number; typeChanged: number };
   }>(),
   status = ref(''),
-  statusKind = ref<'info' | 'error'>('info'),
   cursor = ref(0),
   showRules = ref(false),
   showJsonPanel = ref(false),
@@ -82,7 +82,7 @@ const leftInput = ref<InstanceType<typeof DiffInput>>(),
 const direct = computed(() => d.view === 'split' || !rows.value.length);
 const resultBox = ref<HTMLElement>();
 const expandedFolds = ref(new Set<string>());
-const { copy, status: copyStatus, fallback } = useCopy();
+const { copy, fallback } = useCopy();
 
 type DisplayItem =
   | { kind: 'row'; row: DiffRow; rowIndex: number }
@@ -127,7 +127,7 @@ function runCompare() {
     ['line', 'word', 'character'].includes(d.granularity) ? d.granularity : 'line'
   ) as 'line' | 'word' | 'character';
   status.value = '';
-  statusKind.value = 'info';
+  dismissToastKey('tools-diff-error');
   structural.value = undefined;
   if (!leftModel.value && !rightModel.value) {
     rows.value = [];
@@ -154,7 +154,6 @@ function runCompare() {
       changeIndexes.value = json.differences.length ? textResult.changeIndexes : [];
       cursor.value = 0;
       status.value = json.differences.length ? '' : 'JSON 结构一致';
-      if (!json.differences.length) statusKind.value = 'info';
     } catch (error) {
       let message = error instanceof Error ? error.message : String(error);
       try {
@@ -172,8 +171,8 @@ function runCompare() {
             (rightError instanceof Error ? rightError.message : String(rightError));
         }
       }
-      status.value = message;
-      statusKind.value = 'error';
+      status.value = '';
+      showToast(message, { kind: 'error', key: 'tools-diff-error' });
       rows.value = [];
       changeIndexes.value = [];
     }
@@ -186,8 +185,11 @@ function runCompare() {
     cursor.value = 0;
     status.value = result.changeIndexes.length ? '' : '两侧内容一致';
   } catch (error) {
-    status.value = error instanceof Error ? error.message : String(error);
-    statusKind.value = 'error';
+    status.value = '';
+    showToast(error instanceof Error ? error.message : String(error), {
+      kind: 'error',
+      key: 'tools-diff-error',
+    });
   }
 }
 
@@ -220,7 +222,10 @@ watch(
   },
   { immediate: true },
 );
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  dismissToastKey('tools-diff-error');
+});
 
 const currentChangeRow = computed(() =>
   changeIndexes.value.length ? changeIndexes.value[cursor.value % changeIndexes.value.length] : -1,
@@ -542,12 +547,7 @@ watch([leftModel, rightModel], () => {
   />
 
   <footer class="tool-statusbar">
-    <span
-      :class="{ error: statusKind === 'error' }"
-      :role="statusKind === 'error' ? 'alert' : 'status'"
-    >
-      {{ status || copyStatus }}
-    </span>
+    <span role="status">{{ status }}</span>
     <span class="hint mono"
       >+{{
         structural ? structural.summary.added : rows.filter((r) => r.type === 'add').length
@@ -717,9 +717,6 @@ watch([leftModel, rightModel], () => {
 }
 .kind-type-changed {
   color: light-dark(#8f3089, #e5a8fa);
-}
-.error {
-  color: #d65945;
 }
 @container (max-width:600px) {
   .diff-body {

@@ -14,6 +14,7 @@ import {
 } from './categories';
 import { buildIndex, filterSymbols, type IndexedSymbol } from './search';
 import { useCopy } from '../../shared/useCopy';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ id?: string; shown?: boolean; draft: Record<string, string> }>();
@@ -36,7 +37,6 @@ d.copyMode ??= 'char';
 
 const loaded = ref<Partial<Record<SpecialSymbolCategoryId, IndexedSymbol[]>>>({}),
   loading = ref(false),
-  loadError = ref(''),
   copiedValue = ref(''),
   allRequested = ref(false);
 
@@ -63,14 +63,21 @@ async function ensureCategory(id: SpecialSymbolCategoryId) {
   const items = await loadSymbolCategory(id);
   loaded.value = { ...loaded.value, [id]: buildIndex(id, items) };
 }
+function reportLoadError(run: () => void) {
+  showToast('符号数据加载失败，请点击重试', {
+    kind: 'error',
+    key: 'tools-symbols-load-error',
+    action: { label: '重试', run },
+  });
+}
 async function loadCurrent() {
   const id = ++loadSeq;
   loading.value = true;
-  loadError.value = '';
   try {
     await ensureCategory(d.group as SpecialSymbolCategoryId);
+    if (id === loadSeq) dismissToastKey('tools-symbols-load-error');
   } catch {
-    if (id === loadSeq) loadError.value = '符号数据加载失败，请点击重试';
+    if (id === loadSeq) reportLoadError(() => void loadCurrent());
   } finally {
     if (id === loadSeq) loading.value = false;
   }
@@ -82,6 +89,7 @@ async function loadAllForSearch() {
     await Promise.all(specialSymbolCategoryIds.map(ensureCategory));
   } catch {
     allRequested.value = false;
+    reportLoadError(() => void loadAllForSearch());
   }
 }
 function resetCopied() {
@@ -149,6 +157,7 @@ function navigate(e: KeyboardEvent, i: number) {
 onBeforeUnmount(() => {
   clearTimeout(copyTimer);
   clearTimeout(searchTimer);
+  dismissToastKey('tools-symbols-load-error');
   loadSeq++;
 });
 </script>
@@ -206,11 +215,7 @@ onBeforeUnmount(() => {
   </div>
 
   <div class="symbol-scroll desktop-app-scroll">
-    <div v-if="loadError" class="empty-state">
-      <p role="alert">{{ loadError }}</p>
-      <button type="button" @click="loadCurrent">重试</button>
-    </div>
-    <div v-else-if="!visible.length && loading" class="empty-state hint">正在加载分类数据…</div>
+    <div v-if="!visible.length && loading" class="empty-state hint">正在加载分类数据…</div>
     <div v-else-if="!visible.length" class="empty-state hint">
       <span v-if="searching">跨 10 个分类未找到匹配 “{{ d.text }}” 的符号</span>
       <span v-else>该分类暂无符号</span>

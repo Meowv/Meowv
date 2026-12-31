@@ -19,7 +19,7 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition } from '@/shared/ui/contextMenu';
 import type { WindowCommand } from '@/shared/windows/commands';
 import { confirmationKey, activityKey, selectedActionKey } from './session/commands';
-import { overlaysLocked, showToast } from '@/shared/composables/useToast';
+import { dismissToastKey, overlaysLocked, showToast } from '@/shared/composables/useToast';
 import { actionId, actionLabel } from './session/actionIds';
 import { entryKey, resolveEntry, sanitize } from './session/usage';
 
@@ -51,8 +51,7 @@ const root = ref<HTMLElement>(),
   searchActive = ref(false),
   page = ref<Page>('home'),
   active = ref(''),
-  loading = ref(false),
-  error = ref('');
+  loading = ref(false);
 const heavy = shallowRef<Session>(),
   light = shallowRef<Session>(),
   pending = shallowRef<Session>(),
@@ -307,10 +306,13 @@ onMounted(() => {
   window.addEventListener('beforeunload', unload);
   if (sidebarVisible.value && !sidebarState.narrow) searchInput()?.focus({ preventScroll: true });
 });
+let disposed = false;
 onBeforeUnmount(() => {
+  disposed = true;
   requestVersion++;
   answer(-1);
   clearTimeout(loadingHintTimer);
+  dismissToastKey(DELIVERY_ERROR_KEY);
   props.register();
   window.removeEventListener('beforeunload', unload);
 });
@@ -322,7 +324,6 @@ function toggleFav(id: string) {
   void usage.value.update((prev) => toggleFavorite(prev, id));
 }
 const loadingTool = ref('');
-const retryOpen = shallowRef<() => void>();
 // 模块加载很快时不必展示加载提示，避免切换工具时文字一闪而过。
 const loadingHint = ref(false);
 let loadingHintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -396,15 +397,12 @@ function choose(choice: 'cancel' | 'return' | 'discard') {
     void nextTick(() => toolView.value?.focus({ preventScroll: true }));
   }
 }
+const DELIVERY_ERROR_KEY = 'tools-delivery-error';
 function received(success: boolean) {
   incoming.value = undefined;
   if (!pending.value) {
-    if (success) {
-      acknowledge();
-    } else {
-      failed.value = true;
-      error.value = '文件接收失败';
-    }
+    // 各工具内部已用全局提示说明具体原因，这里直接结束本次投递避免重复报错或卡队列。
+    acknowledge();
     return;
   }
   if (success) {
@@ -412,9 +410,12 @@ function received(success: boolean) {
     heavy.value = pending.value;
     active.value = 'pdf';
     page.value = 'tool';
+    acknowledge();
   } else {
     dirty.delete('pdf');
-    error.value = 'PDF 接收失败，已保留图片。';
+    pending.value = undefined;
+    reportDeliveryError('PDF 接收失败，已保留图片。');
+    return;
   }
   pending.value = undefined;
 }
@@ -425,9 +426,23 @@ function acknowledge() {
   failed.value = false;
   if (props.inbox) props.inbox.value = undefined;
 }
-function retry() {
+function retryDelivery() {
+  dismissToastKey(DELIVERY_ERROR_KEY);
   failed.value = false;
-  error.value = '';
+}
+function reportDeliveryError(message: string) {
+  failed.value = true;
+  showToast(message, {
+    kind: 'error',
+    key: DELIVERY_ERROR_KEY,
+    priority: true,
+    action: { label: '重试', run: retryDelivery },
+    onDismiss: (reason) => {
+      // 超时、手动关闭或被清空都视为放弃本次失败投递，避免后续投递一直卡在队列里。
+      if (disposed || reason === 'action' || reason === 'replaced') return;
+      acknowledge();
+    },
+  });
 }
 watch(
   () => [
@@ -462,9 +477,8 @@ watch(
       if (textTargets.has(tool.id)) {
         if (delivery.file.size > 4 * 1024 ** 2) throw new Error('文本文件超过 4 MiB 上限');
         const text = await delivery.file.text();
-        await open(tool);
-        if (error.value || active.value !== tool.id) {
-          failed.value = true;
+        if (!(await open(tool))) {
+          reportDeliveryError(tool.title + '加载失败。');
           return;
         }
         const draft = drafts[tool.id];
@@ -492,12 +506,11 @@ watch(
           acknowledge();
           return;
         }
-        await open(tool, tool.id === 'qr-code' ? '二维码识别' : '', delivery.file);
-        if (error.value) failed.value = true;
+        if (!(await open(tool, tool.id === 'qr-code' ? '二维码识别' : '', delivery.file)))
+          reportDeliveryError(tool.title + '加载失败。');
       }
     } catch (e) {
-      error.value = e instanceof Error ? e.message : '读取投递文件失败';
-      failed.value = true;
+      reportDeliveryError(e instanceof Error ? e.message : '读取投递文件失败');
     } finally {
       delivering.value = false;
     }
@@ -509,7 +522,6 @@ async function handoff(file: File) {
   if (loading.value || pending.value) return;
   const version = ++requestVersion;
   loading.value = true;
-  error.value = '';
   const tool = catalog.find((item) => item.id === 'pdf')!;
   loadingTool.value = tool.title;
   try {
@@ -520,12 +532,16 @@ async function handoff(file: File) {
     incoming.value = file;
     pending.value = { tool, view, action: '' };
   } catch {
-    if (version === requestVersion) error.value = 'PDF 工具加载失败，已保留图片。';
+    if (version === requestVersion)
+      showToast('PDF 工具加载失败，已保留图片。', {
+        kind: 'error',
+        key: 'tools-pdf-handoff-error',
+      });
   } finally {
     if (version === requestVersion) loading.value = false;
   }
 }
-async function open(tool: Tool, action = '', file?: File, discard = false) {
+async function open(tool: Tool, action = '', file?: File, discard = false): Promise<boolean> {
   if (
     overlaysLocked.value ||
     (loading.value && delivering.value) ||
@@ -534,21 +550,19 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
     incoming.value ||
     question.value
   )
-    return;
+    return false;
   const version = ++requestVersion;
-  retryOpen.value = undefined;
   loadingTool.value = tool.title;
   loading.value = false;
   const previous = heavy.value?.tool.id;
   if (!discard && tool.heavy && previous && previous !== tool.id && dirty.has(previous)) {
     switching.value = { tool, action, file };
-    return;
+    return false;
   }
   loading.value = true;
-  error.value = '';
   try {
     const view = (await tool.load()).default;
-    if (version !== requestVersion) return;
+    if (version !== requestVersion) return false;
     drafts[tool.id] ??= {};
     if (tool.heavy && previous && previous !== tool.id) dirty.delete(previous);
     if (file) {
@@ -564,18 +578,24 @@ async function open(tool: Tool, action = '', file?: File, discard = false) {
     if (action && !file && tool.id !== 'json') track(tool.id, action);
     if (drawerVisible.value) closeDrawer();
     await nextTick();
-    if (version !== requestVersion) return;
+    if (version !== requestVersion) return false;
     if (action && target.value?.action === actionId(tool.id, action))
       target.value = { tool, view, action: '' };
     toolView.value?.focus({ preventScroll: true });
+    return true;
   } catch {
-    if (version !== requestVersion) return;
-    if (file) failed.value = true;
-    if (!file)
-      retryOpen.value = () => {
-        void open(tool, action);
-      };
-    error.value = tool.title + '加载失败。';
+    if (version === requestVersion && !file)
+      showToast(tool.title + '加载失败。', {
+        kind: 'error',
+        key: 'tools-load-error:' + tool.id,
+        action: {
+          label: '重试',
+          run: () => {
+            void open(tool, action);
+          },
+        },
+      });
+    return false;
   } finally {
     if (version === requestVersion) loading.value = false;
   }
@@ -602,7 +622,10 @@ function editCommands(): WindowCommand[] {
     el.focus();
     if (command === 'selectAll') el.select();
     else if (!document.execCommand(command)) {
-      error.value = command === 'paste' ? '请在编辑区按 ⌘/Ctrl + V 粘贴' : '请使用系统剪贴板快捷键';
+      showToast(command === 'paste' ? '请在编辑区按 ⌘/Ctrl + V 粘贴' : '请使用系统剪贴板快捷键', {
+        kind: 'warning',
+        key: 'tools-edit-command',
+      });
     }
   }
   return (
@@ -844,23 +867,6 @@ useWindowCommands(
 
           <p v-if="loadingHint" role="status" class="tools-load-status">
             正在打开{{ loadingTool }}…
-          </p>
-          <p v-else-if="!loading && (error || failed)" class="tools-load-error" role="alert">
-            {{ error }}<button v-if="retryOpen" @click="retryOpen">重试</button
-            ><button v-if="!failed" aria-label="关闭提示" @click="error = ''">
-              <UiIcon name="close" :size="16" />
-            </button>
-            <template v-if="failed"
-              ><button @click="retry">重试</button> ·
-              <button
-                @click="
-                  acknowledge();
-                  error = '';
-                "
-              >
-                取消投递
-              </button></template
-            >
           </p>
           <ToolPrompt
             v-if="switching && heavy"
