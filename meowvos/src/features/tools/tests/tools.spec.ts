@@ -446,17 +446,17 @@ it('tracks recent tools in order and toggles favorites', async () => {
   expect(toggleFavorite({ favorites: [], recent: [] }, 'pdf').favorites).toEqual(['pdf']);
 
   const wrapper = mountApp();
-  const favBefore = wrapper.get('[aria-label="收藏工具：颜色选择器"]').html();
-  await wrapper.get('[aria-label="收藏工具：颜色选择器"]').trigger('click');
+  const favBefore = wrapper.get('[aria-label="收藏工具：颜色选择"]').html();
+  await wrapper.get('[aria-label="收藏工具：颜色选择"]').trigger('click');
   await vi.waitFor(() =>
-    expect(wrapper.find('[aria-label="取消收藏：颜色选择器"]').exists()).toBe(true),
+    expect(wrapper.find('[aria-label="取消收藏：颜色选择"]').exists()).toBe(true),
   );
-  const afterToggle = wrapper.get('[aria-label="取消收藏：颜色选择器"]');
+  const afterToggle = wrapper.get('[aria-label="取消收藏：颜色选择"]');
   expect(afterToggle.find('.tabler-icon-star-filled').exists()).toBe(true);
   expect(afterToggle.attributes('aria-pressed')).toBe('true');
   expect(afterToggle.html()).not.toBe(favBefore);
   await sidebarNavButton(wrapper, '我的收藏').trigger('click');
-  expect(visiblePage(wrapper).text()).toContain('颜色选择器');
+  expect(visiblePage(wrapper).text()).toContain('颜色选择');
 
   await wrapper.get('[data-tool-id="json"]').trigger('click');
   await vi.waitFor(() => expect(wrapper.find('.json-editor').exists()).toBe(true));

@@ -41,7 +41,7 @@ export const tools = {
   'tools.text-json-diff': '对比工具',
   'tools.encoding-converter': '编码转换',
   'tools.simplified-traditional-converter': '繁简互转',
-  'tools.color-picker': '颜色选择器',
+  'tools.color-picker': '颜色选择',
   'tools.qr-code': '二维码',
   'tools.special-symbols': '特殊符号',
   'tools.calculation-paper': '计算稿纸',
