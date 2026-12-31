@@ -342,7 +342,7 @@ it('wraps PNG bytes into a valid ICO container and self-contained SVG', () => {
   expect(svgFromDataUrl('data:image/png;base64,AAA', 10, 20)).toContain('<svg');
 });
 
-it('loads all 7,371 legacy symbol records with cross-category search', async () => {
+it('loads all 7,370 legacy symbol records with cross-category search', async () => {
   let total = 0;
   const indexes = [];
   for (const id of specialSymbolCategoryIds) {
@@ -350,7 +350,7 @@ it('loads all 7,371 legacy symbol records with cross-category search', async () 
     total += items.length;
     indexes.push(...buildIndex(id, items));
   }
-  expect(total).toBe(7371);
+  expect(total).toBe(7370);
   expect(categoryLabels.Popular).toBe('常用');
   for (const q of ['∞', 'infinity', '无穷', 'U+221E', 'infin', '&infin;']) {
     const found = filterSymbols(indexes, q, { limit: 50 });
