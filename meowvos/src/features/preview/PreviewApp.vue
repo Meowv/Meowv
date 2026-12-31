@@ -81,12 +81,7 @@ function home() {
   if (member.value) return backToArchive();
   closeBatchFiles();
   previousFocus = null;
-  void nextTick(() =>
-    (
-      root.value?.querySelector<HTMLElement>('.home .meowv-os-primary-button') ??
-      root.value?.querySelector<HTMLElement>('.home')
-    )?.focus(),
-  );
+  void nextTick(() => root.value?.querySelector<HTMLElement>('.home')?.focus());
 }
 const suspended = ref<'batch' | 'info'>();
 const batchPanel = ref<HTMLElement>();

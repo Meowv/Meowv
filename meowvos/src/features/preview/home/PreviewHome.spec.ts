@@ -69,13 +69,21 @@ it('ignores a delayed history response after switching file scopes', async () =>
   expect(view.find('li').exists()).toBe(false);
   view.unmount();
 });
-it('keeps the picker available after a failed history read and allows retry', async () => {
+it('shows a buttonless welcome state when there are no recent files', async () => {
+  const { files, recentFiles } = setup();
+  recentFiles.list.mockResolvedValueOnce([]);
+  const view = mount(PreviewHome, { props: { files, foreground: true } });
+  await flushPromises();
+  expect(view.get('.intro h2').text()).toBe('打开任意文件预览查看');
+  expect(view.find('.intro button').exists()).toBe(false);
+  view.unmount();
+});
+it('keeps retry available after a failed history read and recovers', async () => {
   const { files, recentFiles } = setup();
   recentFiles.list.mockRejectedValueOnce(new Error());
   const view = mount(PreviewHome, { props: { files, foreground: true } });
   await flushPromises();
-  await view.get('.intro button').trigger('click');
-  expect(files.pick).toHaveBeenCalledOnce();
+  expect(view.find('.intro button').exists()).toBe(false);
   await view.get('[role=alert] button').trigger('click');
   await flushPromises();
   expect(view.findAll('li')).toHaveLength(2);

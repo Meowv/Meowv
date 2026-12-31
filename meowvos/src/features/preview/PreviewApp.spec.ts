@@ -28,10 +28,11 @@ function entry(id: string, name: string, batchKey?: string) {
   return { item, abort };
 }
 
-function start() {
+function start(withCommands = false) {
   let deliver: (source: PreviewSource) => void = () => {};
   const pick = vi.fn(async () => {});
   const removeReceiver = vi.fn();
+  const providers: WindowCommandProvider[] = [];
   const mountPoint = document.createElement('div');
   document.body.append(mountPoint);
   const wrapper = mount(PreviewApp, {
@@ -47,13 +48,32 @@ function start() {
         },
       },
     },
+    ...(withCommands
+      ? {
+          global: {
+            provide: {
+              [WINDOW_COMMAND_BIND]: (provider: WindowCommandProvider) => {
+                providers.push(provider);
+                return () => {};
+              },
+            },
+          },
+        }
+      : {}),
   });
   const dispose = () => {
     wrapper.unmount();
     mountPoint.remove();
   };
   cleanup.push(dispose);
-  return { wrapper, deliver: (source: PreviewSource) => deliver(source), pick, removeReceiver };
+  return {
+    wrapper,
+    deliver: (source: PreviewSource) => deliver(source),
+    pick,
+    removeReceiver,
+    command: (id: string) =>
+      providers.flatMap((provider) => provider.entries()).find((entry) => entry.id === id),
+  };
 }
 
 const cleanup: Array<() => void> = [];
@@ -68,8 +88,9 @@ afterEach(() => {
 describe('read-only Preview App', () => {
   it('opens from the approved picker and displays metadata without registering success', async () => {
     fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'office' });
-    const { wrapper, deliver, pick } = start();
-    await wrapper.get('.empty button').trigger('click');
+    const { wrapper, deliver, pick, command } = start(true);
+    expect(wrapper.find('.empty button').exists()).toBe(false);
+    await command('file.open')!.invoke('title');
     expect(pick).toHaveBeenCalledOnce();
     const original = entry('1', 'original.dotx');
     deliver(original.item);
@@ -268,7 +289,7 @@ it('opens the batch and inspector from the keyboard, closes all entries and retu
   await flushPromises();
   expect(wrapper.find('.home').exists()).toBe(true);
   expect(wrapper.find('.workspace').exists()).toBe(false);
-  expect(document.activeElement).toBe(wrapper.get('.intro button').element);
+  expect(document.activeElement).toBe(wrapper.get('.home').element);
 });
 
 it('rotates the zoomed image bounds, flips along the visible axes and restores the view without decoding again', async () => {

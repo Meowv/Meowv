@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { escapeSearch } from '../shared/keyboard';
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PreviewWindowFiles, RecentFileItem } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
@@ -70,12 +70,7 @@ async function refresh() {
       failed.value = true;
     }
   } finally {
-    if (token === version) {
-      stopLoading();
-      await nextTick();
-      if (initialFocus.value && document.activeElement === initialFocus.value)
-        initialFocus.value.querySelector<HTMLElement>('.meowv-os-primary-button')?.focus();
-    }
+    if (token === version) stopLoading();
   }
 }
 watch(
@@ -153,12 +148,9 @@ async function removeRow(id: string) {
 <template>
   <div class="home desktop-scrollbar" tabindex="-1" ref="initialFocus">
     <p v-if="slow" role="status">{{ t('preview.loading') }}</p>
-    <div v-else-if="!pending && !rows.length" class="intro">
-      <AppIcon v-if="!failed" name="preview" :size="80" class="welcome-icon" />
-      <h2 v-if="!failed">{{ t('preview.welcome') }}</h2>
-      <button type="button" class="meowv-os-primary-button" @click="files.pick()">
-        {{ t('preview.pick') }}
-      </button>
+    <div v-else-if="!pending && !rows.length && !failed" class="intro">
+      <AppIcon name="preview" :size="80" class="welcome-icon" />
+      <h2>{{ t('preview.welcome') }}</h2>
     </div>
     <p v-if="failed" role="alert">
       {{ t('files.storage') }}
@@ -241,7 +233,7 @@ async function removeRow(id: string) {
   justify-content: center;
   text-align: center;
   flex-direction: column;
-  margin: auto;
+  margin: clamp(24px, 14cqh, 120px) auto auto;
   gap: 16px;
   padding: 20px 0;
 }
@@ -280,12 +272,6 @@ section {
   min-height: 160px;
   margin: 0;
   text-align: center;
-}
-.intro button {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  padding: 8px 18px;
 }
 header,
 .modes,
