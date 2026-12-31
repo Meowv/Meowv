@@ -25,15 +25,17 @@ function ignoreRepeatedActivation(event: KeyboardEvent) {
     @click.stop="emit('run', entry.id)"
   >
     <UiIcon v-if="entry.icon" :name="entry.icon" :size="18" aria-hidden="true" />
-    <span v-else>{{ entry.label }}</span>
+    <span v-if="!entry.icon || entry.showLabel">{{ entry.label }}</span>
   </button>
 </template>
 
 <style scoped>
 .window-title-command {
-  display: inline-grid;
+  display: inline-flex;
   flex: none;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   min-width: var(--control-size-compact);
   min-height: var(--control-size-compact);
   border-radius: var(--radius-control-compact);
@@ -43,7 +45,7 @@ function ignoreRepeatedActivation(event: KeyboardEvent) {
 }
 .window-title-command span {
   overflow: hidden;
-  max-width: 6em;
+  max-width: 10em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

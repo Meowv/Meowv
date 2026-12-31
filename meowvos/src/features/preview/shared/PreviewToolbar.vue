@@ -47,7 +47,6 @@ function escape(event: KeyboardEvent) {
   padding: 4px 8px;
   font-size: var(--text-control-size);
   font-variant-numeric: tabular-nums;
-  border-bottom: 1px solid var(--meowv-os-divider);
   color: var(--text);
 }
 .preview-tools :slotted(button) {

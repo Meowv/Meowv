@@ -18,7 +18,6 @@ export const preview = {
   'preview.nextGroup': '下一组',
   'preview.rate': '播放速度',
   'preview.repeat': '循环',
-  'preview.checker': '透明网格',
   'preview.seekBack': '后退 10 秒',
   'preview.seekAhead': '前进 10 秒',
   'preview.outline': '目录',

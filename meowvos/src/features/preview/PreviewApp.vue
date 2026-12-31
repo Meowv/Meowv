@@ -181,7 +181,7 @@ function adjust() {
   toolbarHeight.value = root.value?.querySelector<HTMLElement>('.preview-tools')?.offsetHeight ?? 0;
 }
 watch(
-  [source, () => view.value?.kind],
+  [source, () => view.value?.kind, infoVisible, batchVisible],
   () => {
     void nextTick(adjust);
   },
@@ -368,7 +368,7 @@ const inWindow = useWindowCommands(
       section: 'file',
       label: t('files.pick'),
       icon: 'folder-open',
-      placement: 'trailing',
+      ...(source.value ? {} : { placement: 'trailing' as const }),
       invoke: open,
     },
     ...(props.edit && editable.value
@@ -383,7 +383,15 @@ const inWindow = useWindowCommands(
                   ? 'tools.editImage'
                   : 'tools.editText',
             ),
-            icon: 'wrench',
+            icon:
+              editable.value === 'image'
+                ? ('image' as const)
+                : editable.value === 'pdf'
+                  ? ('pdf' as const)
+                  : editable.value === 'json'
+                    ? ('braces' as const)
+                    : ('binary' as const),
+            showLabel: true,
             placement: 'trailing',
             invoke: () => {
               if (file.value && editable.value) props.edit?.(file.value, editable.value);
@@ -494,7 +502,7 @@ const inWindow = useWindowCommands(
           {{ t('preview.fileInfo') }}
         </button>
       </header>
-      <div class="workspace">
+      <div class="workspace" :style="{ '--preview-toolbar-height': toolbarHeight + 'px' }">
         <Transition name="sidebar-scrim">
           <button
             v-if="overlay"
@@ -710,7 +718,6 @@ const inWindow = useWindowCommands(
           class="panel info"
           tabindex="-1"
           :aria-label="t('preview.fileInfo')"
-          :style="{ '--preview-toolbar-height': toolbarHeight + 'px' }"
         >
           <header>
             <strong>{{ t('preview.fileInfo') }}</strong>
@@ -767,6 +774,16 @@ const inWindow = useWindowCommands(
   display: flex;
   flex: 1;
   overflow: hidden;
+}
+.workspace::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--preview-toolbar-height, 0px) - 1px);
+  inset-inline: 0;
+  height: 1px;
+  background: var(--meowv-os-divider);
+  pointer-events: none;
 }
 .main {
   flex: 1 1 auto;

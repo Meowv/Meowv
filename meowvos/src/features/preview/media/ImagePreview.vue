@@ -16,7 +16,6 @@ const props = defineProps<{
 const emit = defineEmits<{ ready: [canvas: HTMLCanvasElement]; failed: [] }>();
 const target = ref<HTMLCanvasElement>();
 const zoom = ref(0);
-const checker = ref(false);
 const levels = [25, 50, 75, 100, 125, 150, 200, 300, 400];
 function wheel(event: WheelEvent) {
   if (!props.foreground || (!event.ctrlKey && !event.metaKey) || !event.deltaY) return;
@@ -49,7 +48,6 @@ function transform(tool: (typeof tools)[number]) {
   switch (tool) {
     case 'restore':
       turns.value = zoom.value = 0;
-      checker.value = false;
       horizontal.value = vertical.value = false;
       break;
     case 'flip-horizontal':
@@ -235,15 +233,6 @@ onBeforeUnmount(() => {
         {{ t(animation ? 'preview.stopGif' : 'preview.playGif') }}
       </button>
       <span v-if="unavailable" role="status">{{ t('preview.firstFrame') }}</span>
-      <button
-        class="transform"
-        :title="t('preview.checker')"
-        :aria-label="t('preview.checker')"
-        :aria-pressed="checker"
-        @click="checker = !checker"
-      >
-        <UiIcon name="layout-grid" :size="18" />
-      </button>
     </PreviewToolbar>
     <div
       ref="viewport"
@@ -257,7 +246,6 @@ onBeforeUnmount(() => {
     >
       <div
         class="image-frame"
-        :class="{ checker }"
         @dblclick="zoom = zoom === 100 ? 0 : 100"
         :style="layout.frame"
         @pointerdown="beginDrag"
@@ -302,9 +290,6 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: auto;
   display: flex;
-}
-.checker {
-  background: repeating-conic-gradient(#aaa 0 25%, #eee 0 50%) 0 0 / 18px 18px;
 }
 .image-frame {
   position: relative;

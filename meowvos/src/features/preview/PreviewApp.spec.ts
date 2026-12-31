@@ -15,12 +15,11 @@ vi.mock('@/core/files/preview', () => ({
   playableGif: async () => true,
   createPreviewTextReader: fixtures.reader,
 }));
-
-function entry(id: string, name: string, batchKey?: string) {
+function entry(id: string, name: string, batchKey?: string, type?: string) {
   const abort = new AbortController();
   const item: PreviewSource = {
     id,
-    file: new File(['content'], name),
+    file: new File(['content'], name, { type }),
     signal: abort.signal,
     batchKey,
     markReady: vi.fn(),
@@ -317,8 +316,6 @@ it('rotates the zoomed image bounds, flips along the visible axes and restores t
   const click = (name: string) => wrapper.get('[data-tool="' + name + '"]').trigger('click');
   const frame = wrapper.get<HTMLElement>('.image-frame').element;
   const canvas = wrapper.get('canvas').element;
-  await wrapper.get('[aria-label="透明网格"]').trigger('click');
-  expect(frame.classList).toContain('checker');
   await wrapper.get('.image-frame').trigger('dblclick');
   expect(wrapper.get('select').element.value).toBe('100');
   await wrapper.get('.picture-scroll').trigger('wheel', { ctrlKey: true, deltaY: -10 });
@@ -452,7 +449,7 @@ it('shows one file-drop hint across children and clears it on leave, cancellatio
   await root.trigger('drop', { dataTransfer });
   expect(wrapper.find('.drop-hint').exists()).toBe(false);
 });
-it('surfaces the tools editor in the title bar for editable files', async () => {
+it('surfaces the tools editor in the title bar with icon and label while hiding the picker', async () => {
   fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
   fixtures.reader.mockReturnValue({ readNext: async () => ({ text: 'hello', done: true }) });
   const edit = vi.fn();
@@ -463,8 +460,10 @@ it('surfaces the tools editor in the title bar for editable files', async () => 
   expect(command('file.edit-tools')).toMatchObject({
     label: '在工具中打开',
     placement: 'trailing',
-    icon: 'wrench',
+    icon: 'binary',
+    showLabel: true,
   });
+  expect(command('file.open')?.placement).toBeUndefined();
   await command('file.edit-tools')!.invoke('title');
   expect(edit).toHaveBeenCalledWith(item.file, 'encoding-converter');
 });

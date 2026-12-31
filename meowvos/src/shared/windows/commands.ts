@@ -24,6 +24,8 @@ export interface WindowCommand {
   section: WindowCommandSection;
   label: string;
   icon?: UiIconName;
+  /** 标题栏同时显示图标和文案；未设置时仅显示图标（无图标则仅显示文案）。 */
+  showLabel?: boolean;
   enabled?: boolean;
   checked?: boolean;
   /** 互斥的选中项使用菜单单选语义；不互斥的开关保持复选。 */
