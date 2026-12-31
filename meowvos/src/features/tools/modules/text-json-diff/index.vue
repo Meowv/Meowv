@@ -1,43 +1,123 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import DiffInput from '../../components/DiffInput.vue';
-import ToolSplitView from '../../components/ToolSplitView.vue';
-import ToolActionMenu from '../../components/ToolActionMenu.vue';
-import { useToolCommands, useSelectedAction, type Action } from '../../session/commands';
-import { compareJson, compareText, type DiffRow, type StructuralDifference } from './diff';
-import { useCopy } from '../../shared/useCopy';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import {
+  IconArrowsExchange,
+  IconBraces,
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconColumns,
+  IconCopy,
+  IconFileText,
+  IconListDetails,
+  IconSettings,
+  IconSparkles,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-vue';
+import MonacoDiffEditor from './MonacoDiffEditor.vue';
+import {
+  compareJson,
+  compareText,
+  type DiffRow,
+  type StructuralDiffKind,
+  type StructuralDifference,
+} from './diff';
+import { analyzeJson } from '../../shared/json';
+import { useToolCommands, useSelectedAction } from '../../session/commands';
+import { useTextImport } from '../../shared/useTextImport';
+import { defaultT } from '@/i18n';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   id?: string;
-  shown?: boolean;
   action?: string;
   draft: Record<string, string>;
+  incoming?: File;
+  shown?: boolean;
 }>();
-const emit = defineEmits<{ dirty: [boolean] }>();
-const d = props.draft;
-useSelectedAction(props, () => d.mode || 'text');
+const emit = defineEmits<{ dirty: [boolean]; received: [boolean] }>();
 
+const t = defaultT;
+const d = props.draft;
 const PREFS_KEY = 'meowvos.tools.diff.prefs';
-let savedPrefs: Record<string, string> = {};
-try {
-  savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
-} catch {
-  savedPrefs = {};
+const COMPARE_DELAY = 250;
+const STATUS_KEY = 'tools-text-diff-status';
+
+const TEXT_EXAMPLE = {
+  original: `# MeowvOS 1.0.0 发布说明
+
+- API 地址：https://api.example.com/v1
+- 支持 Unicode：你好，世界 👋
+- 修复导出文件名偶尔为空的问题
+- 优化编辑器启动速度`,
+  modified: `# MeowvOS 1.1.0 发布说明
+
+- API 地址：https://api.example.com/v2
+- 支持 Unicode：你好，世界 🌍
+- 修复导出文件名偶尔为空的问题
+- 优化编辑器启动与预加载速度
+- 新增：任意文本对比`,
+};
+
+const JSON_EXAMPLE = {
+  original: JSON.stringify(
+    {
+      appConfig: {
+        theme: 'light',
+        notifications: { email: true, desktop: false },
+        security: { twoFactor: false, sessionMinutes: 60 },
+        preload: ['editor', 'assets'],
+      },
+    },
+    null,
+    2,
+  ),
+  modified: JSON.stringify(
+    {
+      appConfig: {
+        theme: 'dark',
+        notifications: { email: true, desktop: true, sound: false },
+        security: { twoFactor: true, sessionMinutes: '30' },
+        preload: ['editor', 'workspace', 'assets'],
+      },
+    },
+    null,
+    2,
+  ),
+};
+
+interface DiffEditorHandle {
+  reveal(originalLine: number, modifiedLine: number): void;
+  focus(): void;
 }
+
+const savedPrefs = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+})();
 
 d.text ??= '';
 d.right ??= '';
 d.jsonLeft ??= '';
 d.jsonRight ??= '';
-d.mode ??= savedPrefs.mode || 'text';
-d.view = 'split';
-d.granularity ??= savedPrefs.granularity || 'line';
+d.mode = d.mode === 'json' || (!d.mode && savedPrefs.mode === 'json') ? 'json' : 'text';
+if (!['line', 'word', 'character'].includes(d.granularity)) {
+  d.granularity = ['line', 'word', 'character'].includes(savedPrefs.granularity)
+    ? savedPrefs.granularity
+    : 'line';
+}
 d.optCase ??= savedPrefs.optCase || '0';
 d.optWs ??= savedPrefs.optWs || '0';
 d.optBlank ??= savedPrefs.optBlank || '0';
 d.sort ??= savedPrefs.sort || '1';
+d.view = d.view === 'inline' || (!d.view && savedPrefs.sideBySide === false) ? 'inline' : 'split';
+
+useSelectedAction(props, () => d.mode || 'text');
 
 const leftModel = computed({
   get: () => (d.mode === 'json' ? d.jsonLeft : d.text),
@@ -54,686 +134,1122 @@ const rightModel = computed({
   },
 });
 
+const mode = computed({
+  get: () => (d.mode === 'json' ? 'json' : 'text'),
+  set: (value: 'text' | 'json') => {
+    d.mode = value;
+    runCompare();
+  },
+});
+const granularity = computed({
+  get: () => (d.granularity as 'line' | 'word' | 'character') || 'line',
+  set: (value: 'line' | 'word' | 'character') => {
+    d.granularity = value;
+  },
+});
+const ignoreCase = computed({
+  get: () => d.optCase === '1',
+  set: (value: boolean) => {
+    d.optCase = value ? '1' : '0';
+  },
+});
+const ignoreWhitespace = computed({
+  get: () => d.optWs === '1',
+  set: (value: boolean) => {
+    d.optWs = value ? '1' : '0';
+  },
+});
+const ignoreBlankLines = computed({
+  get: () => d.optBlank === '1',
+  set: (value: boolean) => {
+    d.optBlank = value ? '1' : '0';
+  },
+});
+const ignoreOrder = computed({
+  get: () => d.sort === '1',
+  set: (value: boolean) => {
+    d.sort = value ? '1' : '0';
+  },
+});
+const sideBySide = computed({
+  get: () => d.view !== 'inline',
+  set: (value: boolean) => {
+    d.view = value ? 'split' : 'inline';
+  },
+});
+
+const editorRef = ref<DiffEditorHandle | null>(null);
+const settingsRef = ref<HTMLElement | null>(null);
+const settingsOpen = ref(false);
+const panelOpen = ref(savedPrefs.panelOpen !== false && savedPrefs.panelOpen !== '0');
+const comparing = ref(false);
+const originalJsonError = ref('');
+const modifiedJsonError = ref('');
+const textChanges = shallowRef<DiffRow[]>([]);
+const structuralDifferences = shallowRef<StructuralDifference[]>([]);
+const structuralSummary = ref({ added: 0, removed: 0, modified: 0, typeChanged: 0 });
+const alignedLeft = ref('');
+const alignedRight = ref('');
+const jsonAligned = ref(false);
+const currentDifference = ref(0);
+const activePointer = ref('');
+const copiedSide = ref<'original' | 'modified' | null>(null);
+
+let compareTimer: ReturnType<typeof setTimeout> | undefined;
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+const editorOriginal = computed({
+  get: () => (mode.value === 'text' ? d.text : jsonAligned.value ? alignedLeft.value : d.jsonLeft),
+  set: (value: string) => {
+    leftModel.value = value;
+  },
+});
+const editorModified = computed({
+  get: () =>
+    mode.value === 'text' ? d.right : jsonAligned.value ? alignedRight.value : d.jsonRight,
+  set: (value: string) => {
+    rightModel.value = value;
+  },
+});
+
+const differenceCount = computed(() => {
+  if (mode.value === 'json') {
+    if (originalJsonError.value || modifiedJsonError.value) return 0;
+    return structuralDifferences.value.length;
+  }
+  return textChanges.value.length;
+});
+
+const counterLabel = computed(() => {
+  if (comparing.value) return t('tools.text-json-diff.comparing');
+  if (mode.value === 'json' && (originalJsonError.value || modifiedJsonError.value)) return '— / —';
+  return differenceCount.value ? `${currentDifference.value} / ${differenceCount.value}` : '0 / 0';
+});
+
+const language = computed(() => (mode.value === 'json' ? 'json' : 'plaintext'));
+
+function runCompare(): void {
+  clearTimeout(compareTimer);
+  comparing.value = false;
+  if (mode.value === 'text') {
+    jsonAligned.value = false;
+    originalJsonError.value = '';
+    modifiedJsonError.value = '';
+    structuralDifferences.value = [];
+    const result = compareText(leftModel.value, rightModel.value, {
+      granularity: granularity.value,
+      ignore: {
+        case: ignoreCase.value,
+        whitespace: ignoreWhitespace.value,
+        blankLines: ignoreBlankLines.value,
+      },
+    });
+    textChanges.value = result.changeIndexes.map((i) => result.rows[i]!);
+    currentDifference.value = textChanges.value.length ? 1 : 0;
+    return;
+  }
+
+  textChanges.value = [];
+  const sideError = (text: string): string => {
+    if (!text.trim()) return '';
+    const diag = analyzeJson(text, false);
+    if (diag.ok) return '';
+    return t('tools.text-json-diff.errorPosition', {
+      line: diag.line,
+      column: diag.column,
+      reason: diag.reason,
+    });
+  };
+  originalJsonError.value = sideError(leftModel.value);
+  modifiedJsonError.value = sideError(rightModel.value);
+  const leftOk = !originalJsonError.value;
+  const rightOk = !modifiedJsonError.value;
+
+  if (leftOk && rightOk && leftModel.value.trim() && rightModel.value.trim()) {
+    try {
+      const json = compareJson(leftModel.value, rightModel.value, ignoreOrder.value);
+      structuralDifferences.value = json.differences;
+      structuralSummary.value = json.summary;
+      alignedLeft.value = json.leftText;
+      alignedRight.value = json.rightText;
+      jsonAligned.value = true;
+      currentDifference.value = json.differences.length ? 1 : 0;
+    } catch (error) {
+      structuralDifferences.value = [];
+      structuralSummary.value = { added: 0, removed: 0, modified: 0, typeChanged: 0 };
+      originalJsonError.value =
+        error instanceof Error ? error.message : t('tools.text-json-diff.errorJsonInvalid');
+      jsonAligned.value = false;
+      currentDifference.value = 0;
+    }
+  } else {
+    structuralDifferences.value = [];
+    structuralSummary.value = { added: 0, removed: 0, modified: 0, typeChanged: 0 };
+    jsonAligned.value = false;
+    currentDifference.value = 0;
+  }
+  activePointer.value = '';
+}
+
+function scheduleCompare(): void {
+  comparing.value = true;
+  clearTimeout(compareTimer);
+  compareTimer = setTimeout(runCompare, COMPARE_DELAY);
+}
+
 watch(
-  () => [d.mode, d.view, d.granularity, d.optCase, d.optWs, d.optBlank, d.sort],
+  [
+    leftModel,
+    rightModel,
+    mode,
+    granularity,
+    ignoreCase,
+    ignoreWhitespace,
+    ignoreBlankLines,
+    ignoreOrder,
+  ],
+  () => {
+    emit('dirty', !!(d.text || d.right || d.jsonLeft || d.jsonRight));
+    scheduleCompare();
+  },
+);
+
+watch(
+  [
+    mode,
+    granularity,
+    ignoreCase,
+    ignoreWhitespace,
+    ignoreBlankLines,
+    ignoreOrder,
+    sideBySide,
+    panelOpen,
+  ],
   () => {
     try {
-      const { text: _t, right: _r, jsonLeft: _jl, jsonRight: _jr, ...prefs } = d;
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({
+          mode: mode.value,
+          granularity: granularity.value,
+          optCase: d.optCase,
+          optWs: d.optWs,
+          optBlank: d.optBlank,
+          sort: d.sort,
+          sideBySide: sideBySide.value,
+          panelOpen: panelOpen.value,
+        }),
+      );
     } catch {
       // 本地存储不可用时只保留会话内偏好
     }
   },
 );
 
-const rows = shallowRef<DiffRow[]>([]),
-  changeIndexes = shallowRef<number[]>([]),
-  structural = shallowRef<{
-    differences: StructuralDifference[];
-    summary: { added: number; removed: number; modified: number; typeChanged: number };
-  }>(),
-  status = ref(''),
-  cursor = ref(0),
-  showRules = ref(false),
-  showJsonPanel = ref(false),
-  activePointer = ref('');
-const leftInput = ref<InstanceType<typeof DiffInput>>(),
-  rightInput = ref<InstanceType<typeof DiffInput>>();
-const direct = computed(() => d.view === 'split' || !rows.value.length);
-const resultBox = ref<HTMLElement>();
-const expandedFolds = ref(new Set<string>());
-const { copy, fallback } = useCopy();
-
-type DisplayItem =
-  | { kind: 'row'; row: DiffRow; rowIndex: number }
-  | { kind: 'fold'; key: string; count: number; hiddenStart: number };
-
-const displayItems = computed<DisplayItem[]>(() => {
-  const list: DisplayItem[] = [];
-  const source = rows.value;
-  let i = 0;
-  while (i < source.length) {
-    if (source[i]!.type !== 'equal') {
-      list.push({ kind: 'row', row: source[i]!, rowIndex: i });
-      i++;
-      continue;
-    }
-    const start = i;
-    while (i < source.length && source[i]!.type === 'equal') i++;
-    const len = i - start;
-    const key = `${start}:${len}`;
-    if (len <= 7 || expandedFolds.value.has(key)) {
-      for (let k = start; k < i; k++) list.push({ kind: 'row', row: source[k]!, rowIndex: k });
-    } else {
-      list.push({ kind: 'row', row: source[start]!, rowIndex: start });
-      list.push({ kind: 'row', row: source[start + 1]!, rowIndex: start + 1 });
-      list.push({ kind: 'fold', key, count: len - 4, hiddenStart: start + 2 });
-      list.push({ kind: 'row', row: source[i - 2]!, rowIndex: i - 2 });
-      list.push({ kind: 'row', row: source[i - 1]!, rowIndex: i - 1 });
-    }
-  }
-  return list;
-});
-
-let timer: ReturnType<typeof setTimeout> | undefined;
-
-function runCompare() {
-  const ignore = {
-    case: d.optCase === '1',
-    whitespace: d.optWs === '1',
-    blankLines: d.optBlank === '1',
-  };
-  const granularity = (
-    ['line', 'word', 'character'].includes(d.granularity) ? d.granularity : 'line'
-  ) as 'line' | 'word' | 'character';
-  status.value = '';
-  dismissToastKey('tools-diff-error');
-  structural.value = undefined;
-  if (!leftModel.value && !rightModel.value) {
-    rows.value = [];
-    changeIndexes.value = [];
-    return;
-  }
-  if (d.mode === 'json') {
-    if (!leftModel.value.trim() || !rightModel.value.trim()) {
-      rows.value = [];
-      changeIndexes.value = [];
-      status.value = '请填写左右两侧的 JSON 后再对比';
-      return;
-    }
-    try {
-      const json = compareJson(leftModel.value, rightModel.value, d.sort === '1');
-      structural.value = { differences: json.differences, summary: json.summary };
-      const textResult =
-        d.view === 'split'
-          ? compareText(leftModel.value, rightModel.value, { granularity, ignore })
-          : compareText(json.leftText, json.rightText, { granularity, ignore });
-      rows.value = json.differences.length
-        ? textResult.rows
-        : textResult.rows.map((row) => ({ ...row, type: 'equal' }));
-      changeIndexes.value = json.differences.length ? textResult.changeIndexes : [];
-      cursor.value = 0;
-      status.value = json.differences.length ? '' : 'JSON 结构一致';
-    } catch (error) {
-      let message = error instanceof Error ? error.message : String(error);
-      try {
-        compareJson(leftModel.value, '{}', true);
-      } catch (leftError) {
-        message =
-          '左侧 JSON 无效：' + (leftError instanceof Error ? leftError.message : String(leftError));
-      }
-      try {
-        compareJson('{}', rightModel.value, true);
-      } catch (rightError) {
-        if (!message.startsWith('左侧')) {
-          message =
-            '右侧 JSON 无效：' +
-            (rightError instanceof Error ? rightError.message : String(rightError));
-        }
-      }
-      status.value = '';
-      showToast(message, { kind: 'error', key: 'tools-diff-error' });
-      rows.value = [];
-      changeIndexes.value = [];
-    }
-    return;
-  }
-  try {
-    const result = compareText(leftModel.value, rightModel.value, { granularity, ignore });
-    rows.value = result.rows;
-    changeIndexes.value = result.changeIndexes;
-    cursor.value = 0;
-    status.value = result.changeIndexes.length ? '' : '两侧内容一致';
-  } catch (error) {
-    status.value = '';
-    showToast(error instanceof Error ? error.message : String(error), {
-      kind: 'error',
-      key: 'tools-diff-error',
-    });
-  }
-}
-
-function cellClass(row: DiffRow, side: 'left' | 'right'): string {
-  if (row.type === 'change') return side === 'left' ? 'removed' : 'added';
-  if (row.type === 'remove') return side === 'left' ? 'removed' : 'placeholder';
-  if (row.type === 'add') return side === 'right' ? 'added' : 'placeholder';
-  return 'equal';
-}
-
 watch(
-  () => [
-    leftModel.value,
-    rightModel.value,
-    d.mode,
-    d.view,
-    d.granularity,
-    d.optCase,
-    d.optWs,
-    d.optBlank,
-    d.sort,
-  ],
-  () => {
-    emit('dirty', !!(d.text || d.right || d.jsonLeft || d.jsonRight));
-    clearTimeout(timer);
-    rows.value = [];
-    changeIndexes.value = [];
-    structural.value = undefined;
-    timer = setTimeout(runCompare, 250);
+  () => props.action,
+  (actionId) => {
+    if (actionId === 'json' || actionId === 'text') d.mode = actionId;
   },
   { immediate: true },
 );
-onBeforeUnmount(() => {
-  clearTimeout(timer);
-  dismissToastKey('tools-diff-error');
-});
 
-const currentChangeRow = computed(() =>
-  changeIndexes.value.length ? changeIndexes.value[cursor.value % changeIndexes.value.length] : -1,
-);
-
-function jump(step: number) {
-  const total = changeIndexes.value.length;
-  if (!total) return;
-  cursor.value = (((cursor.value + step) % total) + total) % total;
-  void scrollToRow(currentChangeRow.value);
-}
-async function scrollToRow(rowIndex: number) {
-  if (rowIndex < 0) return;
-  await nextTick();
-  if (direct.value) {
-    const row = rows.value[rowIndex];
-    if (row?.leftLine) leftInput.value?.reveal(row.leftLine);
-    if (row?.rightLine) rightInput.value?.reveal(row.rightLine);
-    return;
-  }
-  resultBox.value?.querySelector(`[data-row="${rowIndex}"]`)?.scrollIntoView({
-    block: 'center',
-    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      ? 'instant'
-      : 'smooth',
+function showStatus(message: string, tone: 'success' | 'error' = 'success'): void {
+  showToast(message, {
+    kind: tone === 'error' ? 'error' : 'success',
+    key: STATUS_KEY,
+    duration: tone === 'error' ? 4200 : 2000,
   });
 }
-async function locatePointer(diff: StructuralDifference) {
-  if (direct.value) {
-    d.view = 'inline';
-    await nextTick();
-    clearTimeout(timer);
-    runCompare();
-    await nextTick();
-  }
-  activePointer.value = diff.pointer;
-  const line = diff.originalLine ?? diff.modifiedLine ?? 1;
-  const idx =
-    rows.value.findIndex((r) => (r.leftLine ?? r.rightLine) === line && r.type !== 'equal') !== -1
-      ? rows.value.findIndex((r) => (r.leftLine ?? r.rightLine) === line && r.type !== 'equal')
-      : rows.value.findIndex((r) => (r.leftLine ?? r.rightLine) === line);
-  if (idx >= 0) {
-    const changePos = changeIndexes.value.findIndex((c) => c >= idx);
-    if (changePos >= 0) cursor.value = changePos;
-    void scrollToRow(idx);
-  }
-}
 
-function swapSides() {
-  const l = leftModel.value;
+function swapContent(): void {
+  const value = leftModel.value;
   leftModel.value = rightModel.value;
-  rightModel.value = l;
+  rightModel.value = value;
+  void nextTick(runCompare);
 }
-function loadSample() {
-  if (d.mode === 'json') {
-    leftModel.value = '{\n  "name": "meowv",\n  "version": 1,\n  "tags": ["os"]\n}';
-    rightModel.value =
-      '{\n  "name": "meowv",\n  "version": 2,\n  "tags": ["os", "tools"],\n  "beta": true\n}';
+
+function loadExample(): void {
+  if (mode.value === 'text') {
+    leftModel.value = TEXT_EXAMPLE.original;
+    rightModel.value = TEXT_EXAMPLE.modified;
   } else {
-    leftModel.value = '第一行保持不变\n旧版文字\n共同结尾';
-    rightModel.value = '第一行保持不变\n新版文字已修改\n新增的一行\n共同结尾';
+    leftModel.value = JSON_EXAMPLE.original;
+    rightModel.value = JSON_EXAMPLE.modified;
+  }
+  runCompare();
+}
+
+function clearSide(side: 'original' | 'modified'): void {
+  if (side === 'original') leftModel.value = '';
+  else rightModel.value = '';
+  showStatus(
+    t(
+      side === 'original'
+        ? 'tools.text-json-diff.statusOriginalCleared'
+        : 'tools.text-json-diff.statusModifiedCleared',
+    ),
+  );
+}
+
+async function copySide(side: 'original' | 'modified'): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(side === 'original' ? leftModel.value : rightModel.value);
+    copiedSide.value = side;
+    showStatus(
+      t(
+        side === 'original'
+          ? 'tools.text-json-diff.statusOriginalCopied'
+          : 'tools.text-json-diff.statusModifiedCopied',
+      ),
+    );
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      if (copiedSide.value === side) copiedSide.value = null;
+    }, 1600);
+  } catch {
+    showStatus(t('tools.text-json-diff.errorCopy'), 'error');
   }
 }
 
-const kindLabels: Record<StructuralDifference['kind'], string> = {
-  added: '新增',
-  removed: '删除',
-  modified: '修改',
-  'type-changed': '类型变化',
-};
-function toggleFold(key: string) {
-  const next = new Set(expandedFolds.value);
-  if (next.has(key)) next.delete(key);
-  else next.add(key);
-  expandedFolds.value = next;
+function revealDifference(index: number): void {
+  const total = differenceCount.value;
+  if (!total) return;
+  const normalized = ((index % total) + total) % total;
+  currentDifference.value = normalized + 1;
+  if (mode.value === 'text') {
+    const row = textChanges.value[normalized];
+    if (row)
+      editorRef.value?.reveal(
+        row.leftLine ?? row.rightLine ?? 1,
+        row.rightLine ?? row.leftLine ?? 1,
+      );
+    return;
+  }
+  const difference = structuralDifferences.value[normalized];
+  if (!difference) return;
+  activePointer.value = difference.pointer;
+  editorRef.value?.reveal(difference.originalLine ?? 1, difference.modifiedLine ?? 1);
 }
-const extras = (): Action[] => [
-  ['sample', '示例', loadSample],
-  ['copy-left', '复制左侧', () => copy(leftModel.value), !!leftModel.value],
-  ['copy-right', '复制右侧', () => copy(rightModel.value), !!rightModel.value],
+
+function moveDifference(direction: 'previous' | 'next'): void {
+  if (!differenceCount.value) return;
+  revealDifference(currentDifference.value - 1 + (direction === 'next' ? 1 : -1));
+}
+
+const kindLabels = computed<Record<StructuralDiffKind, string>>(() => ({
+  added: t('tools.text-json-diff.kindAdded'),
+  removed: t('tools.text-json-diff.kindRemoved'),
+  modified: t('tools.text-json-diff.kindModified'),
+  'type-changed': t('tools.text-json-diff.kindTypeChanged'),
+}));
+
+function describeDifference(difference: StructuralDifference): string {
+  if (difference.kind === 'added') return difference.modifiedValue ?? '';
+  if (difference.kind === 'removed') return difference.originalValue ?? '';
+  return `${difference.originalValue ?? ''} → ${difference.modifiedValue ?? ''}`;
+}
+
+function onRootKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !settingsOpen.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  settingsOpen.value = false;
+}
+
+function onDocumentPointerDown(event: PointerEvent): void {
+  if (!settingsOpen.value) return;
+  if (event.target instanceof Node && settingsRef.value?.contains(event.target)) return;
+  settingsOpen.value = false;
+}
+
+onMounted(() => {
+  runCompare();
+  document.addEventListener('pointerdown', onDocumentPointerDown, true);
+});
+
+onBeforeUnmount(() => {
+  clearTimeout(compareTimer);
+  clearTimeout(copyTimer);
+  dismissToastKey(STATUS_KEY);
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+});
+
+const hasContent = computed(() => !!(leftModel.value || rightModel.value));
+
+useToolCommands(props, () => [
+  ['swap', t('tools.text-json-diff.menuSwap'), swapContent, hasContent.value],
+  [
+    'previous',
+    t('tools.text-json-diff.prevDiff'),
+    () => moveDifference('previous'),
+    differenceCount.value > 0,
+    'view',
+  ],
+  [
+    'next',
+    t('tools.text-json-diff.nextDiff'),
+    () => moveDifference('next'),
+    differenceCount.value > 0,
+    'view',
+  ],
+  ['sample', t('tools.text-json-diff.menuSample'), loadExample],
+  [
+    'copy-left',
+    t('tools.text-json-diff.menuCopyLeft'),
+    () => copySide('original'),
+    !!leftModel.value,
+    'edit',
+  ],
+  [
+    'copy-right',
+    t('tools.text-json-diff.menuCopyRight'),
+    () => copySide('modified'),
+    !!rightModel.value,
+    'edit',
+  ],
   [
     'clear',
-    '清空内容',
+    t('tools.text-json-diff.menuClearAll'),
     () => {
       leftModel.value = '';
       rightModel.value = '';
     },
-    !!(leftModel.value || rightModel.value),
+    hasContent.value,
     'edit',
   ],
-];
-const track = useToolCommands(props, () => [
-  ['swap', '交换内容', swapSides],
-  ['previous', '上一个差异', () => jump(-1), !!changeIndexes.value.length],
-  ['next', '下一个差异', () => jump(1), !!changeIndexes.value.length],
-  ...extras(),
 ]);
+
+const openFiles = useTextImport(
+  () => leftModel.value,
+  () => props.shown,
+  (raw, file) => {
+    leftModel.value = raw;
+    if (/\.jsonc?$/i.test(file.name)) d.mode = 'json';
+    showStatus(t('tools.text-json-diff.statusFileLoaded', { name: file.name }));
+  },
+);
 watch(
-  () => props.action,
-  (a) => {
-    if (a) d.mode = a === 'json' ? 'json' : 'text';
+  () => props.incoming,
+  async (file) => {
+    if (!file) return;
+    emit('received', await openFiles([file]));
   },
   { immediate: true },
 );
-watch([leftModel, rightModel], () => {
-  if (leftModel.value || rightModel.value) track(d.mode);
-});
 </script>
 
 <template>
-  <div class="bar" style="flex: none; justify-content: space-between">
-    <div class="bar">
-      <div class="seg" role="group" aria-label="对比模式">
-        <button type="button" :aria-pressed="d.mode === 'text'" @click="d.mode = 'text'">
-          文本
-        </button>
-        <button type="button" :aria-pressed="d.mode === 'json'" @click="d.mode = 'json'">
-          JSON
-        </button>
-      </div>
-      <div class="seg" role="group" aria-label="对比粒度">
-        <button
-          type="button"
-          :aria-pressed="d.granularity === 'line'"
-          @click="d.granularity = 'line'"
-        >
-          按行
-        </button>
-        <button
-          type="button"
-          :aria-pressed="d.granularity === 'word'"
-          @click="d.granularity = 'word'"
-        >
-          按词
-        </button>
-        <button
-          type="button"
-          :aria-pressed="d.granularity === 'character'"
-          @click="d.granularity = 'character'"
-        >
-          按字符
-        </button>
-      </div>
-      <div class="seg" role="group" aria-label="结果布局">
-        <button type="button" :aria-pressed="d.view === 'split'" @click="d.view = 'split'">
-          双栏编辑
-        </button>
-        <button type="button" :aria-pressed="d.view === 'inline'" @click="d.view = 'inline'">
-          行内预览
-        </button>
-      </div>
-      <button type="button" :aria-expanded="showRules" @click="showRules = !showRules">规则</button>
-    </div>
-    <div class="bar">
-      <button type="button" title="交换左右两侧内容" @click="swapSides">交换</button>
-      <ToolActionMenu label="更多" compact :items="extras()" />
-    </div>
-  </div>
-
-  <div v-if="showRules" class="bar rules-card">
-    <label
-      ><input v-model="d.optCase" true-value="1" false-value="0" type="checkbox" />忽略大小写</label
-    >
-    <label
-      ><input v-model="d.optWs" true-value="1" false-value="0" type="checkbox" />忽略空白差异</label
-    >
-    <label
-      ><input v-model="d.optBlank" true-value="1" false-value="0" type="checkbox" />忽略空行</label
-    >
-    <label v-if="d.mode === 'json'"
-      ><input
-        v-model="d.sort"
-        true-value="1"
-        false-value="0"
-        type="checkbox"
-      />忽略键序（结构对齐）</label
-    >
-  </div>
-
-  <div class="bar result-bar" style="flex: none">
-    <div class="bar">
-      <button type="button" :disabled="!changeIndexes.length" @click="jump(-1)">上一个</button>
-      <span class="mono nav-count"
-        >{{ changeIndexes.length ? cursor + 1 : 0 }} / {{ changeIndexes.length }}</span
+  <section class="text-diff" :aria-label="t('tools.text-json-diff')" @keydown="onRootKeydown">
+    <header class="text-diff__toolbar">
+      <div
+        class="text-diff__seg"
+        role="group"
+        :aria-label="t('tools.text-json-diff.modeGroupAria')"
       >
-      <button type="button" :disabled="!changeIndexes.length" @click="jump(1)">下一个</button>
-      <span v-if="currentChangeRow >= 0" class="hint mono">
-        左行 {{ rows[currentChangeRow]?.leftLine ?? '—' }} · 右行
-        {{ rows[currentChangeRow]?.rightLine ?? '—' }}
-      </span>
-    </div>
-    <div class="bar">
-      <button v-if="structural" type="button" @click="showJsonPanel = !showJsonPanel">
-        {{ showJsonPanel ? '收起结构差异' : '展开结构差异' }}
-      </button>
-    </div>
-  </div>
-
-  <div class="diff-body" :class="{ withPanel: structural && showJsonPanel }">
-    <ToolSplitView v-if="direct" sync
-      ><DiffInput
-        ref="leftInput"
-        v-model="leftModel"
-        :current="currentChangeRow"
-        :rows="rows"
-        side="left" /><template #right
-        ><DiffInput
-          ref="rightInput"
-          v-model="rightModel"
-          :current="currentChangeRow"
-          :rows="rows"
-          side="right" /></template
-    ></ToolSplitView>
-    <div
-      v-else
-      ref="resultBox"
-      class="diff-scroll"
-      :class="{ inline: d.view === 'inline' }"
-      tabindex="0"
-      aria-label="差异结果"
-    >
-      <div v-if="!rows.length" class="diff-empty hint">
-        {{ status || '输入内容后将自动生成差异对比' }}
-      </div>
-      <template v-else>
-        <template
-          v-for="item in displayItems"
-          :key="item.kind === 'row' ? 'r' + item.rowIndex : 'f' + item.key"
-        >
-          <button
-            v-if="item.kind === 'fold'"
-            type="button"
-            class="fold-row"
-            @click="toggleFold(item.key)"
-          >
-            展开 {{ item.count }} 行未改动的上下文
-          </button>
-          <div
-            v-else
-            :data-row="item.rowIndex"
-            class="diff-row"
-            :class="{ current: item.rowIndex === currentChangeRow }"
-            @click="
-              cursor = Math.max(
-                0,
-                changeIndexes.findIndex((c) => c >= item.rowIndex),
-              )
-            "
-          >
-            <div class="diff-cell" :class="cellClass(item.row, 'left')">
-              <span class="ln">{{ item.row.leftLine ?? '' }}</span>
-              <code v-if="item.row.leftSpans" class="mono"
-                ><span
-                  v-for="(s, si) in item.row.leftSpans"
-                  :key="si"
-                  :class="{ 'span-del': s.changed }"
-                  >{{ s.text }}</span
-                ></code
-              >
-              <code v-else class="mono">{{ item.row.left }}</code>
-            </div>
-            <div class="diff-cell" :class="cellClass(item.row, 'right')">
-              <span class="ln">{{ item.row.rightLine ?? '' }}</span>
-              <code v-if="item.row.rightSpans" class="mono"
-                ><span
-                  v-for="(s, si) in item.row.rightSpans"
-                  :key="si"
-                  :class="{ 'span-add': s.changed }"
-                  >{{ s.text }}</span
-                ></code
-              >
-              <code v-else class="mono">{{ item.row.right }}</code>
-            </div>
-          </div>
-        </template>
-      </template>
-    </div>
-
-    <aside v-if="structural && showJsonPanel" class="json-side tool-card">
-      <div class="tool-card-head">
-        <span>JSON 结构差异</span>
-        <small class="hint">{{ structural.differences.length }} 处</small>
-      </div>
-      <div class="struct-summary mono">
-        <span class="c-add">+{{ structural.summary.added }}</span>
-        <span class="c-del">−{{ structural.summary.removed }}</span>
-        <span>~{{ structural.summary.modified }}</span>
-        <span>T{{ structural.summary.typeChanged }}</span>
-      </div>
-      <div class="struct-list">
         <button
-          v-for="(diff, i) in structural.differences"
-          :key="i"
           type="button"
-          class="struct-item"
-          :aria-pressed="activePointer === diff.pointer"
-          @click="locatePointer(diff)"
+          :class="{ 'is-active': mode === 'text' }"
+          :aria-pressed="mode === 'text'"
+          @click="mode = 'text'"
         >
-          <span class="struct-top">
-            <strong :class="'kind-' + diff.kind">{{ kindLabels[diff.kind] }}</strong>
-            <span class="mono pointer">{{ diff.pointer }}</span>
-          </span>
-          <small class="mono struct-vals">
-            <span v-if="diff.kind !== 'added'">{{ diff.originalValue }}</span>
-            <span v-if="diff.kind !== 'added' && diff.kind !== 'removed'"> → </span>
-            <span v-if="diff.kind !== 'removed'">{{ diff.modifiedValue }}</span>
-          </small>
+          <IconFileText :size="15" aria-hidden="true" />{{ t('tools.text-json-diff.modeText') }}
+        </button>
+        <button
+          type="button"
+          :class="{ 'is-active': mode === 'json' }"
+          :aria-pressed="mode === 'json'"
+          @click="mode = 'json'"
+        >
+          <IconBraces :size="15" aria-hidden="true" />JSON
         </button>
       </div>
-    </aside>
-  </div>
 
-  <input
-    v-if="fallback"
-    readonly
-    :value="fallback"
-    aria-label="手动复制"
-    @focus="($event.target as HTMLInputElement).select()"
-  />
+      <div v-if="mode === 'text'" class="text-diff__granularity">
+        <span class="text-diff__granularity-label">{{
+          t('tools.text-json-diff.granularityLabel')
+        }}</span>
+        <select v-model="granularity" :aria-label="t('tools.text-json-diff.granularityAria')">
+          <option value="line">{{ t('tools.text-json-diff.granularityLine') }}</option>
+          <option value="word">{{ t('tools.text-json-diff.granularityWord') }}</option>
+          <option value="character">{{ t('tools.text-json-diff.granularityCharacter') }}</option>
+        </select>
+      </div>
 
-  <footer class="tool-statusbar">
-    <span role="status">{{ status }}</span>
-    <span class="hint mono"
-      >+{{
-        structural ? structural.summary.added : rows.filter((r) => r.type === 'add').length
-      }}
-      −{{
-        structural ? structural.summary.removed : rows.filter((r) => r.type === 'remove').length
-      }}
-      ~{{
-        structural ? structural.summary.modified : rows.filter((r) => r.type === 'change').length
-      }}</span
+      <div class="text-diff__spacer"></div>
+
+      <div
+        class="text-diff__navigation"
+        role="group"
+        :aria-label="t('tools.text-json-diff.navAria')"
+      >
+        <span class="text-diff__counter" aria-live="polite">{{ counterLabel }}</span>
+        <button
+          type="button"
+          :aria-label="t('tools.text-json-diff.prevDiff')"
+          :title="t('tools.text-json-diff.prevDiff')"
+          :disabled="!differenceCount"
+          @click="moveDifference('previous')"
+        >
+          <IconChevronUp :size="16" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :aria-label="t('tools.text-json-diff.nextDiff')"
+          :title="t('tools.text-json-diff.nextDiff')"
+          :disabled="!differenceCount"
+          @click="moveDifference('next')"
+        >
+          <IconChevronDown :size="16" aria-hidden="true" />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="text-diff__icon"
+        :aria-label="t('tools.text-json-diff.swap')"
+        :title="t('tools.text-json-diff.swapTitle')"
+        @click="swapContent"
+      >
+        <IconArrowsExchange :size="17" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="text-diff__icon"
+        :aria-label="t('tools.text-json-diff.sample')"
+        :title="t('tools.text-json-diff.sample')"
+        @click="loadExample"
+      >
+        <IconSparkles :size="17" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="text-diff__icon text-diff__layout-toggle"
+        :class="{ 'is-active': sideBySide }"
+        :aria-pressed="sideBySide"
+        :aria-label="
+          sideBySide ? t('tools.text-json-diff.toInline') : t('tools.text-json-diff.toSideBySide')
+        "
+        :title="
+          sideBySide
+            ? t('tools.text-json-diff.inlineTitle')
+            : t('tools.text-json-diff.sideBySideTitle')
+        "
+        @click="sideBySide = !sideBySide"
+      >
+        <IconColumns :size="17" aria-hidden="true" />
+      </button>
+
+      <button
+        v-if="mode === 'json' && !panelOpen"
+        type="button"
+        class="text-diff__icon"
+        :aria-label="t('tools.text-json-diff.openStructure')"
+        :title="t('tools.text-json-diff.structureTitle')"
+        @click="panelOpen = true"
+      >
+        <IconListDetails :size="17" aria-hidden="true" />
+      </button>
+
+      <div ref="settingsRef" class="text-diff__settings">
+        <button
+          type="button"
+          class="text-diff__icon"
+          :class="{ 'is-active': settingsOpen }"
+          :aria-expanded="settingsOpen"
+          aria-haspopup="true"
+          :aria-label="t('tools.text-json-diff.settingsAria')"
+          :title="t('tools.text-json-diff.settingsTitle')"
+          @click="settingsOpen = !settingsOpen"
+        >
+          <IconSettings :size="17" aria-hidden="true" />
+        </button>
+        <div
+          v-if="settingsOpen"
+          class="text-diff__settings-popover"
+          role="group"
+          :aria-label="t('tools.text-json-diff.ignoreRules')"
+        >
+          <strong>{{ t('tools.text-json-diff.ignoreRules') }}</strong>
+          <label>
+            <input v-model="ignoreCase" type="checkbox" />{{ t('tools.text-json-diff.ignoreCase') }}
+          </label>
+          <label>
+            <input v-model="ignoreWhitespace" type="checkbox" />{{
+              t('tools.text-json-diff.ignoreWhitespace')
+            }}
+          </label>
+          <label>
+            <input v-model="ignoreBlankLines" type="checkbox" />{{
+              t('tools.text-json-diff.ignoreBlankLines')
+            }}
+          </label>
+          <label v-if="mode === 'json'">
+            <input v-model="ignoreOrder" type="checkbox" />{{
+              t('tools.text-json-diff.ignoreOrder')
+            }}
+          </label>
+          <p>{{ t('tools.text-json-diff.prefsNote') }}</p>
+        </div>
+      </div>
+    </header>
+
+    <div
+      v-if="mode === 'json' && (originalJsonError || modifiedJsonError)"
+      class="text-diff__errors"
     >
-  </footer>
+      <p v-if="originalJsonError">
+        <strong>{{ t('tools.text-json-diff.originalErrorPrefix') }}</strong>{{ originalJsonError }}
+      </p>
+      <p v-if="modifiedJsonError">
+        <strong>{{ t('tools.text-json-diff.modifiedErrorPrefix') }}</strong>{{ modifiedJsonError }}
+      </p>
+    </div>
+
+    <div
+      class="text-diff__workspace"
+      :class="{ 'has-structure-panel': mode === 'json' && panelOpen }"
+    >
+      <div class="text-diff__editor-pane">
+        <div class="text-diff__labels">
+          <div>
+            <strong>{{ t('tools.text-json-diff.originalLabel') }}</strong>
+            <span class="text-diff__label-actions">
+              <button
+                type="button"
+                :title="t('tools.text-json-diff.copyOriginal')"
+                :aria-label="t('tools.text-json-diff.copyOriginal')"
+                @click="copySide('original')"
+              >
+                <IconCheck
+                  v-if="copiedSide === 'original'"
+                  :size="14"
+                  class="copied-check"
+                  aria-hidden="true"
+                />
+                <IconCopy v-else :size="14" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                :title="t('tools.text-json-diff.clearOriginal')"
+                :aria-label="t('tools.text-json-diff.clearOriginal')"
+                @click="clearSide('original')"
+              >
+                <IconTrash :size="14" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+          <div>
+            <strong>{{ t('tools.text-json-diff.modifiedLabel') }}</strong>
+            <span class="text-diff__label-actions">
+              <button
+                type="button"
+                :title="t('tools.text-json-diff.copyModified')"
+                :aria-label="t('tools.text-json-diff.copyModified')"
+                @click="copySide('modified')"
+              >
+                <IconCheck
+                  v-if="copiedSide === 'modified'"
+                  :size="14"
+                  class="copied-check"
+                  aria-hidden="true"
+                />
+                <IconCopy v-else :size="14" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                :title="t('tools.text-json-diff.clearModified')"
+                :aria-label="t('tools.text-json-diff.clearModified')"
+                @click="clearSide('modified')"
+              >
+                <IconTrash :size="14" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <MonacoDiffEditor
+          ref="editorRef"
+          v-model:original="editorOriginal"
+          v-model:modified="editorModified"
+          :language="language"
+          :granularity="granularity"
+          :ignore-case="ignoreCase"
+          :ignore-whitespace="ignoreWhitespace"
+          :ignore-blank-lines="ignoreBlankLines"
+          :ignore-trim-whitespace="ignoreWhitespace"
+          :render-side-by-side="sideBySide"
+        />
+      </div>
+
+      <aside
+        v-if="mode === 'json' && panelOpen"
+        class="text-diff__panel"
+        :aria-label="t('tools.text-json-diff.structureTitle')"
+      >
+        <header>
+          <div>
+            <strong>{{ t('tools.text-json-diff.structureTitle') }}</strong>
+            <span>{{
+              t('tools.text-json-diff.itemCount', { count: structuralDifferences.length })
+            }}</span>
+          </div>
+          <button
+            type="button"
+            :aria-label="t('tools.text-json-diff.closeStructure')"
+            :title="t('tools.text-json-diff.closeStructure')"
+            @click="panelOpen = false"
+          >
+            <IconX :size="16" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div v-if="structuralDifferences.length" class="text-diff__panel-summary mono">
+          <span class="is-added">+{{ structuralSummary.added }}</span>
+          <span class="is-removed">−{{ structuralSummary.removed }}</span>
+          <span class="is-modified">~{{ structuralSummary.modified }}</span>
+          <span class="is-type-changed">T{{ structuralSummary.typeChanged }}</span>
+        </div>
+
+        <ol v-if="structuralDifferences.length" class="text-diff__panel-list">
+          <li
+            v-for="(difference, index) in structuralDifferences"
+            :key="`${difference.kind}:${difference.pointer}`"
+          >
+            <button
+              type="button"
+              :class="{ 'is-current': activePointer === difference.pointer }"
+              @click="revealDifference(index)"
+            >
+              <span class="text-diff__kind" :class="`is-${difference.kind}`">{{
+                kindLabels[difference.kind]
+              }}</span>
+              <code>{{ difference.pointer || t('tools.text-json-diff.rootNode') }}</code>
+              <small>{{ describeDifference(difference) }}</small>
+            </button>
+          </li>
+        </ol>
+
+        <div v-else class="text-diff__panel-empty">
+          <IconListDetails :size="24" aria-hidden="true" />
+          <p>
+            {{
+              originalJsonError || modifiedJsonError
+                ? t('tools.text-json-diff.emptyInvalidJson')
+                : t('tools.text-json-diff.emptyNoDiff')
+            }}
+          </p>
+        </div>
+      </aside>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.rules-card {
-  padding: 8px 12px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: var(--radius-control);
-  background: var(--meowv-os-tile);
-  gap: 14px;
-}
-.nav-count {
-  min-width: 44px;
-  text-align: center;
-}
-.diff-body {
+.text-diff {
+  --diff-accent: var(--meowv-os-accent);
   display: flex;
   flex: 1;
-  min-height: 220px;
-  gap: 10px;
-  overflow: hidden;
-}
-.diff-body.withPanel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-}
-.diff-scroll {
-  flex: 1;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
+  background: var(--surface);
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.text-diff__toolbar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  min-height: 44px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--meowv-os-divider);
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  background: color-mix(in srgb, var(--surface) 94%, var(--meowv-os-tile));
+  flex-wrap: wrap;
+}
+
+.text-diff button {
+  display: inline-flex;
+  min-height: 30px;
+  padding: 0 8px !important;
+  border: 0;
+  border-radius: 6px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.text-diff button:hover:not(:disabled),
+.text-diff button:focus-visible,
+.text-diff button.is-active {
+  background: color-mix(in srgb, var(--diff-accent) 11%, transparent) !important;
+  color: var(--diff-accent) !important;
+}
+.text-diff button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.text-diff__seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 8px;
+  align-items: center;
   background: var(--field);
-  font-size: var(--text-caption-size);
-  line-height: 1.65;
+  gap: 2px;
 }
-.diff-empty {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  min-height: 100px;
+.text-diff__seg button.is-active {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 10%);
 }
-.diff-row {
+.text-diff .text-diff__seg button.is-active {
+  color: var(--diff-accent) !important;
+}
+
+.text-diff__granularity {
+  display: inline-flex;
+  min-height: 30px;
+  padding-left: 8px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 8px;
+  align-items: center;
+  gap: 4px;
+  background: var(--field);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.text-diff__granularity select {
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.text-diff__spacer {
+  flex: 1;
+}
+
+.text-diff__navigation {
+  display: inline-flex;
+  min-height: 30px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 8px;
+  align-items: center;
+  overflow: hidden;
+}
+.text-diff .text-diff__navigation button {
+  min-width: 28px;
+  padding: 0 !important;
+  border-left: 1px solid var(--meowv-os-divider);
+  border-radius: 0;
+}
+.text-diff__counter {
+  min-width: 62px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.text-diff .text-diff__icon,
+.text-diff__settings > .text-diff__icon {
+  width: 30px;
+  padding: 0 !important;
+}
+
+.text-diff__settings {
+  position: relative;
+}
+.text-diff__settings-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
   display: grid;
+  width: 236px;
+  padding: 12px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 10px;
+  gap: 8px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 18%);
+}
+.text-diff__settings-popover strong {
+  color: var(--text);
+  font-size: 12px;
+}
+.text-diff__settings-popover label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  font-size: 12px;
+}
+.text-diff__settings-popover input {
+  accent-color: var(--diff-accent);
+}
+.text-diff__settings-popover p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.text-diff__errors {
+  display: grid;
+  padding: 6px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--meowv-os-danger) 30%, var(--meowv-os-divider));
+  background: color-mix(in srgb, var(--meowv-os-danger) 8%, var(--surface));
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  gap: 12px;
 }
-.diff-cell {
+.text-diff__errors p {
+  min-width: 0;
+  margin: 0;
+  color: var(--meowv-os-danger);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.text-diff__workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.text-diff__editor-pane {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.text-diff__labels {
+  display: grid;
+  min-height: 33px;
+  border-bottom: 1px solid var(--meowv-os-divider);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  background: color-mix(in srgb, var(--surface) 96%, var(--meowv-os-tile));
+}
+.text-diff__labels > div {
+  display: flex;
+  min-width: 0;
+  padding: 0 6px 0 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.text-diff__labels > div + div {
+  border-left: 1px solid var(--meowv-os-divider);
+}
+.text-diff__labels strong {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.text-diff__label-actions {
+  display: inline-flex;
+  gap: 1px;
+}
+.text-diff .text-diff__label-actions button {
+  display: inline-grid;
+  width: 26px;
+  min-height: 26px;
+  padding: 0 !important;
+  place-items: center;
+}
+.copied-check {
+  color: var(--meowv-os-success) !important;
+}
+
+.text-diff__panel {
+  display: flex;
+  width: clamp(260px, 30%, 340px);
+  border-left: 1px solid var(--meowv-os-divider);
+  background: color-mix(in srgb, var(--surface) 97%, var(--meowv-os-tile));
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.text-diff__panel > header {
+  display: flex;
+  min-height: 33px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--meowv-os-divider);
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+.text-diff__panel > header > div {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
-  padding: 2px 8px 2px 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--meowv-os-divider) 50%, transparent);
 }
-.diff-cell code {
-  flex: 1;
-  white-space: pre;
-  font: inherit;
-  background: transparent;
-  padding: 0;
+.text-diff__panel > header strong {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
 }
-.ln {
-  flex: none;
-  width: 34px;
+.text-diff__panel > header span {
   color: var(--text-muted);
-  text-align: right;
-  user-select: none;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--text-micro-size);
+  font-size: 10px;
 }
-.removed {
-  background: light-dark(#fbe9e7, #d6594530);
+.text-diff .text-diff__panel > header button {
+  width: 26px;
+  min-height: 26px;
+  padding: 0 !important;
 }
-.added {
-  background: light-dark(#e5f6ef, #199b7030);
-}
-.placeholder {
-  background: color-mix(in srgb, var(--text-muted) 6%, transparent);
-}
-.span-del {
-  background: light-dark(#f5b7b1, #ff6b5570);
-  border-radius: 2px;
-}
-.span-add {
-  background: light-dark(#a9e5cb, #2ecc7155);
-  border-radius: 2px;
-}
-.diff-row.current {
-  box-shadow: inset 3px 0 var(--accent);
-}
-.fold-row {
-  width: 100%;
-  padding: 4px !important;
-  border-radius: 0 !important;
-  background: var(--meowv-os-hover) !important;
-  color: var(--text-secondary);
-  font-size: var(--text-micro-size);
-}
-.inline .diff-row {
+
+.text-diff__panel-summary {
   display: flex;
-  flex-direction: column;
-}
-.inline .diff-row .placeholder {
-  display: none;
-}
-.json-side {
-  min-height: 0;
-  overflow: hidden;
-  padding: 10px;
-}
-.struct-summary {
-  display: flex;
-  gap: 10px;
-  font-size: var(--text-caption-size);
-}
-.struct-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-.struct-item {
-  flex-direction: column;
-  align-items: stretch !important;
-  gap: 2px;
-  padding: 6px 8px !important;
-  text-align: left;
-  border: 1px solid var(--meowv-os-divider);
-  background: var(--field) !important;
-}
-.struct-top {
-  display: flex;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--meowv-os-divider);
+  flex: none;
   gap: 6px;
-  min-width: 0;
+  font-size: 11px;
 }
-.pointer {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.text-diff__panel-summary span,
+.text-diff__kind {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-weight: 600;
 }
-.struct-vals {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-secondary);
+.text-diff .is-added {
+  background: light-dark(#e5f6ef, #1d8a5b28);
+  color: light-dark(#157347, #7ce8b5);
 }
-.kind-added,
-.c-add {
-  color: light-dark(#136d47, #6ee7b7);
+.text-diff .is-removed {
+  background: light-dark(#fdebea, #ef444426);
+  color: light-dark(#c2342b, #fca5a5);
 }
-.kind-removed,
-.c-del {
-  color: light-dark(#b91c1c, #fca5a5);
+.text-diff .is-modified {
+  background: light-dark(#fef3dc, #e69b2428);
+  color: light-dark(#9a6208, #f5c97a);
 }
-.kind-type-changed {
+.text-diff .is-type-changed {
+  background: light-dark(#f5e8f6, #b35bd624);
   color: light-dark(#8f3089, #e5a8fa);
 }
-@container (max-width:600px) {
-  .diff-body {
-    min-height: 430px;
-  }
-  .diff-body.withPanel {
-    min-height: 620px;
-  }
+
+.text-diff__panel-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  flex-direction: column;
+  gap: 3px;
+  list-style: none;
 }
-@container (max-width: 760px) {
-  .diff-body.withPanel {
-    display: flex;
+.text-diff__panel-list li {
+  min-width: 0;
+}
+.text-diff .text-diff__panel-list button {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  padding: 6px 7px !important;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 3px 6px;
+  background: transparent !important;
+  color: var(--text) !important;
+  text-align: left;
+}
+.text-diff .text-diff__panel-list button:hover,
+.text-diff .text-diff__panel-list button.is-current {
+  border-color: var(--meowv-os-divider);
+  background: var(--meowv-os-hover) !important;
+}
+.text-diff__panel-list code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.text-diff__panel-list small {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  grid-column: 1 / -1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.text-diff__kind {
+  font-size: 10px;
+}
+.text-diff__panel-empty {
+  display: flex;
+  flex: 1;
+  padding: 20px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.text-diff__panel-empty p {
+  margin: 0;
+  font-size: 11px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@container (max-width: 820px) {
+  .text-diff__workspace.has-structure-panel {
     flex-direction: column;
   }
-  .json-side {
-    max-height: 180px;
-    flex: none;
+  .text-diff__workspace.has-structure-panel .text-diff__panel {
+    width: 100%;
+    max-height: 36%;
+    border-top: 1px solid var(--meowv-os-divider);
+    border-left: 0;
+  }
+}
+@container (max-width: 560px) {
+  .text-diff__granularity-label {
+    display: none;
+  }
+  .text-diff__counter {
+    min-width: 48px;
+  }
+  .text-diff__errors {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
   }
 }
 </style>

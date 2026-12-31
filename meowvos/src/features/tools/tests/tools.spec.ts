@@ -581,8 +581,12 @@ it('keeps failed deliveries for retry and places JSON on the requested side with
   await vi.waitFor(() => expect(wrapper.find('dialog').exists()).toBe(true));
   await wrapper.findAll('dialog button').at(-1)!.trigger('click');
   await vi.waitFor(() => expect(inbox.value).toBeUndefined());
-  expect(wrapper.get<HTMLTextAreaElement>('.right textarea').element.value).toBe('{"test":1}');
-  expect(wrapper.get<HTMLTextAreaElement>('.left textarea').element.value).toBe('');
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  await wrapper.get('button[aria-label="复制修改后内容"]').trigger('click');
+  expect(writeText).toHaveBeenLastCalledWith('{"test":1}');
+  await wrapper.get('button[aria-label="复制原始内容"]').trigger('click');
+  expect(writeText).toHaveBeenLastCalledWith('');
   wrapper.unmount();
 });
 
