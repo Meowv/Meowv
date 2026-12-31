@@ -37,7 +37,6 @@ d.copyMode ??= 'char';
 const loaded = ref<Partial<Record<SpecialSymbolCategoryId, IndexedSymbol[]>>>({}),
   loading = ref(false),
   loadError = ref(''),
-  copiedLabel = ref(''),
   copiedValue = ref(''),
   allRequested = ref(false);
 
@@ -85,9 +84,14 @@ async function loadAllForSearch() {
     allRequested.value = false;
   }
 }
+function resetCopied() {
+  clearTimeout(copyTimer);
+  copiedValue.value = '';
+}
 watch(
   () => d.group,
   () => {
+    resetCopied();
     void loadCurrent();
   },
 );
@@ -95,6 +99,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
   () => d.text,
   (value) => {
+    resetCopied();
     emit('dirty', false);
     clearTimeout(searchTimer);
     if (value.trim()) searchTimer = setTimeout(() => void loadAllForSearch(), 80);
@@ -112,15 +117,14 @@ function payloadOf(item: CharacterItem, mode: string) {
 }
 async function selectItem(entry: IndexedSymbol) {
   const payload = payloadOf(entry.item, d.copyMode);
-  copiedLabel.value = '';
+  resetCopied();
   if (!(await copy(payload))) return;
   track();
   history.value = [entry, ...history.value.filter((r) => r.value !== entry.value)].slice(0, 24);
   d.recent = JSON.stringify(history.value);
-  copiedLabel.value = payload;
   copiedValue.value = entry.value;
   clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => (copiedLabel.value = ''), 2000);
+  copyTimer = setTimeout(() => (copiedValue.value = ''), 2000);
 }
 const track = useToolCommands(props, () => [
   ['copy-character', '复制字符', () => (d.copyMode = 'char')],
@@ -179,6 +183,7 @@ onBeforeUnmount(() => {
       @click="
         recent = true;
         d.text = '';
+        resetCopied();
       "
     >
       最近复制
@@ -193,6 +198,7 @@ onBeforeUnmount(() => {
         recent = false;
         d.group = id;
         d.text = '';
+        resetCopied();
       "
     >
       {{ categoryLabels[id] }}
@@ -216,17 +222,19 @@ onBeforeUnmount(() => {
         :key="entry.category + ':' + entry.value + ':' + i"
         type="button"
         class="symbol-cell"
+        :class="{ 'is-copied': copiedValue === entry.value }"
         @keydown="navigate($event, i)"
         :title="`${entry.item.name} · ${formatCodePoint(entry.item.value)}${entry.item.html ? ' · ' + entry.item.html : ''}`"
         :aria-label="`${entry.item.name} ${formatCodePoint(entry.item.value)}`"
         @click="selectItem(entry)"
       >
-        <span v-if="copiedLabel && copiedValue === entry.value">✓</span
-        ><span
-          v-else
+        <span
           class="symbol-glyph"
           :class="{ 'is-combining': isCombiningGlyph(entry.item.value) }"
           >{{ displayGlyphOf(entry.item.value) }}</span
+        >
+        <span v-if="copiedValue === entry.value" class="symbol-copied-badge" aria-hidden="true"
+          >✓</span
         >
         <span v-if="details" class="symbol-code">{{
           formatCodePoint(entry.item.value).replace('U+', '')
@@ -287,6 +295,7 @@ onBeforeUnmount(() => {
   padding: 6px;
 }
 .symbol-cell {
+  position: relative;
   display: flex !important;
   flex-direction: column;
   justify-content: center;
@@ -301,6 +310,18 @@ onBeforeUnmount(() => {
 .symbol-cell:hover,
 .symbol-cell:focus-visible {
   background: var(--meowv-os-selected) !important;
+}
+.symbol-cell.is-copied {
+  background: var(--meowv-os-selected) !important;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.symbol-copied-badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--accent);
 }
 .symbol-glyph {
   font-size: 21px;
