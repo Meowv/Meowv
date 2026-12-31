@@ -3,28 +3,15 @@ import type { Translate } from '@/i18n';
 import { computed, inject, ref, watch } from 'vue';
 import { launcherApps } from '@/app/registry';
 import AppIcon from '@/shared/icons/AppIcon.vue';
+import { useWelcomeDock } from './useWelcomeDock';
 import { guideKey, steps } from './useGuide';
-const props = defineProps<{ t: Translate; welcome: boolean; width: number }>();
+const props = defineProps<{ t: Translate; welcome: boolean }>();
 const emit = defineEmits<{ dismiss: []; start: []; browse: [] }>();
 const tour = inject(guideKey)!;
 const { step, page, state, front } = tour;
-const featured = [
-  'wallpaper',
-  'widgets',
-  'weather',
-  'calendar',
-  'music',
-  'radio',
-  'notes',
-  'tools',
-  'preview',
-  'chat',
-];
-const shortcuts = computed(() => {
-  const apps = launcherApps();
-  const limit = props.width < 540 ? 6 : props.width < 900 ? 8 : 10;
-  return featured.flatMap((id) => apps.filter((app) => app.windowId === id)).slice(0, limit);
-});
+const tray = ref<HTMLElement>();
+const dock = useWelcomeDock(tray);
+const shortcuts = launcherApps().filter((app) => app.windowId !== 'guide');
 function launch(id: string) {
   if (tour.open(id)) emit('dismiss');
 }
@@ -150,7 +137,16 @@ watch(
       </div>
       <h1 id="desktop-starter-guide-title">{{ t('guide.welcome') }}</h1>
       <p>{{ t('guide.subtitle') }}</p>
-      <div class="samples" role="group" :aria-label="t('desktop.apps')">
+      <div
+        ref="tray"
+        @pointermove.passive="dock.move"
+        @pointerenter="dock.move"
+        @pointerleave="dock.leave"
+        @pointercancel="dock.leave"
+        class="samples"
+        role="group"
+        :aria-label="t('desktop.apps')"
+      >
         <button
           type="button"
           v-for="(app, i) in shortcuts"
@@ -271,6 +267,8 @@ aside {
   text-align: center;
 }
 .hero {
+  min-width: 0;
+  max-width: 100%;
   margin: auto;
   padding: 24px 0;
   text-shadow: 0 1px 15px #0003;
@@ -343,8 +341,10 @@ nav button {
   margin-left: auto;
 }
 .samples {
+  position: relative;
   --icon-size: 48px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
   margin: 0 auto 26px;
@@ -355,16 +355,25 @@ nav button {
   position: relative;
   padding: 4px;
   border-radius: 14px;
+  translate: var(--shift, 0px) 0;
+}
+.samples button > :first-child {
+  transform-origin: center bottom;
+  scale: var(--zoom, 1);
 }
 .samples button:hover {
   box-shadow: none;
+}
+.samples button:focus-visible,
+.samples button:hover {
+  z-index: 1;
 }
 .samples button:focus-visible {
   background: var(--meowv-os-focus);
 }
 .samples button span {
   position: absolute;
-  bottom: calc(100% + 5px);
+  bottom: calc(100% + 5px + var(--growth, 0px));
   width: max-content;
   border-radius: 8px;
   background: #111827e6;
@@ -387,22 +396,19 @@ nav button {
     --icon-size: 44px;
   }
 }
-@media (max-width: 899px) {
+@media (max-width: 939px) {
   .samples {
     --icon-size: 40px;
+    max-width: 426px;
   }
 }
 @media (max-width: 539px) {
   .samples {
-    --icon-size: 36px;
-    gap: clamp(0px, calc(25vw - 75px), 6px);
+    --icon-size: min(36px, calc(20vw - 20px));
+    max-width: 244px;
   }
 }
-@media (max-width: 309px) {
-  .samples {
-    --icon-size: calc((100vw - 90px) / 6);
-  }
-}
+
 .welcome nav {
   justify-content: center;
   gap: 12px;
@@ -439,18 +445,6 @@ button:hover {
     from {
       opacity: 0;
       transform: translateY(12px) scale(0.65);
-    }
-  }
-  @media (hover: hover) and (min-width: 540px) {
-    .samples button:has(+ button:hover) {
-      transform: translateX(-6px) scale(1.06);
-    }
-    .samples button:hover + button {
-      transform: translateX(6px) scale(1.06);
-    }
-    .samples button:hover {
-      transform: translateY(-5px) scale(1.2);
-      z-index: 1;
     }
   }
   .hero,

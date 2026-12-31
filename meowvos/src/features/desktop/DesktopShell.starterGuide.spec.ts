@@ -3,6 +3,7 @@ import { createPinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import { BOOT_RESULT_KEY, type BootstrapResult } from '@/contracts/boot';
+import { launcherApps } from '@/app/registry';
 import { useWindowsStore } from '@/app/windows/windows';
 import { ApiClient, setApiClient } from '@/core/api/client';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
@@ -352,15 +353,14 @@ it('uses the shared sidebar and adds a preview to the current page with undo', a
 it('shows responsive welcome shortcuts and lets visitors add widgets directly', async () => {
   const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
   const { desktop, windows, store } = await mountDesktop(scope);
-  for (const [width, count] of [
-    [390, 6],
-    [768, 8],
-    [1024, 10],
-    [1440, 10],
-  ] as const) {
+  const expected = launcherApps()
+    .map((app) => app.windowId)
+    .filter((id) => id !== 'guide');
+  for (const width of [390, 768, 1024, 1440]) {
     windows.setViewport({ width, height: 800 });
     await flushPromises();
-    expect(desktop.findAll('[data-welcome-app]')).toHaveLength(count);
+    const shortcuts = desktop.findAll('[data-welcome-app]');
+    expect(shortcuts.map((button) => button.attributes('data-welcome-app'))).toEqual(expected);
   }
   const widgets = desktop.get('[data-welcome-app="widgets"]');
   expect(widgets.attributes('aria-label')).toBe('小组件');
