@@ -124,7 +124,6 @@ describe('lightweight tool interaction regressions', () => {
     const inputs = wrapper.findAll('input.format-input');
     expect(inputs).toHaveLength(7);
     await inputs[0]!.setValue('#0f0');
-    expect(inputs[3]!.element as HTMLInputElement).toBeTruthy();
     expect((inputs[3]!.element as HTMLInputElement).value).toBe('rgb(0, 255, 0)');
     await inputs[4]!.setValue('120, 50%, 40%');
     expect(draft.color).toMatch(/^#[\da-f]{6}$/);
