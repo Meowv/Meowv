@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
 import { UiIcon } from '@/shared/icons';
 import type { Action } from '../session/commands';
 const props = defineProps<{ label: string; items: Action[]; compact?: boolean }>();
 const anchor = ref<HTMLButtonElement>(),
-  open = ref(false);
+  position = shallowRef<WindowContextMenuPosition>();
+function toggle() {
+  position.value = position.value
+    ? undefined
+    : anchor.value &&
+      windowContextMenuPosition({ currentTarget: anchor.value, clientX: 0, clientY: 0 });
+}
 function select(id: string) {
-  open.value = false;
+  position.value = undefined;
   const item = props.items.find((item) => item[0] === id);
   if (item && item[3] !== false) void item[2]();
 }
@@ -19,20 +26,22 @@ function select(id: string) {
     :title="label"
     :aria-label="label"
     aria-haspopup="menu"
-    :aria-expanded="open"
-    @click="open = !open"
+    :aria-expanded="!!position"
+    @click="toggle"
   >
     <UiIcon v-if="compact" name="more" :size="18" /><template v-else
       >{{ label }} <UiIcon name="chevron-down" :size="14"
     /></template>
   </button>
-  <ContextMenu
-    v-if="open"
-    :anchor="anchor"
-    :return-target="anchor"
-    placement="left-start"
-    :entries="items.map(([id, label, , enabled]) => ({ id, label, disabled: enabled === false }))"
-    @select="select"
-    @close="open = false"
-  />
+  <Teleport v-if="position" :to="position.portal">
+    <ContextMenu
+      :anchor="anchor"
+      :return-target="anchor"
+      placement="left-start"
+      :layer="position.layer"
+      :entries="items.map(([id, label, , enabled]) => ({ id, label, disabled: enabled === false }))"
+      @select="select"
+      @close="position = undefined"
+    />
+  </Teleport>
 </template>

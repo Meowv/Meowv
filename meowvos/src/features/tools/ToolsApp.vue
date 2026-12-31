@@ -15,6 +15,7 @@ import {
 import type { Delivery } from './index';
 import ToolPrompt from './components/ToolPrompt.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import { windowContextMenuPosition } from '@/shared/ui/contextMenu';
 import { windowCommandButton, type WindowCommand } from '@/shared/windows/commands';
 import { confirmationKey, activityKey } from './session/commands';
 import { overlaysLocked, showToast } from '@/shared/composables/useToast';
@@ -145,12 +146,17 @@ const menu = shallowRef<{
   anchor?: HTMLElement;
   x?: number;
   y?: number;
+  portal?: HTMLElement;
+  layer?: number;
   items: [string, () => unknown][];
 }>();
 function recentMenu(e: MouseEvent, row: (typeof recentTools.value)[number]) {
+  const pos = windowContextMenuPosition(e);
   menu.value = {
     x: e.clientX,
     y: e.clientY,
+    portal: pos?.portal,
+    layer: pos?.layer,
     items: [
       ['打开', () => open(row.tool, row.action)],
       [
@@ -190,7 +196,12 @@ function more() {
         [],
       ),
   ]);
-  menu.value = { anchor: windowCommandButton(root.value, 'tools.more'), items };
+  const anchor = windowCommandButton(root.value, 'tools.more');
+  const pos =
+    anchor instanceof HTMLElement
+      ? windowContextMenuPosition({ currentTarget: anchor, clientX: 0, clientY: 0 })
+      : undefined;
+  menu.value = { anchor, portal: pos?.portal, layer: pos?.layer, items };
 }
 const isSearching = computed(() => searchActive.value && query.value.trim().length > 0);
 const results = computed(() => search(query.value));
@@ -991,16 +1002,18 @@ useWindowCommands(
       :options="question.options"
       @choose="answer"
     />
-    <ContextMenu
-      v-if="menu"
-      :placement="menu.anchor ? 'left-start' : 'auto'"
-      :return-target="menu.anchor"
-      :anchor="menu.anchor"
-      :x="menu.x"
-      :y="menu.y"
-      :entries="menu.items.map(([label], i) => ({ id: String(i), label }))"
-      @select="selectMenu"
-      @close="menu = undefined"
-    />
+    <Teleport v-if="menu" :to="menu.portal ?? 'body'">
+      <ContextMenu
+        :placement="menu.anchor ? 'left-start' : 'auto'"
+        :return-target="menu.anchor"
+        :anchor="menu.anchor"
+        :x="menu.x"
+        :y="menu.y"
+        :layer="menu.layer"
+        :entries="menu.items.map(([label], i) => ({ id: String(i), label }))"
+        @select="selectMenu"
+        @close="menu = undefined"
+      />
+    </Teleport>
   </section>
 </template>
